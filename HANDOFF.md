@@ -1,7 +1,7 @@
 # 開發交接｜RE:WORK 示範工作站
 
 > 給接手的人與 AI：先讀這份，再讀 `README.md`（功能對照表與驗收紀錄）。原始需求規格在 `docs/REWORK_Demo_建置提示詞.md`。
-> 最後更新：2026-12-03。狀態：**主線功能完成、驗收 35／35 通過、可上台展示**。
+> 最後更新：2026-12-03。狀態：**主線功能完成、驗收 34／34 通過、可上台展示**。
 
 ## 1. 這是什麼
 
@@ -34,7 +34,7 @@ npm run dev            # http://localhost:5173（strictPort，被占用會直接
 npx tsc -b                          # 型別檢查
 npm.cmd run build                   # tsc + vite build
 node scripts/check_evidence.mjs     # 證據引文 193 筆，須 0 筆無法定位
-node scripts/acceptance.mjs         # Playwright，自起 5174；目前 35 通過
+node scripts/acceptance.mjs         # Playwright，自起 5174；目前 34 通過
 ```
 
 驗收截圖輸出到 `docs/screenshots/`（失敗時有 `FAIL_n.png`），報告在 `docs/acceptance-report.json`。
@@ -45,13 +45,13 @@ React 18 + TS + Vite 6，無路由、無後端、無 UI 套件，樣式全在一
 
 | 檔案 | 內容 |
 | --- | --- |
-| `src/App.tsx` | 外框：側欄、Topbar（Ctrl+K 搜尋、檢視身分切換）、各頁：總覽、收件匣（專案卡片）、草稿、寄件備份（稽核包）、專案、跟進、設定 |
+| `src/App.tsx` | 外框：側欄、Topbar（Ctrl+K 搜尋）、各頁：總覽、收件匣（專案卡片）、草稿、寄件備份（稽核包）、專案、跟進、設定 |
 | `src/Workspace.tsx` | 三欄工作區：郵件列表（依部門分組）／中欄（原信、附件、部門對話窗 ThreadView、草稿）／AI 工作區分頁；上方 `GuideBar` 情境進度＋「▶ 自動演示」 |
 | `src/caseA.tsx` `caseB.tsx` `caseD.tsx` | 各情境的 AI 面板、動作 hooks（`useAActions` 等）、步驟定義 `aGuide/bGuide/dGuide`、跟進 `aFollow…`、數值來源 `aFacts/bFacts/dFacts` |
 | `src/tour.tsx` | **自動演示引擎**（見 §6），也匯出 `ACTORS`（每步由 AI／人／模擬完成） |
 | `src/tools.tsx` | 數值來源追蹤 `SourceTrace`、重要標註 `StarButton/ImportantTab`、語意搜尋 `SearchTab/SearchPalette`（本機概念字典＋bigram，非真模型，介面有揭露） |
-| `src/insights.tsx` | 總覽的導入成效（`ImpactSummary` 橫條、`ImpactCard` 明細）、今日到期 `DueList` |
-| `src/store.tsx` | 全域狀態（Context）：A/B/D 案狀態、toast、星號與備註、檢視身分 role、減少動態效果；localStorage 持久化 |
+| `src/insights.tsx` | 總覽的今日到期 `DueList`（導入成效已移除） |
+| `src/store.tsx` | 全域狀態（Context）：A/B/D 案狀態、toast、星號與備註、檢視身分 role（介面已移除切換，固定「承辦」）、減少動態效果；localStorage 持久化 |
 | `src/ui.tsx` | `useNav`（頁面／中欄／分頁導航、`openEvidence`）、確認視窗 `useConfirm`、`Internal`／`RoleLock`（角色遮蔽）、反白元件 |
 | `src/types.ts` `data.ts` `source-data.json` | 型別、資料存取、由原始檔抽出的郵件／附件資料 |
 | `src/styles.css` | 全部樣式（顏色 token 在 `:root`；近黑側欄＋萊姆綠強調色） |
@@ -62,7 +62,7 @@ React 18 + TS + Vite 6，無路由、無後端、無 UI 套件，樣式全在一
 - localStorage key：`rework.demo.v1.caseA|caseB|caseDDR5|nav|stars|starNotes|role|reduceMotion`。改狀態結構時要考慮舊資料（設定頁有「重置全部情境」）。
 - `CenterView` 種類：`mail | att | brief | compare | draft | thread{group}`；AI 分頁：`摘要 脈絡 影響 協作 草稿 檢查 跟進 重要 搜尋`。
 - 測試全靠 `data-testid`，改 UI 時保留既有 testid。
-- 人工決定（裁決、寄送）一律走 `useConfirm` 確認視窗；檢視身分「財務／外部」時草稿唯讀、不能寄送，外部看不到內部上限等資訊。
+- 人工決定（裁決、寄送）一律走 `useConfirm` 確認視窗；（檢視身分切換已自介面移除，以下邏輯保留備用）檢視身分「財務／外部」時草稿唯讀、不能寄送，外部看不到內部上限等資訊。
 - 示範日固定為 12/3（`insights.tsx` 的 `TODAY=1203`）。
 - z-index：toast 50、AI 處理動畫 55、確認視窗 60、聚光燈遮罩 45／說明卡 46（確認視窗時 85）、演示控制列 60、Ctrl+K 80、虛擬游標 95。
 
@@ -76,6 +76,7 @@ React 18 + TS + Vite 6，無路由、無後端、無 UI 套件，樣式全在一
 6. **語意搜尋**（每案附情境提示詞）＋ **Ctrl+K 跨專案搜尋**。
 7. 資深主管審查後一次補上 10 項：檢視身分（承辦／財務／主管／外部）遮蔽與唯讀、步驟標示 AI／人／模擬、導入成效對照、今日到期清單、部門對話摘要、寄件備份來源清單與「匯出稽核包」（列印）、儲存格可點選定位等。
 8. **自動演示模式＋聚光燈**（專業 SaaS 產品導覽風格），見 §6。
+10. 依需求移除總覽「導入成效」（摘要＋明細）與頂列「檢視身分」切換；驗收改為確認兩者不顯示，共 34 項。
 9. 介面優化：總覽「導入成效」移到指標下方的首屏橫條；「優先收件匣」併入 AI 匯報；今日到期高度跟隨匯報、卡內捲動（兩欄不留白）；收件匣部門列壓成一行、每卡預設 4 個部門可展開。
 
 ## 6. 自動演示引擎（`src/tour.tsx`）重點

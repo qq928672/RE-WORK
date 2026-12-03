@@ -444,7 +444,7 @@ function GuideBar({ c }: { c: CaseId }) {
           );
         })}
       </ol>
-      {cur >= 0 ? <div className="guide-hint"><span className="hint-tag">下一步</span><span className={`actor-tag ${actorCls(ACTORS[c][cur])}`}>{ACTOR_LABEL[ACTORS[c][cur]]}</span>{steps[cur].hint}<button className="btn sm primary go-btn" onClick={() => go(cur)} data-testid="guide-go">帶我去 →</button></div> : <div className="guide-hint done"><span className="hint-tag">完成</span>本情境主線已走完；未解事項仍在「跟進」持續追蹤。<button className="btn sm go-btn" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">看成效對照 →</button></div>}
+      {cur >= 0 ? <div className="guide-hint"><span className="hint-tag">下一步</span><span className={`actor-tag ${actorCls(ACTORS[c][cur])}`}>{ACTOR_LABEL[ACTORS[c][cur]]}</span>{steps[cur].hint}<button className="btn sm primary go-btn" onClick={() => go(cur)} data-testid="guide-go">帶我去 →</button></div> : <div className="guide-hint done"><span className="hint-tag">完成</span>本情境主線已走完；未解事項仍在「跟進」持續追蹤。<button className="btn sm go-btn" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">回到工作總覽 →</button></div>}
       {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
     </div>
   );

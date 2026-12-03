@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { baseMails, CASES, dataProblems } from './data';
-import { ROLE_INFO, StoreProvider, useStore, type Role } from './store';
+import { StoreProvider, useStore } from './store';
 import { describeRef, SearchPalette, traceText } from './tools';
 import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem, Mail } from './types';
 import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, useConfirm, useNav, type Nav, type Page } from './ui';
 import { Workspace } from './Workspace';
-import { DueList, ImpactCard, ImpactSummary } from './insights';
+import { DueList } from './insights';
 import { aDepts, aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
 import { dFacts, dFollow, D_FORMAL } from './caseD';
@@ -73,7 +73,6 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
 
 function Topbar({ onSearch }: { onSearch: () => void }) {
   const { nav } = useNav();
-  const { role, setRole, notify } = useStore();
   const c = nav.caseId;
   const v = nav.center[c];
   const label = NAV_ITEMS.find(([p]) => p === nav.page)?.[1] ?? '收件匣';
@@ -85,11 +84,6 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
     <header className="top">
       <div className="crumb" data-testid="crumb">{crumb}</div>
       <button className="top-search" onClick={onSearch} data-testid="open-palette">⌕ 搜尋全部專案<kbd>Ctrl K</kbd></button>
-      <label className={`role-pick role-${role}`} title={ROLE_INFO[role].desc}>檢視身分
-        <select value={role} onChange={(e) => { const r = e.target.value as Role; setRole(r); notify({ tone: 'info', title: `切換為「${r}」身分`, body: ROLE_INFO[r].desc }); }} data-testid="role-select">
-          {(Object.keys(ROLE_INFO) as Role[]).map((r) => <option key={r} value={r}>{r}</option>)}
-        </select>
-      </label>
       <div className="who"><span className="demo-tag">示範環境</span>{who}</div>
     </header>
   );
@@ -126,7 +120,6 @@ function Overview() {
           <button key={m.l} className="metric" onClick={m.go} data-testid={`metric-${m.l}`}><b key={m.n} className="flash">{String(m.n).padStart(2, '0')}</b><span>{m.l}</span></button>
         ))}
       </div>
-      <ImpactSummary />
       <div className="ov-grid">
         <section className="brief-box" data-testid="daily-brief">
           <div className="row between" data-testid="priority-inbox"><h3>AI 工作匯報 / DAILY BRIEF</h3><span className="small muted">依優先順序・3 封待處理</span></div>
@@ -155,7 +148,6 @@ function Overview() {
           <DueList />
         </div>
       </div>
-      <ImpactCard />
     </div>
   );
 }

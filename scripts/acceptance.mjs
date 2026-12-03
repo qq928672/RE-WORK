@@ -81,10 +81,10 @@ try {
     await T('overview').waitFor();
     for (const id of ['daily-brief', 'priority-inbox', 'metric-待回覆郵件']) await T(id).waitFor();
     expect(await T('scenario-progress').count() === 0, '總覽不應再顯示情境進度卡');
-    await T('impact-card').waitFor(); await T('due-list').waitFor();
-    expect((await text('impact-card')).includes('省下約'), '成效對照缺少節省比例');
+    await T('due-list').waitFor();
+    expect(await T('impact-summary').count() === 0 && await T('impact-card').count() === 0, '總覽不應再顯示導入成效');
+    expect(await T('role-select').count() === 0, '頂列不應再顯示檢視身分');
     expect((await text('due-list')).includes('今天到期'), '今日到期清單缺少「今天到期」');
-    await T('impact-card').scrollIntoViewIfNeeded(); await shot('01b_impact.png');
     await page.evaluate(() => window.scrollTo(0, 0)); await T('overview').evaluate((e) => e.closest('.content')?.scrollTo(0, 0));
     expect((await text('metric-待回覆郵件')).startsWith('02'), '待回覆郵件應為 02');
     await shot('01_overview_p4.png');
@@ -333,19 +333,6 @@ try {
     await T('search-run').click();
     await page.waitForFunction(() => document.querySelector('[data-testid="search-results"]')?.textContent?.includes('倉'), null, { timeout: 5000 });
     await T('search-hit').first().click();
-  });
-  await step('檢視身分：外部遮蔽內部上限、財務僅能檢視', async () => {
-    await T('role-select').selectOption('外部');
-    await openTab('影響');
-    await T('b-impact').getByTestId('locked').first().waitFor();
-    expect(!(await text('b-impact')).includes('2,500'), '外部身分不應看到內部上限');
-    await shot('09c_B_role_external.png');
-    await T('role-select').selectOption('財務');
-    expect((await text('b-impact')).includes('2,500'), '財務身分應看到內部上限');
-    await openTab('草稿'); await T('open-draft').click();
-    await T('role-lock').waitFor();
-    expect(await T('b-draft-text').evaluate((e) => e.readOnly), '財務身分草稿應唯讀');
-    await T('role-select').selectOption('承辦');
   });
   await step('Ctrl+K 跨專案搜尋 → 直接開到 DDR5 原文', async () => {
     await page.keyboard.press('Control+k');

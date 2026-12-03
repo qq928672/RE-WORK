@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-03T02:25:21.137Z",
+  "at": "2026-12-03T04:57:04.379Z",
   "base": "http://localhost:5174",
   "browser": "Microsoft Edge (Chromium)",
-  "passed": 35,
+  "passed": 34,
   "failed": 0,
   "results": [
     {
@@ -91,10 +91,6 @@
     },
     {
       "name": "語意搜尋：用描述找到資訊（情境提示詞）",
-      "ok": true
-    },
-    {
-      "name": "檢視身分：外部遮蔽內部上限、財務僅能檢視",
       "ok": true
     },
     {

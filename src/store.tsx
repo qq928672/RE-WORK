@@ -152,7 +152,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [starNotes, setStarNotes] = useState<Record<string, string>>(() => load('rework.demo.v1.starNotes', () => ({})));
   useEffect(() => save('rework.demo.v1.starNotes', starNotes), [starNotes]);
   const setStarNote = useCallback((c: CaseId, key: string, note: string) => setStarNotes((n) => ({ ...n, [`${c}|${key}`]: note })), []);
-  const [role, setRoleState] = useState<Role>(() => { try { return (localStorage.getItem('rework.demo.v1.role') as Role) || '承辦'; } catch { return '承辦'; } });
+  const [role, setRoleState] = useState<Role>('承辦'); // 檢視身分切換已自介面移除，固定以承辦身分檢視
   const setRole = useCallback((r: Role) => { setRoleState(r); try { localStorage.setItem('rework.demo.v1.role', r); } catch { /* 忽略 */ } }, []);
 
   useEffect(() => save(STORAGE_KEYS.A, A), [A]);
