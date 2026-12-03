@@ -304,6 +304,10 @@ mark.hl, .hl-cell { background: #fff27a; padding: 1px 2px; animation: hl 1.6s ea
 .v-cursor svg { display: block; transition: transform .12s ease; transform-origin: 2px 2px; }
 .v-cursor.press svg { transform: scale(.82); }
 .tour-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; background: var(--side); color: #f2f2ea; padding: 8px 10px 8px 14px; border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.3); max-width: calc(100vw - 32px); flex-wrap: wrap; animation: fadeUp .3s both; }
+.tour-bar.moved { bottom: auto; transform: none; animation: none; }
+.tour-grip { cursor: grab; color: #8a8e84; font-size: 16px; line-height: 1; padding: 6px 2px; margin-left: -4px; border-radius: 4px; user-select: none; touch-action: none; }
+.tour-grip:hover, .tour-grip:focus-visible { color: var(--lime); background: #2f332c; outline: none; }
+.tour-grip:active { cursor: grabbing; }
 .tour-prog { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tour-prog .small { color: #c9cbc2; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tour-dots { display: flex; gap: 4px; }

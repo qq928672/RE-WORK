@@ -50,7 +50,8 @@ interface Props {
   onReplay: () => void;
 }
 
-const sleepRaw = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+const BAR_POS_KEY = 'rework.demo.v1.tourBar';
+const sleepRaw =(ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 function visibleEl(sels: string[]): HTMLElement | null {
   for (const s of sels) {
@@ -103,6 +104,39 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
   const barRef = useRef<HTMLDivElement | null>(null);
   const [calloutH, setCalloutH] = useState(0);
   const [barH, setBarH] = useState(64);
+  // 控制列可拖曳：位置記在 localStorage，null 表示預設（底部置中）
+  const [barPos, setBarPos] = useState<{ x: number; y: number } | null>(() => {
+    try { const s = localStorage.getItem(BAR_POS_KEY); return s ? JSON.parse(s) : null; } catch { return null; }
+  });
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const clampBar = (x: number, y: number) => {
+    const el = barRef.current; const w = el?.offsetWidth ?? 600; const h = el?.offsetHeight ?? 56;
+    return { x: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - w - 8)), y: Math.min(Math.max(8, y), Math.max(8, window.innerHeight - h - 8)) };
+  };
+  const onGripDown = (e: React.PointerEvent<HTMLSpanElement>) => {
+    const r = barRef.current?.getBoundingClientRect(); if (!r) return;
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    setBarPos({ x: r.left, y: r.top });
+  };
+  const onGripMove = (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (!drag.current) return;
+    setBarPos(clampBar(e.clientX - drag.current.dx, e.clientY - drag.current.dy));
+  };
+  const onGripUp = (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (!drag.current) return; drag.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    setBarPos((p) => { try { if (p) localStorage.setItem(BAR_POS_KEY, JSON.stringify(p)); } catch { /* 忽略 */ } return p; });
+  };
+  const resetBar = () => { setBarPos(null); try { localStorage.removeItem(BAR_POS_KEY); } catch { /* 忽略 */ } };
+  const onGripKey = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+    const d: Record<string, [number, number]> = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] };
+    if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); resetBar(); return; }
+    const v = d[e.key]; const r = barRef.current?.getBoundingClientRect(); if (!v || !r) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = clampBar(r.left + v[0], r.top + v[1]); setBarPos(p);
+    try { localStorage.setItem(BAR_POS_KEY, JSON.stringify(p)); } catch { /* 忽略 */ }
+  };
   const token = useRef({ cancelled: false, skip: false });
   const running = useRef<{ cancelled: boolean; skip: boolean } | null>(null);
   const rm = store.reduceMotion;
@@ -430,7 +464,9 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
   const hole = rect ? { left: Math.max(4, rect.x - pad), top: Math.max(4, rect.y - pad), width: Math.min(vw - 8, rect.w + pad * 2), height: Math.min(vh - 8, rect.h + pad * 2) } : null;
   const calloutW = Math.min(340, vw - 24);
   // 說明卡位置：依序嘗試 下方 → 上方 → 右側 → 左側 → 區塊內右上，並避開底部控制列
-  const safeBottom = vh - barH - 16;
+  // 控制列被拖離底部時，說明卡不必再讓出底部空間
+  const barAtBottom = !barPos || barPos.y + barH > vh - 120;
+  const safeBottom = barAtBottom ? (barPos ? barPos.y : vh - barH) - 16 : vh - 16;
   const ch = calloutH || 180;
   let callout: { left: number; top: number } | null = null;
   if (hole) {
@@ -502,7 +538,11 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
           <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2 L2 20 L7 15.5 L10.5 23 L13.6 21.6 L10.2 14.3 L17 14 Z" fill="#161a16" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
         </div>
       )}
-      <div className="tour-bar" ref={barRef} data-testid="demo-bar" role="region" aria-label="演示控制">
+      <div className={`tour-bar ${barPos ? 'moved' : ''}`} ref={barRef} data-testid="demo-bar" role="region" aria-label="演示控制"
+        style={barPos ? (() => { const p = clampBar(barPos.x, barPos.y); return { left: p.x, top: p.y }; })() : undefined}>
+        <span className="tour-grip" onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp}
+          onDoubleClick={resetBar} onKeyDown={onGripKey} tabIndex={0} role="button"
+          title="拖曳移動控制列（雙擊或 Home 鍵回到底部）" aria-label="移動控制列" data-testid="tour-grip">⠿</span>
         <span className="demo-badge">自動演示</span>
         <span className="tour-prog">
           <b>{CASES[c].code}</b>

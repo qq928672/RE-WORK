@@ -464,6 +464,16 @@ try {
     expect(await T('spotlight').count() === 0 && await page.locator('.spot-mask').count() === 0, '關閉聚光燈後遮罩應消失');
     await T('spot-toggle').click();
     await shot('16_demo_mode.png');
+    // 控制列可拖曳移動，雙擊把手回到底部
+    const b0 = await T('demo-bar').boundingBox(); const g = await T('tour-grip').boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+    await page.mouse.move(g.x + 40, 140, { steps: 8 }); await page.mouse.up();
+    const b1 = await T('demo-bar').boundingBox();
+    expect(b1.y < b0.y - 200, `拖曳後控制列應移到上方（${Math.round(b0.y)} → ${Math.round(b1.y)}）`);
+    expect((await text('demo-bar')).includes('3/7'), '拖曳不應影響演示進度');
+    await T('tour-grip').dblclick(); await page.waitForTimeout(500);
+    const b2 = await T('demo-bar').boundingBox();
+    expect(Math.abs(b2.y - b0.y) < 4, `雙擊把手應回到底部（${Math.round(b0.y)} vs ${Math.round(b2.y)}）`);
     // 退出：遮罩、光暈、游標、說明卡、控制列全部移除
     await T('tour-exit').click();
     const left = await page.locator('[data-testid="spotlight"], .spot-mask, [data-testid="v-cursor"], [data-testid="spot-callout"], [data-testid="demo-bar"], .click-ripple').count();
