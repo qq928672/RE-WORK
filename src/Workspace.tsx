@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { attById, attachments, CASES, mailById, mailsOf } from './data';
 import { useStore } from './store';
 import type { AiTab, CaseId, Mail } from './types';
@@ -8,6 +8,8 @@ import { B_TABS, BAiPanel, BDraftEditor, bFollow, bGuide, useBActions, VersionCo
 import { D_TABS, DAiPanel, DDraftEditor, dFollow, dGuide } from './caseD';
 import { ImportantTab, SearchTab, StarButton, StarSelection } from './tools';
 import { ACTOR_LABEL, ACTORS, actorCls, Tour } from './tour';
+import { AnimatePresence, motion } from 'motion/react';
+import { Icon } from './icons';
 
 export function useCaseMails(c: CaseId): Mail[] {
   const s = useStore();
@@ -18,19 +20,52 @@ export function useCaseMails(c: CaseId): Mail[] {
 const sortKey = (m: Mail) => `${m.date} ${m.time}`;
 
 // ---------------- 左欄：專案郵件列表 ----------------
+type Prio = '特急' | '緊急' | '代辦' | '追蹤';
+const PRIO_ORDER: Prio[] = ['特急', '緊急', '代辦', '追蹤'];
+const PRIO_CLS: Record<Prio, string> = { 特急: 'p-hot', 緊急: 'p-urgent', 代辦: 'p-todo', 追蹤: 'p-track' };
+const PRIO_TIP: Record<Prio, string> = {
+  特急: '本情境的入口來信，今天要處理',
+  緊急: '此單位有未結的 P1 跟進事項',
+  代辦: '此單位有未結的 P2／P3 事項，或來信尚待處理',
+  追蹤: '事項已結或最新一封由你發出，持續追蹤',
+};
+const OPEN_ST = (st: string) => !['已確認', '已完成', '有效'].includes(st);
+/** 部門名稱關鍵字（去掉「部、團隊」與英文名等裝飾），用來對應跟進事項的負責單位 */
+const groupKeys = (name: string, last: Mail) => [...name.split(/[｜|·・\s]/)[0].replace(/(部|團隊)$/, '').split('／'), last.fromName].filter((k) => k && k.length >= 2);
+const isMineIn = (c: CaseId, m: Mail) => m.fromName === CASES[c].persona || m.from.includes(CASES[c].persona);
+
 function MailList({ c }: { c: CaseId }) {
   const mails = useCaseMails(c);
   const { nav, setCenter, setNav } = useNav();
+  const { stars, toggleStar, A, B, D } = useStore();
+  const follow = c === 'A' ? aFollow(A) : c === 'B' ? bFollow(B) : dFollow(D);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [filter, setFilter] = useState<'全部' | Prio>('全部');
+  const [compact, setCompact] = useState(false);
   const center = nav.center[c];
   const activeId = center.kind === 'mail' || center.kind === 'att' ? center.id : '';
   const groups = useMemo(() => {
     const g = new Map<string, Mail[]>();
     for (const m of mails) { if (!g.has(m.group)) g.set(m.group, []); g.get(m.group)!.push(m); }
     return [...g.entries()]
-      .map(([name, list]) => ({ name, list: list.sort((a, b) => sortKey(a).localeCompare(sortKey(b))) }))
-      .sort((a, b) => sortKey(b.list[b.list.length - 1]).localeCompare(sortKey(a.list[a.list.length - 1])));
-  }, [mails]);
+      .map(([name, list]) => {
+        const sorted = list.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+        const last = sorted[sorted.length - 1];
+        const keys = groupKeys(name, last);
+        const items = follow.filter((f) => keys.some((k) => f.owner.includes(k)));
+        const open = items.filter((f) => OPEN_ST(f.status));
+        const prio: Prio = sorted.some((m) => m.id === CASES[c].entry) ? '特急'
+          : open.some((f) => f.priority === 'P1') ? '緊急'
+          : open.length ? '代辦'
+          : isMineIn(c, last) || items.length ? '追蹤'
+          : '代辦';
+        return { name, list: sorted, last, prio };
+      })
+      .sort((a, b) => PRIO_ORDER.indexOf(a.prio) - PRIO_ORDER.indexOf(b.prio) || sortKey(b.last).localeCompare(sortKey(a.last)));
+  }, [mails, c, follow]);
+  const counts = PRIO_ORDER.map((p) => [p, groups.filter((g) => g.prio === p).length] as const);
+  const shown = filter === '全部' ? groups : groups.filter((g) => g.prio === filter);
+  const maxDate = mails.reduce((d, m) => (m.date > d ? m.date : d), '');
   const pick = (m: Mail) => {
     setCenter(c, { kind: 'mail', id: m.id });
     setNav((n) => ({ ...n, group: { ...n.group, [c]: m.group } }));
@@ -39,43 +74,81 @@ function MailList({ c }: { c: CaseId }) {
     setCenter(c, { kind: 'thread', group });
     setNav((n) => ({ ...n, group: { ...n.group, [c]: group } }));
   };
+  const attOpen = openGroups['__att'] ?? true;
   return (
     <div className="col col-list" data-testid="mail-list">
-      <div className="col-title">收件匣／專案 <span className="muted small">{CASES[c].project}</span></div>
-      <div className="small muted pad-x">依{c === 'B' ? '供應商與內部單位' : '部門'}歸組・{mails.length} 封</div>
-      {groups.map((g) => {
-        const last = g.list[g.list.length - 1];
-        const isActiveGroup = nav.group[c] === g.name;
-        const containsActive = g.list.some((m) => m.id === activeId) || (center.kind === 'att' && g.list.some((m) => m.attachments.some((a) => a.id === activeId)));
-        const open = openGroups[g.name] ?? containsActive;
-        return (
-          <div key={g.name} className={`grp ${isActiveGroup ? 'grp-active' : ''}`} data-testid={`grp-${g.name}`}>
-            <button className={`grp-head ${last.id === activeId || (center.kind === 'thread' && center.group === g.name) ? 'sel' : ''}`} onClick={() => pickThread(g.name)} title="開啟部門對話窗">
-              <span className="grp-name">{g.name}{last.simulated && <Badge tone="sim">新</Badge>}</span>
-              <span className="grp-sub">{last.subjectZh ?? last.subject}</span>
-              <span className="grp-meta">{last.id}・{last.date.slice(5)}{g.list.length > 1 ? `・${g.list.length} 封` : ''}</span>
+      <div className="ml-head">
+        <div className="ml-tabs" role="tablist" aria-label="依優先程度篩選">
+          {([['全部', groups.length] as const, ...counts]).map(([k, n]) => (
+            <button key={k} role="tab" aria-selected={filter === k} className={`ml-tab ${k === '全部' ? '' : PRIO_CLS[k as Prio]} ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k as typeof filter)} disabled={k !== '全部' && n === 0} title={k === '全部' ? `${mails.length} 封信、${groups.length} 組往來` : PRIO_TIP[k as Prio]} data-testid={`ml-filter-${k}`}>
+              {k} <b>{n}</b>
+              {filter === k && <motion.i className="ml-under" layoutId={`ml-under-${c}`} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
             </button>
-            {g.list.length > 1 && (
-              <button className="grp-toggle" onClick={() => setOpenGroups({ ...openGroups, [g.name]: !open })} aria-expanded={open}>{open ? '收合對話紀錄 ▴' : `對話紀錄（${g.list.length}）▾`}</button>
-            )}
-            {open && g.list.length > 1 && (
-              <ul className="thread">
-                {g.list.map((m) => (
-                  <li key={m.id}><button className={m.id === activeId ? 'sel' : ''} onClick={() => pick(m)} data-testid={`mail-${m.id}`}><b>{m.id}</b> {m.date.slice(5)} {m.time}<span>{m.subject}</span></button></li>
-                ))}
-              </ul>
-            )}
-            {g.list.length === 1 && <button className="hidden-hook" onClick={() => pick(last)} data-testid={`mail-${last.id}`}>{last.id}</button>}
-          </div>
-        );
-      })}
+          ))}
+        </div>
+        <button className={`ml-icon ${compact ? 'on' : ''}`} onClick={() => setCompact(!compact)} aria-pressed={compact} title={compact ? '顯示主旨與標籤' : '精簡列表'} data-testid="ml-compact"><Icon name="list" /></button>
+      </div>
+      <div className="ml-sub small muted">{CASES[c].project}・依{c === 'B' ? '供應商與內部單位' : '部門'}歸組・{mails.length} 封</div>
+      <div className={`ml-cards ${compact ? 'compact' : ''}`}>
+        <AnimatePresence initial={false}>
+          {shown.map((g) => {
+            const { last } = g;
+            const containsActive = g.list.some((m) => m.id === activeId) || (center.kind === 'att' && g.list.some((m) => m.attachments.some((a) => a.id === activeId)));
+            const sel = (center.kind === 'thread' && center.group === g.name) || containsActive;
+            const open = openGroups[g.name] ?? containsActive;
+            const attN = g.list.reduce((n, m) => n + m.attachments.length, 0);
+            const starKey = `mail:${last.id}`;
+            const starred = stars[c].includes(starKey);
+            const when = last.date === maxDate ? last.time : last.date.slice(5).replace('-', '/');
+            return (
+              <motion.div key={g.name} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.22 }}
+                className={`mcard ${PRIO_CLS[g.prio]} ${sel ? 'sel' : ''} ${nav.group[c] === g.name ? 'grp-active' : ''}`} data-testid={`grp-${g.name}`}>
+                <button className="mcard-main" onClick={() => pickThread(g.name)} title="開啟部門對話窗">
+                  <span className="mcard-top">
+                    <span className={`prio-pill ${PRIO_CLS[g.prio]}`} title={PRIO_TIP[g.prio]}>{g.prio}</span>
+                    <span className="mcard-id">{last.id}</span>
+                    {last.simulated && <Badge tone="sim">新</Badge>}
+                    <span className="mcard-time">{when}</span>
+                  </span>
+                  <span className="mcard-name">{g.name}{last.fromName && !g.name.includes(last.fromName) && !last.fromName.includes(g.name.split(/[｜|·・\s]/)[0]) ?<span className="mcard-from">・{last.fromName}</span> : null}</span>
+                  <span className="mcard-subj">{last.subjectZh ?? last.subject}</span>
+                </button>
+                <span className="mcard-star-wrap">
+                  <motion.button className={`mcard-star ${starred ? 'on' : ''}`} onClick={() => toggleStar(c, starKey)} aria-pressed={starred} title={starred ? '取消重要標註' : '標註為重要'} whileTap={{ scale: 0.8 }} data-testid={`mstar-${last.id}`}>
+                    <Icon name="star" fill={starred} />
+                  </motion.button>
+                </span>
+                <span className="mcard-tags">
+                  <span className="tag">{g.list.length} 封</span>
+                  {attN > 0 && <span className="tag">附件 {attN}</span>}
+                  {last.lang === 'JP' && <span className="tag">日文</span>}
+                  {g.list.length > 1 && (
+                    <button className="tag tag-btn" onClick={() => setOpenGroups({ ...openGroups, [g.name]: !open })} aria-expanded={open}>{open ? '收合紀錄 ▴' : '對話紀錄 ▾'}</button>
+                  )}
+                </span>
+                <AnimatePresence initial={false}>
+                  {open && g.list.length > 1 && (
+                    <motion.ul className="thread" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}>
+                      {g.list.map((m) => (
+                        <li key={m.id}><button className={m.id === activeId ? 'sel' : ''} onClick={() => pick(m)} data-testid={`mail-${m.id}`}><b>{m.id}</b> {m.date.slice(5)} {m.time}<span>{m.subjectZh ?? m.subject}</span></button></li>
+                      ))}
+                    </motion.ul>
+                  )}
+                </AnimatePresence>
+                {g.list.length === 1 && <button className="hidden-hook" onClick={() => pick(last)} data-testid={`mail-${last.id}`}>{last.id}</button>}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+        {shown.length === 0 && <p className="small muted pad-x">此分類目前沒有信件。</p>}
+      </div>
       {c === 'B' && (
-        <div className="grp" data-testid="att-list">
-          <div className="att-head pad-x">
-            <span className="grp-name">附件（{attachments.length}）</span>
-            <button className="grp-toggle" onClick={() => setOpenGroups({ ...openGroups, '__att': !(openGroups['__att'] ?? true) })} aria-expanded={openGroups['__att'] ?? true} data-testid="att-toggle">{(openGroups['__att'] ?? true) ? '收起 ▴' : '展開 ▾'}</button>
+        <div className="att-sec" data-testid="att-list">
+          <div className="att-head">
+            <span className="att-title"><Icon name="clip" size={15} />附件（{attachments.length}）</span>
+            <button className="grp-toggle" onClick={() => setOpenGroups({ ...openGroups, '__att': !attOpen })} aria-expanded={attOpen} data-testid="att-toggle">{attOpen ? '收起 ▴' : '展開 ▾'}</button>
           </div>
-          {(openGroups['__att'] ?? true) ? <ul className="thread">
+          {attOpen ? <ul className="thread">
             {attachments.map((a) => (
               <li key={a.id}><button className={a.id === activeId ? 'sel' : ''} onClick={() => setCenter('B', { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
             ))}
@@ -180,7 +253,8 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   const extra = c === 'A' ? A.extraMails : c === 'B' ? B.extraMails : D.extraMails;
   const m = mailById(id, extra);
   const { nav, setCenter } = useNav();
-  const { setA } = useStore();
+  const { setA, stars, toggleStar, notify } = useStore();
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
     if (c === 'A' && id === 'A-11') setA((s) => (s.seenA11 ? s : { ...s, seenA11: true }));
   }, [c, id, setA]);
@@ -199,36 +273,67 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   const subject = hasZh && lang === 'ZH' && m.subjectZh ? m.subjectZh : m.subject;
   const setLang = (l: 'JP' | 'ZH') => setD((s) => ({ ...s, lang: l, seenZh: s.seenZh || l === 'ZH' }));
   const fileUrl = m.source ? `${import.meta.env.BASE_URL}${m.source}#page=${m.page}` : '';
+  // 寄件人：「姓名 <單位>」或「單位／姓名」兩種格式都拆成姓名＋單位
+  const angle = (m.fromName || m.from).match(/^(.*?)\s*<(.+)>$/);
+  const who = angle ? angle[1] : m.fromName || m.from;
+  const whoDetail = angle ? angle[2] : m.from !== who ? m.from.replace(who, '').replace(/^[\s／/]+|[\s／/]+$/g, '') : '';
+  const starKey = `mail:${m.id}`;
+  const starred = stars[c].includes(starKey);
   return (
-    <div className="mail" data-testid={`mailview-${m.id}`}>
-      <h2 className="mail-subject">{subject}</h2>
-      <div className="mail-meta">
-        <b>{m.from}</b>
-        <span className="muted">To: {m.to}・{m.date} {m.time}（台北時間）</span>
-        <span className="muted small">{m.id}{m.lang ? `・${m.lang}` : ''}{m.simulated && <Badge tone="sim">模擬追加</Badge>}{m.synthetic && <Badge tone="neutral">合成內文</Badge>}</span>
-        <span className="row gap"><StarButton c={c} k={`mail:${m.id}`} label={`${m.id} ${m.subjectZh ?? m.subject}`} /><StarSelection c={c} id={m.id} body={body} /></span>
-      </div>
-      {m.attachments.length > 0 && (
-        <div className="att-row">附件：{m.attachments.map((a) => (
-          <button key={a.id} className="att-chip" onClick={() => setCenter(c, { kind: 'att', id: a.id })} data-testid={`open-att-${a.id}`}>📎 {a.fileName}</button>
-        ))}</div>
-      )}
-      {hasZh && (
-        <div className="seg" role="tablist">
-          <button className={lang === 'JP' ? 'on' : ''} onClick={() => setLang('JP')} data-testid="lang-jp">原始郵件 JP</button>
-          <button className={lang === 'ZH' ? 'on' : ''} onClick={() => setLang('ZH')} data-testid="lang-zh">中文翻譯 ZH</button>
+    <div className="mail mv" data-testid={`mailview-${m.id}`}>
+      <div className="mv-head">
+        <button className="mv-icon" onClick={() => setCenter(c, { kind: 'thread', group: m.group })} title={`回到「${m.group}」對話`} aria-label="回到部門對話"><Icon name="back" /></button>
+        <h2 className="mail-subject"><span className="mv-id">{m.id}</span>{subject}</h2>
+        <motion.button className={`mv-icon mv-star ${starred ? 'on' : ''}`} onClick={() => { toggleStar(c, starKey); notify({ tone: 'info', title: starred ? '已取消重要標註' : '已標註為重要', body: starred ? undefined : `${m.id}・可在右欄「重要」分頁找到` }); }} aria-pressed={starred} title={starred ? '取消重要標註' : '標註整封信為重要'} whileTap={{ scale: 0.8 }} data-testid={`star-mail:${m.id}`}><Icon name="star" fill={starred} /></motion.button>
+        <div className="mv-menu-wrap">
+          <button className="mv-icon" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="更多動作" data-testid="mail-more"><Icon name="more" /></button>
+          <AnimatePresence>
+            {menu && (
+              <motion.div className="mv-menu" initial={{ opacity: 0, y: -6, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.96 }} transition={{ duration: 0.15 }} onMouseLeave={() => setMenu(false)}>
+                <button onClick={() => { setMenu(false); setCenter(c, { kind: 'thread', group: m.group }); }}><Icon name="thread" size={16} />看「{m.group}」完整對話</button>
+                {fileUrl && <a href={fileUrl} target="_blank" rel="noreferrer" onClick={() => setMenu(false)}><Icon name="file" size={16} />開啟原始 PDF</a>}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      )}
-      <div className="mail-body" data-testid="mail-body"><Highlighted text={body} quote={quote} focus={nav.focus} /></div>
+      </div>
+      <div className="mv-from">
+        <span className="mv-avatar">{who.slice(0, 1)}</span>
+        <div className="mv-who">
+          <div><b>{who}</b>{whoDetail && <span className="muted"> &lt;{whoDetail}&gt;</span>}</div>
+          <div className="small muted">寄給：{m.to}</div>
+        </div>
+        <div className="mv-date">
+          <span>{m.date.replace(/-/g, '/')} {m.time}</span>
+          <span className="small muted">台北時間{m.lang ? `・${m.lang}` : ''}{m.simulated && <> <Badge tone="sim">模擬追加</Badge></>}{m.synthetic && <> <Badge tone="neutral">合成內文</Badge></>}</span>
+        </div>
+      </div>
+      <div className="mv-tools">
+        {hasZh && (
+          <div className="seg" role="tablist">
+            <button className={lang === 'JP' ? 'on' : ''} onClick={() => setLang('JP')} data-testid="lang-jp">原始郵件 JP{lang === 'JP' && <motion.i className="seg-pill" layoutId="lang-pill" />}</button>
+            <button className={lang === 'ZH' ? 'on' : ''} onClick={() => setLang('ZH')} data-testid="lang-zh">中文翻譯 ZH{lang === 'ZH' && <motion.i className="seg-pill" layoutId="lang-pill" />}</button>
+          </div>
+        )}
+        <span className="mv-tools-r"><StarSelection c={c} id={m.id} body={body} /></span>
+      </div>
+      <motion.div className="mail-body" data-testid="mail-body" key={lang} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><Highlighted text={body} quote={quote} focus={nav.focus} /></motion.div>
       <div className="mail-actions">
         <MailActions c={c} id={m.id} />
         {(nav.tab[c] === '脈絡' || quote) && c === 'D' && m.id !== '#142' && <button className="btn" onClick={() => setCenter('D', { kind: 'mail', id: '#142' })}>返回 #142</button>}
         <button className="btn ghost" onClick={() => setCenter(c, { kind: 'thread', group: m.group })} data-testid="open-thread">看「{m.group}」完整對話 →</button>
       </div>
-      <div className="source-line">
-        來源：{m.locator}
-        {fileUrl && <a href={fileUrl} target="_blank" rel="noreferrer">開啟原始 PDF</a>}
+      <div className="mv-att">
+        <span className="mv-att-l"><Icon name="clip" size={16} />附件（{m.attachments.length}）</span>
+        <span className="mv-att-list">
+          {m.attachments.length === 0 && <span className="small muted">此信無附件</span>}
+          {m.attachments.map((a) => (
+            <button key={a.id} className="att-chip" onClick={() => setCenter(c, { kind: 'att', id: a.id })} data-testid={`open-att-${a.id}`}><Icon name="file" size={15} />{a.fileName}</button>
+          ))}
+        </span>
+        {fileUrl && <a className="mv-icon" href={fileUrl} target="_blank" rel="noreferrer" title="開啟原始 PDF" aria-label="開啟原始 PDF"><Icon name="download" /></a>}
       </div>
+      <div className="source-line">來源：{m.locator}</div>
     </div>
   );
 }
@@ -322,7 +427,7 @@ function Center({ c }: { c: CaseId }) {
   else if (v.kind === 'compare') body = <VersionCompare />;
   else if (v.kind === 'thread') body = <ThreadView c={c} group={v.group} />;
   else body = c === 'A' ? <ANoticeEditor /> : c === 'B' ? <BDraftEditor /> : <DDraftEditor id={v.id} />;
-  return <div className="col col-center"><div className="fade" key={JSON.stringify(v) + (nav.focus ?? 0)}>{body}</div></div>;
+  return <div className="col col-center"><motion.div key={JSON.stringify(v) + (nav.focus ?? 0)} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.24, ease: [0.22, 0.9, 0.24, 1] }}>{body}</motion.div></div>;
 }
 
 // ---------------- 右欄：AI 工作區 ----------------
@@ -339,11 +444,12 @@ function AiPanel({ c }: { c: CaseId }) {
   const log = c === 'A' ? s.A.log : c === 'B' ? s.B.log : s.D.log;
   return (
     <div className="col col-ai" data-testid="ai-panel">
-      <div className="col-title">AI 工作區 <span className="muted">/ {CASES[c].project}</span></div>
+      <div className="ai-title"><Icon name="sparkle" size={22} className="ai-spark" /><span className="ai-lime">AI 工作區</span><span className="ai-proj">/ {CASES[c].project}</span></div>
       <div className="tabs">
         {(['摘要', '脈絡', '影響', '協作', '草稿', '檢查', '跟進', '重要', '搜尋'] as AiTab[]).filter((t) => tabs.includes(t)).map((t) => (
           <button key={t} className={`${t === tab ? 'on' : ''} ${t === '重要' || t === '搜尋' ? 'tab-tool' : ''}`} onClick={() => setTab(c, t)} data-testid={`tab-${t}`}>
-            {t === '重要' ? `★ 重要${s.stars[c].length ? `（${s.stars[c].length}）` : ''}` : t === '搜尋' ? '⌕ 搜尋' : t}
+            {t === tab && <motion.i className="tab-pill" layoutId={`ai-tab-${c}`} transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+            <span>{t === '重要' ? `★ 重要${s.stars[c].length ? `（${s.stars[c].length}）` : ''}` : t === '搜尋' ? '⌕ 搜尋' : t}</span>
           </button>
         ))}
       </div>
@@ -352,7 +458,7 @@ function AiPanel({ c }: { c: CaseId }) {
         <button className={scope === 'project' ? 'on' : ''} onClick={() => setScope(c, 'project')} data-testid="scope-project">整體專案</button>
         <button className={scope === 'group' ? 'on' : ''} onClick={() => setScope(c, 'group')} data-testid="scope-group">部門對話：{group}</button>
       </div>
-      <div className="ai-body fade" key={tab + scope}>
+      <motion.div className="ai-body" key={tab + scope} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.22, 0.9, 0.24, 1] }}>
         {tab === '重要' && <ImportantTab c={c} />}
         {tab === '搜尋' && <SearchTab c={c} follow={c === 'A' ? aFollow(s.A) : c === 'B' ? bFollow(s.B) : dFollow(s.D)} />}
         {tab !== '重要' && tab !== '搜尋' && <>
@@ -360,7 +466,7 @@ function AiPanel({ c }: { c: CaseId }) {
           {c === 'B' && <BAiPanel tab={tab} scopeGroup={scopeGroup} groupMails={groupMails} />}
           {c === 'D' && <DAiPanel tab={tab} scopeGroup={scopeGroup} groupMails={groupMails} />}
         </>}
-      </div>
+      </motion.div>
       <LogPanel log={log} />
     </div>
   );
@@ -385,6 +491,14 @@ function GuideBar({ c }: { c: CaseId }) {
   const { B } = useStore();
   const cur = steps.findIndex((st) => !st.done);
   const [demo, setDemo] = useState(false);
+  const [slim, setSlimState] = useState(() => { try { return localStorage.getItem('rework.demo.v1.guideSlim') === '1'; } catch { return false; } });
+  const setSlim = (v: boolean) => { setSlimState(v); try { localStorage.setItem('rework.demo.v1.guideSlim', v ? '1' : '0'); } catch { /* 忽略 */ } };
+  const stepsRef = useRef<HTMLOListElement | null>(null);
+  // 步驟列單行可橫向捲動：目前步驟自動捲到可見處
+  useEffect(() => {
+    const ol = stepsRef.current; const li = ol?.querySelector<HTMLElement>('li.now') ?? ol?.querySelector<HTMLElement>('li:last-child');
+    if (ol && li) ol.scrollTo({ left: Math.max(0, li.offsetLeft - ol.clientWidth / 2 + li.offsetWidth / 2), behavior: 'smooth' });
+  }, [cur, slim]);
   const [tourKey, setTourKey] = useState(0);
   // 每一步的「帶我去」：切到對應畫面，必要時直接執行 AI 動作
   const go = (i: number) => {
@@ -442,25 +556,36 @@ function GuideBar({ c }: { c: CaseId }) {
     setDemo(!demo);
   };
   return (
-    <div className="guide" data-testid="guide">
+    <div className={`guide ${slim ? 'slim' : ''}`} data-testid="guide">
       <div className="guide-head">
-        <b>情境進度｜{CASES[c].code} {CASES[c].title}</b>
-        <span className="muted small">扮演 {CASES[c].persona}（{CASES[c].role}）・{doneCount}/{steps.length}</span>
-        <span className="actor-legend small"><i className="ai">AI 自動</i><i className="human">人工決定</i><i className="sim">模擬回信</i></span>
+        <b className="guide-title" title={`${CASES[c].code} ${CASES[c].title}・扮演 ${CASES[c].persona}（${CASES[c].role}）`}>情境進度｜{CASES[c].code} {CASES[c].short}</b>
+        <span className="guide-prog" title={`已完成 ${doneCount}／${steps.length} 步`}>
+          <span className="gp-bar"><motion.i animate={{ width: `${(doneCount / steps.length) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} /></span>
+          <span className="small">{doneCount}/{steps.length}</span>
+        </span>
+        {cur >= 0
+          ? <span className="guide-hint" title={steps[cur].hint}><span className="hint-tag">下一步</span><span className={`actor-tag ${actorCls(ACTORS[c][cur])}`}>{ACTOR_LABEL[ACTORS[c][cur]]}</span><span className="gh-text">{steps[cur].hint}</span></span>
+          : <span className="guide-hint done"><span className="hint-tag">完成</span><span className="gh-text">本情境主線已走完；未解事項仍在「跟進」持續追蹤。</span></span>}
+        {cur >= 0
+          ? <button className="btn sm primary" onClick={() => go(cur)} data-testid="guide-go">帶我去 →</button>
+          : <button className="btn sm" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">回到工作總覽 →</button>}
+        <span className="guide-sep" />
         <button className={`btn sm ${demo ? 'primary' : ''}`} onClick={toggleDemo} data-testid="demo-toggle" title="自動操作介面並逐步說明">{demo ? '■ 結束演示' : '▶ 自動演示'}</button>
         <button className="btn ghost sm" onClick={reset} data-testid="reset-case">重置此情境</button>
+        <button className="guide-fold" onClick={() => setSlim(!slim)} aria-expanded={!slim} title={slim ? '展開步驟列' : '收合步驟列，讓下方工作區更高'} data-testid="guide-fold">{slim ? '▾' : '▴'}</button>
       </div>
-      <ol className="steps">
-        {steps.map((st, i) => {
-          const a = ACTORS[c][i] ?? '人';
-          return (
-            <li key={st.label} className={`${st.done ? 'done' : i === cur ? 'now' : ''} act-${actorCls(a)}`} title={`${ACTOR_LABEL[a]}｜${st.hint}`}>
-              <button className="step-btn" onClick={() => go(i)} data-testid={`step-${i + 1}`}><span className="n">{st.done ? '✓' : i + 1}</span>{st.label}<span className={`actor-tag ${actorCls(a)}`}>{a === 'AI→人' ? 'AI→人' : a === '模擬' ? '模擬' : a}</span></button>
-            </li>
-          );
-        })}
-      </ol>
-      {cur >= 0 ? <div className="guide-hint"><span className="hint-tag">下一步</span><span className={`actor-tag ${actorCls(ACTORS[c][cur])}`}>{ACTOR_LABEL[ACTORS[c][cur]]}</span>{steps[cur].hint}<button className="btn sm primary go-btn" onClick={() => go(cur)} data-testid="guide-go">帶我去 →</button></div> : <div className="guide-hint done"><span className="hint-tag">完成</span>本情境主線已走完；未解事項仍在「跟進」持續追蹤。<button className="btn sm go-btn" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">回到工作總覽 →</button></div>}
+      {!slim && (
+        <ol className="steps" ref={stepsRef}>
+          {steps.map((st, i) => {
+            const a = ACTORS[c][i] ?? '人';
+            return (
+              <li key={st.label} className={`${st.done ? 'done' : i === cur ? 'now' : ''} act-${actorCls(a)}`} title={`${ACTOR_LABEL[a]}｜${st.hint}`}>
+                <button className="step-btn" onClick={() => go(i)} data-testid={`step-${i + 1}`}><span className="n">{st.done ? '✓' : i + 1}</span>{st.label}<span className={`actor-tag ${actorCls(a)}`}>{a === 'AI→人' ? 'AI→人' : a === '模擬' ? '模擬' : a}</span></button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
     </div>
   );

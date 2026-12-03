@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { motion } from 'motion/react';
+import { Icon } from './icons';
 import { ddr5 } from './data';
 import { makeLog, useRole, useStore, type CheckResult, type DDraft, type DState, type Issue } from './store';
 import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
@@ -346,17 +348,51 @@ export function DAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
   const follow = dFollow(D);
   if (tab === '摘要') {
     if (scopeGroup) return (<div data-testid="scope-group-summary"><h4>部門對話｜{scopeGroup}</h4><ul className="mini-thread">{groupMails.map((m) => <li key={m.id}><EvidenceChip c="D" ev={evM(m.id)} /> <span className="small muted">{m.subjectZh ?? m.subject}</span><div>{(m.bodyZh ?? m.body).slice(0, 80)}</div></li>)}</ul></div>);
+    // 示範分類：依對報價／供貨的影響程度標示處理優先
     const reqs = [
-      { k: '價格', v: '希望折扣約 8%', q: '8％程度のお値引き' },
-      { k: '規格', v: '1K 升級至 64GB / 6400', q: 'うち 1,000 本を' },
-      { k: '價差', v: '希望盡量降低', q: '価格差も可能な限り抑えていただきたい' },
-      { k: '入庫', v: '12/23 → 12/18', q: '12 月 18 日へ前倒し' },
+      { k: '價格', v: '希望折扣約 8%', q: '8％程度のお値引き', p: '特急' },
+      { k: '規格', v: '1,000 支升級至 64GB / 6400', q: 'うち 1,000 本を', p: '緊急' },
+      { k: '價差', v: '希望盡量降低', q: '価格差も可能な限り抑えていただきたい', p: '緊急' },
+      { k: '入庫', v: '12/23 → 12/18（提前五天）', q: '12 月 18 日へ前倒し', p: '代辦' },
     ];
+    const hist = [
+      { id: '#065', t: '原始報價：¥20,000／支', ev: evM('#065', '單價 JPY 20,000') },
+      { id: '#038', t: '原始規格：DDR5-5600 32GB', ev: evM('#038', '3K 支 DDR5-5600 32GB RDIMM') },
+      { id: '#112', t: '入庫日期：12/23（日本倉庫）', ev: evM('#112', '預計 12/23 入庫日本倉庫') },
+      { id: '#137', t: '量產前確認：原規格凍結', ev: evM('#137', '原規格凍結') },
+    ];
+    const PCLS: Record<string, string> = { 特急: 'p-hot', 緊急: 'p-urgent', 代辦: 'p-todo' };
+    const replied = D.repliesIn ? ddr5.deptReplies.length : 0;
     return (
-      <div data-testid="d-summary">
-        <h4>AI 摘要｜4 項商務要求</h4>
-        <p className="muted">長期合作客戶要求變更 3K 訂單；價格、供貨、相容性及入庫均需確認。</p>
-        {reqs.map((r) => <div key={r.k} className="kv req-row"><span>{r.k}</span><b>{r.v}</b><EvidenceChip c="D" ev={evM('#142', r.q)} /></div>)}
+      <div data-testid="d-summary" className="dsum">
+        <h4>商務摘要｜4 項商務要求</h4>
+        <p className="muted small">長期合作客戶要求變更 3K 訂單；價格、供貨、相容性及入庫均需確認。</p>
+        <div className="dsum-reqs">
+          {reqs.map((r, i) => (
+            <motion.div key={r.k} className="dsum-req" initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 * i, duration: 0.3 }}>
+              <span className="dsum-n">{i + 1}</span>
+              <b className="dsum-k">{r.k}</b>
+              <span className="dsum-v">{r.v}<EvidenceChip c="D" ev={evM('#142', r.q)} /></span>
+              <span className={`prio-pill ${PCLS[r.p]}`} title="示範分類：依影響程度">{r.p}</span>
+            </motion.div>
+          ))}
+        </div>
+        <div className="dsum-hist">
+          <div className="row between"><h4>歷史脈絡（關鍵依據）</h4><button className="dsum-more" onClick={() => setTab('D', '脈絡')} data-testid="d-see-context">查看全部 ›</button></div>
+          <ul>
+            {hist.map((h, i) => (
+              <motion.li key={h.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 + 0.06 * i }}>
+                <b>{h.id}</b><span>{h.t}</span><EvidenceChip c="D" ev={h.ev} />
+              </motion.li>
+            ))}
+          </ul>
+        </div>
+        <motion.button className="dsum-collab" onClick={() => setTab('D', '協作')} whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} data-testid="d-collab-card">
+          <Icon name="chart" size={30} className="dsum-chart" />
+          <span className="dsum-cl">協作進度</span>
+          <span className="dsum-cn"><motion.b key={replied} initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{replied} / 6</motion.b> 已回覆</span>
+          <Icon name="chevron" size={22} />
+        </motion.button>
         <button className="btn primary wide" onClick={() => setTab('D', '脈絡')}>查看歷史脈絡 →</button>
       </div>
     );

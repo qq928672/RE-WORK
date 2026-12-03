@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { baseMails, CASES, dataProblems } from './data';
+import { baseMails, CASES, dataProblems, mailsOf } from './data';
 import { StoreProvider, useStore } from './store';
 import { describeRef, SearchPalette, traceText } from './tools';
 import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem, Mail } from './types';
 import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, useConfirm, useNav, type Nav, type Page } from './ui';
 import { Workspace } from './Workspace';
+import { motion, MotionConfig } from 'motion/react';
+import { Icon } from './icons';
 import { DueList } from './insights';
 import { aDepts, aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
@@ -43,48 +45,65 @@ function NavProvider({ children }: { children: React.ReactNode }) {
 
 // ---------------- 側欄 ----------------
 const NAV_ITEMS: [Page, string][] = [['overview', '工作總覽'], ['inbox', '收件匣'], ['drafts', '草稿'], ['sent', '寄件備份'], ['projects', '專案'], ['follow', '跟進事項'], ['settings', '設定']];
+const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', projects: 'projects', follow: 'follow', settings: 'settings', work: 'inbox' };
 function Sidebar({ onCompose }: { onCompose: () => void }) {
   const { nav, setNav } = useNav();
   const { A, B, D } = useStore();
   const sentCount = A.sent.length + B.sent.length + D.sent.length;
+  const mailCount = mailsOf('A', A.extraMails).length + mailsOf('B', B.extraMails).length + mailsOf('D', D.extraMails).length;
+  const dFormalSent = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
+  const draftCount = (A.decision.status === 'draft' ? 1 : 0) + (A.notice.created && !A.sent.length ? 1 : 0) + (B.draftCreated && !B.sent.length ? 1 : 0) + D.drafts.filter((d) => d.status === '草稿').length + (D.formal.text && !dFormalSent ? 1 : 0);
+  const openFollow = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter(isOpen).length;
+  const counts: Partial<Record<Page, number>> = { inbox: mailCount, drafts: draftCount, sent: sentCount, follow: openFollow };
   return (
     <aside className="side">
       <div className="logo">RE:WORK</div>
-      <button className="compose" onClick={onCompose} data-testid="compose">＋ 撰寫</button>
+      <motion.button className="compose" onClick={onCompose} data-testid="compose" whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>＋ 撰寫</motion.button>
       <nav>
-        {NAV_ITEMS.map(([p, l]) => (
-          <button key={p} className={nav.page === p || (p === 'inbox' && nav.page === 'work') ? 'on' : ''} onClick={() => setNav((n) => ({ ...n, page: p }))} data-testid={`nav-${p}`}>
-            {l}{p === 'sent' && sentCount > 0 && <span className="count">{sentCount}</span>}
-          </button>
-        ))}
+        {NAV_ITEMS.map(([p, l]) => {
+          const on = nav.page === p || (p === 'inbox' && nav.page === 'work');
+          const n = counts[p];
+          return (
+            <button key={p} className={on ? 'on' : ''} onClick={() => setNav((x) => ({ ...x, page: p }))} data-testid={`nav-${p}`}>
+              {on && <motion.span className="nav-pill" layoutId="nav-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+              <span className="nav-l"><Icon name={NAV_ICON[p]} />{l}</span>
+              {n ? <span className="count">{n}</span> : null}
+            </button>
+          );
+        })}
       </nav>
-      {nav.page === 'work' && (
-        <div className="side-cases">
-          <div className="muted small">專案</div>
-          {(['A', 'B', 'D'] as CaseId[]).map((c) => (
-            <button key={c} className={nav.caseId === c ? 'on' : ''} onClick={() => setNav((n) => ({ ...n, caseId: c }))} data-testid={`side-case-${c}`}>{CASES[c].code}｜{CASES[c].short}</button>
-          ))}
-        </div>
-      )}
-      <div className="side-foot">工作帳號<br />示範環境</div>
+      <div className="side-cases">
+        <div className="side-h">專案</div>
+        {(['A', 'B', 'D'] as CaseId[]).map((c) => (
+          <button key={c} className={nav.page === 'work' && nav.caseId === c ? 'on' : ''} onClick={() => setNav((n) => ({ ...n, page: 'work', caseId: c }))} data-testid={`side-case-${c}`}>{c === 'D' ? `${CASES[c].project}` : `${CASES[c].code}｜${CASES[c].short}`}</button>
+        ))}
+      </div>
+      <div className="side-foot">RE:WORK 示範工作站<br />示範環境・資料為模擬</div>
     </aside>
   );
 }
 
 function Topbar({ onSearch }: { onSearch: () => void }) {
-  const { nav } = useNav();
+  const { nav, setNav } = useNav();
+  const { A, B, D } = useStore();
   const c = nav.caseId;
   const v = nav.center[c];
   const label = NAV_ITEMS.find(([p]) => p === nav.page)?.[1] ?? '收件匣';
   const crumb = nav.page === 'work'
-    ? `${v.kind === 'draft' || v.kind === 'compare' ? '草稿' : '收件匣'} / ${CASES[c].project} / ${CASES[c].entry} 關聯工作 / ${nav.tab[c]}`
+    ? `${v.kind === 'draft' || v.kind === 'compare' ? '草稿' : '收件匣'} / ${CASES[c].project} / ${CASES[c].entry} 關聯工作`
     : `${label} / 2026.12.03 / 示範專案`;
-  const who = nav.page === 'work' ? `${CASES[c].persona} · ${CASES[c].role}` : '示範工作帳號 · 3 個專案';
+  const who = nav.page === 'work' ? CASES[c].persona : '示範工作帳號';
+  const role = nav.page === 'work' ? CASES[c].role : '3 個專案';
+  const urgent = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter((f) => isOpen(f) && f.priority === 'P1').length;
   return (
     <header className="top">
       <div className="crumb" data-testid="crumb">{crumb}</div>
-      <button className="top-search" onClick={onSearch} data-testid="open-palette">⌕ 搜尋全部專案<kbd>Ctrl K</kbd></button>
-      <div className="who"><span className="demo-tag">示範環境</span>{who}</div>
+      <button className="top-search" onClick={onSearch} data-testid="open-palette"><Icon name="search" size={17} /><span>搜尋全域專案、郵件或關鍵字</span><kbd>Ctrl K</kbd></button>
+      <span className="demo-tag">示範環境</span>
+      <button className="top-bell" onClick={() => setNav((n) => ({ ...n, page: 'follow' }))} title={`${urgent} 項 P1 未結事項`} aria-label={`通知：${urgent} 項 P1 未結事項`} data-testid="top-bell">
+        <Icon name="bell" size={20} />{urgent > 0 && <motion.i className="bell-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} />}
+      </button>
+      <div className="who"><span className="avatar">{who.slice(0, 1)}</span><span className="who-t"><b>{who}</b><span>{role}</span></span></div>
     </header>
   );
 }
@@ -378,7 +397,9 @@ function Shell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  const { reduceMotion } = useStore();
   return (
+    <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
     <div className="app">
       <Sidebar onCompose={() => setCompose(true)} />
       <main className="main">
@@ -398,6 +419,7 @@ function Shell() {
       {compose && <ComposeDialog onClose={() => setCompose(false)} />}
       <ToastHost />
     </div>
+    </MotionConfig>
   );
 }
 

@@ -117,6 +117,11 @@ try {
     expect(await T('thread-unreplied').count() === 1, '對話窗應標示待回覆');
     expect(await page.locator('.actor-tag').count() >= 9, '步驟條應標示 AI／人工');
     await shot('03a_A_thread.png');
+    // 情境進度可收合成一列，讓下方三欄更高
+    await T('guide-fold').click();
+    expect(await T('step-1').count() === 0 && await T('guide-go').count() === 1, '收合後應只剩一列（保留下一步）');
+    await T('guide-fold').click();
+    expect(await T('step-1').count() === 1, '展開後應恢復步驟列');
     await T('bubble-open-A-11').click();
     await T('mailview-A-11').waitFor();
   });
@@ -361,6 +366,16 @@ try {
     expect((await text('mail-body')).includes('一直以來承蒙照顧'), '中文翻譯未顯示');
     const s = await text('d-summary');
     for (const k of ['8%', '64GB / 6400', '盡量降低', '12/23 → 12/18']) expect(s.includes(k), `摘要缺 ${k}`);
+    // 新版面：商務摘要的歷史脈絡與協作進度卡、郵件列表依優先程度篩選
+    for (const k of ['#065', '#038', '#112', '#137']) expect(s.includes(k), `摘要歷史脈絡缺 ${k}`);
+    expect((await text('d-collab-card')).includes('/ 6'), '協作進度卡應顯示 N / 6');
+    // 篩選有離場動畫，等卡片數穩定再判斷
+    await T('ml-filter-特急').click();
+    await page.waitForFunction(() => document.querySelectorAll('.mcard').length === 1, null, { timeout: 4000 }).catch(() => {});
+    expect(await page.locator('.mcard').count() === 1, '篩選「特急」應只剩入口來信');
+    await T('ml-filter-全部').click();
+    await page.waitForFunction(() => document.querySelectorAll('.mcard').length >= 5, null, { timeout: 4000 }).catch(() => {});
+    expect(await page.locator('.mcard').count() >= 5, '切回「全部」應恢復全部卡片');
   });
   await step('歷史脈絡：點證據回到 #065', async () => {
     await openTab('脈絡');
