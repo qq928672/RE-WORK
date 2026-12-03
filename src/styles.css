@@ -184,6 +184,8 @@ code { background: var(--line-soft); padding: 0 4px; border-radius: 3px; }
 .grp-name { font-weight: 800; display: flex; gap: 6px; align-items: center; }
 .grp-sub { font-size: 12.5px; color: #3b3e39; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grp-meta { font-size: 11.5px; color: var(--muted); }
+.att-head { display: flex; align-items: center; justify-content: space-between; }
+.att-head .grp-toggle { padding: 0; }
 .grp-toggle { background: none; border: 0; font-size: 11.5px; color: #2d5f17; padding: 0 13px 4px; }
 .hidden-hook { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; padding: 0; }
 .thread { list-style: none; margin: 0; padding: 0 6px 4px 10px; }
@@ -327,6 +329,7 @@ mark.hl, .hl-cell { background: #fff27a; padding: 1px 2px; animation: hl 1.6s ea
 .tbtn:disabled { opacity: .35; cursor: default; }
 .tbtn.main { background: var(--lime); color: var(--ink); border-color: var(--lime); width: 38px; }
 .tbtn.main:hover:not(:disabled) { background: #d6f78a; }
+.tbtn.tmode { width: auto; padding: 0 8px; font-size: 12.5px; font-weight: 700; }
 .tbtn.on { border-color: var(--lime); color: var(--lime); }
 .tsel { height: 32px; border-radius: 8px; border: 1px solid #44483f; background: var(--side); color: #f2f2ea; padding: 0 6px; font: inherit; font-size: 12px; }
 .tour.no-anim .spot-hole, .tour.no-anim .spot-hole::after, .tour.no-anim .spot-callout, .tour.no-anim .v-cursor, .tour.no-anim .click-ripple, .tour.no-anim .fake-menu, .tour.no-anim .tour-dots i { transition: none !important; animation: none !important; }
@@ -348,10 +351,21 @@ mark.hl, .hl-cell { background: #fff27a; padding: 1px 2px; animation: hl 1.6s ea
 .cell-click { cursor: pointer; }
 .cell-click:hover { outline: 1px solid var(--lime-deep); outline-offset: -1px; }
 /* 對話窗摘要 */
-.thread-sum { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: var(--brief); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
-.ts-tag { background: var(--ink); color: var(--lime); font-size: 11px; font-weight: 700; padding: 1px 6px; }
-.ts-todo { color: var(--orange); font-weight: 600; }
-.ts-ok { color: var(--green); }
+.thread-sum { background: var(--brief); border: 1px solid #d5e5c4; border-left: 4px solid var(--lime-deep); border-radius: 8px; padding: 10px 14px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.ts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ts-tag { background: var(--ink); color: var(--lime); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 3px; letter-spacing: .5px; }
+.ts-meta { font-size: 12px; color: var(--muted); }
+.ts-latest { background: rgba(255,255,255,.65); border-radius: 6px; padding: 8px 10px; }
+.ts-who { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.ts-k { font-size: 11px; font-weight: 700; color: var(--green); border: 1px solid #b9d79f; border-radius: 3px; padding: 0 5px; }
+.ts-time { font-size: 12px; color: var(--muted); }
+.ts-quote { margin: 0; padding-left: 10px; border-left: 2px solid #c6dcae; color: var(--ink); line-height: 1.6; }
+.ts-status { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; align-self: flex-start; font-size: 12.5px; font-weight: 600; border-radius: 14px; padding: 3px 12px 3px 8px; }
+.ts-status.ok { color: var(--green); background: #d9ecc8; }
+.ts-status.todo { color: var(--orange); background: var(--orange-soft); }
+.ts-ico { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.75); font-size: 11px; }
+.ts-id { font: inherit; font-size: 12px; font-weight: 700; color: var(--orange); background: rgba(255,255,255,.8); border: 1px solid #ecc994; border-radius: 10px; padding: 0 8px; cursor: pointer; }
+.ts-id:hover { background: var(--white); border-color: var(--orange); }
 .bubble.todo { border-color: var(--orange); box-shadow: inset 3px 0 0 var(--orange); }
 /* 稽核包 */
 .audit { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }

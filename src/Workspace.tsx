@@ -70,13 +70,23 @@ function MailList({ c }: { c: CaseId }) {
         );
       })}
       {c === 'B' && (
-        <div className="grp">
-          <div className="grp-name pad-x">附件（{attachments.length}）</div>
-          <ul className="thread">
+        <div className="grp" data-testid="att-list">
+          <div className="att-head pad-x">
+            <span className="grp-name">附件（{attachments.length}）</span>
+            <button className="grp-toggle" onClick={() => setOpenGroups({ ...openGroups, '__att': !(openGroups['__att'] ?? true) })} aria-expanded={openGroups['__att'] ?? true} data-testid="att-toggle">{(openGroups['__att'] ?? true) ? '收起 ▴' : '展開 ▾'}</button>
+          </div>
+          {(openGroups['__att'] ?? true) ? <ul className="thread">
             {attachments.map((a) => (
               <li key={a.id}><button className={a.id === activeId ? 'sel' : ''} onClick={() => setCenter('B', { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
             ))}
-          </ul>
+          </ul> : center.kind === 'att' && (
+            /* 收起時仍保留目前開啟的附件，方便辨識位置 */
+            <ul className="thread">
+              {attachments.filter((a) => a.id === activeId).map((a) => (
+                <li key={a.id}><button className="sel" onClick={() => setCenter('B', { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>
@@ -91,7 +101,7 @@ function MailActions({ c, id }: { c: CaseId; id: string }) {
   const aAct = useAActions();
   const bAct = useBActions();
   if (c === 'A' && id === 'A-10') return <><button className="btn primary" onClick={aAct.prepare} data-testid="prepare-meeting">準備會議 →</button>{A.briefReady && <button className="btn" onClick={() => setCenter('A', { kind: 'brief' })}>開啟會前決策摘要</button>}</>;
-  if (c === 'B' && id === 'B-10') return <><button className="btn primary" onClick={bAct.compare} data-testid="compare-versions">版本比對 →</button><button className="btn" onClick={bAct.draft} data-testid="draft-reply">起草回覆</button></>;
+  if (c === 'B' && id === 'B-10') return <><button className="btn primary" onClick={bAct.compare} data-testid="compare-versions">版本比對 →</button><button className="btn" onClick={bAct.draft} data-testid="draft-reply">產生回覆草稿</button></>;
   if (c === 'D' && id === '#142') return <button className="btn primary" onClick={() => setTab('D', '脈絡')} data-testid="see-context">查看歷史脈絡 →</button>;
   return null;
 }
@@ -125,11 +135,17 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
       </div>
       {latest && (
         <div className="thread-sum" data-testid="thread-summary">
-          <span className="ts-tag">AI 摘要</span>
-          <span>{mails.length} 封往來（{mails[0].date.slice(5)}–{latest.date.slice(5)}）。最新：{latest.fromName}「{firstSentence(latest.bodyZh ?? latest.body)}」</span>
+          <div className="ts-head">
+            <span className="ts-tag">AI 摘要</span>
+            <span className="ts-meta">{mails.length} 封往來・{mails[0].date.slice(5)} – {latest.date.slice(5)}</span>
+          </div>
+          <div className="ts-latest">
+            <div className="ts-who"><span className="ts-k">最新</span><b>{latest.fromName}</b><span className="ts-time">{latest.date.slice(5)} {latest.time}・{latest.id}</span></div>
+            <blockquote className="ts-quote">{firstSentence(latest.bodyZh ?? latest.body)}</blockquote>
+          </div>
           {unreplied.size > 0
-            ? <span className="ts-todo" data-testid="thread-unreplied">⚑ {unreplied.size} 封待你回覆或處理：{[...unreplied].join('、')}</span>
-            : <span className="ts-ok">✓ 最新一封由你發出，等待對方回覆</span>}
+            ? <div className="ts-status todo" data-testid="thread-unreplied"><span className="ts-ico">⚑</span>{unreplied.size} 封待你回覆或處理：{[...unreplied].map((id) => <button key={id} className="ts-id" onClick={() => setCenter(c, { kind: 'mail', id })}>{id}</button>)}</div>
+            : <div className="ts-status ok"><span className="ts-ico">✓</span>最新一封由你發出，等待對方回覆</div>}
         </div>
       )}
       {mails.map((m) => {

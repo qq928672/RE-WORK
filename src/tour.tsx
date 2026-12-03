@@ -90,6 +90,9 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false); pausedRef.current = paused;
   const [spotOn, setSpotOn] = useState(true);
+  // 逐步模式：每做完一步就停在結果，等講者按「下一步」才繼續
+  const [stepMode, setStepMode] = useState(false);
+  const stepModeRef = useRef(false); stepModeRef.current = stepMode;
   const [phase, setPhase] = useState<Phase>('intro');
   const [stepIdx, setStepIdx] = useState(cur);
   const [opNote, setOpNote] = useState('');
@@ -278,7 +281,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       { ops: [{ sel: ['[data-testid="conflict-wh"] [data-testid="ev-B-F08 G6"]', '[data-testid="ev-B-F08 G6"]'], note: '點倉別證據，直接打開 Excel 儲存格', run: () => openEvidence('B', { kind: 'att', id: 'B-F08', cell: 'G6' }) }], result: ['[data-testid="cell-hit"]'] },
       { ops: [
         { sel: ['[data-testid="tab-草稿"]'], note: '切到「草稿」分頁' },
-        { sel: ['[data-testid="open-draft"]'], note: '依 R2 起草對外回覆', run: () => live.current.bAct.draft() },
+        { sel: ['[data-testid="open-draft"]'], note: '依 R2 產生對外回覆草稿', run: () => live.current.bAct.draft() },
       ], result: ['[data-testid="b-draft"]'] },
       { ops: [{ sel: ['[data-testid="run-check"]'], note: '寄出前執行承諾檢查', run: () => live.current.bAct.runCheck() }], result: ['[data-testid="draft-check-state"]', '[data-testid="b-check"]'] },
       { ops: [
@@ -410,7 +413,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         const i = live.current.cur;
         if (i < 0) { setPhase('done'); targetRef.current = null; setCursor((q) => ({ ...q, show: false })); break; }
         await runStep(i);
-        if (single) { pausedRef.current = true; setPaused(true); setPhase('paused'); break; }
+        if (single || stepModeRef.current) { pausedRef.current = true; setPaused(true); if (!stepModeRef.current) setPhase('paused'); break; }
         await waitUntil(() => live.current.cur !== i || live.current.cur < 0, 1500);
       }
     } catch (e) {
@@ -555,7 +558,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
           <button className="tour-expand" onClick={() => setBarMini(false)} title="展開演示控制（H）" data-testid="tour-show">
             <span className="demo-badge">自動演示</span>
             <span className="small">{phase === 'done' ? `完成 ${doneN}/${total}` : `${stepIdx + 1}/${total}`}</span>
-            {paused && phase !== 'done' && <span className="tour-paused">已暫停</span>}
+            {paused && phase !== 'done' && <span className="tour-paused">{stepMode && phase === 'result' ? '按 ⏭ 下一步' : '已暫停'}</span>}
             <span aria-hidden="true">▴</span>
           </button>
         ) : (<>
@@ -564,7 +567,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
           <b>{CASES[c].code}</b>
           <span className="tour-dots">{steps.map((x, i) => <i key={i} className={`${x.done ? 'done' : ''} ${i === stepIdx && phase !== 'done' ? 'now' : ''}`} />)}</span>
           <span className="small">{phase === 'done' ? `完成 ${doneN}/${total}` : `${stepIdx + 1}/${total} ${st?.label ?? ''}`}</span>
-          {paused && phase !== 'done' && <span className="tour-paused">已暫停</span>}
+          {paused && phase !== 'done' && <span className="tour-paused">{stepMode && phase === 'result' ? '按 ⏭ 下一步' : '已暫停'}</span>}
         </span>
         {msg && <span className="tour-msg" data-testid="tour-msg">{msg}</span>}
         <span className="tour-ctl">
@@ -577,6 +580,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
           <select className="tsel" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} title="演示速度" data-testid="tour-speed">
             {SPEEDS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
           </select>
+          <button className={`tbtn tmode ${stepMode ? 'on' : ''}`} onClick={() => setStepMode(!stepMode)} aria-pressed={stepMode} title={stepMode ? '逐步模式：每步做完停住，按 ⏭／→ 推進下一步' : '切換為逐步模式（手動推進每一步）'} data-testid="step-mode">逐步</button>
           <button className={`tbtn ${spotOn ? 'on' : ''}`} onClick={() => setSpotOn(!spotOn)} aria-pressed={spotOn} title="聚光燈" data-testid="spot-toggle">◎</button>
           <button className={`tbtn ${toastOff ? '' : 'on'}`} onClick={() => setToastOff(!toastOff)} aria-pressed={!toastOff} title={toastOff ? '顯示右下角通知' : '暫時隱藏右下角通知'} data-testid="toast-toggle">{toastOff ? '🔕' : '🔔'}</button>
           <button className="tbtn" onClick={() => setBarMini(true)} title="收起控制列（H）" data-testid="tour-hide">▾</button>

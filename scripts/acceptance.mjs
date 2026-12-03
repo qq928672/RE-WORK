@@ -247,6 +247,11 @@ try {
   await step('B-F08 C10 空白（依原單含運）', async () => {
     await T('att-B-F08').click();
     await T('attview-B-F08').waitFor();
+    // 附件清單可收起：收起後只保留目前開啟的附件，展開恢復全部
+    await T('att-toggle').click();
+    expect(await T('att-B-F01').count() === 0 && await T('att-B-F08').count() === 1, '收起附件後應只保留目前附件');
+    await T('att-toggle').click();
+    expect(await T('att-B-F01').count() === 1, '展開附件後應恢復全部');
     await T('tab-影響').click();
     await page.locator('[data-testid="b-impact"]').waitFor();
     await T('nav-inbox').click(); await T('inbox-mail-B-10').click();
@@ -255,7 +260,7 @@ try {
     expect((await text('cell-hit')).includes('空白'), 'B-F08 C10 應為空白');
   });
   const BAD = '同意依 Q2 更新工單，接受 NT$3,600，內部上限 NT$2,500';
-  await step('起草回覆 → 改成過度承諾＋內部上限 → 重整後保留', async () => {
+  await step('產生回覆草稿 → 改成過度承諾＋內部上限 → 重整後保留', async () => {
     await T('mail-B-10').click({ timeout: 2000 }).catch(async () => { await T('grp-供應商｜何文珊').locator('button').first().click(); });
     await T('draft-reply').click();
     await T('b-draft-text').waitFor({ timeout: 10000 });
@@ -455,7 +460,7 @@ try {
     // 下一步：跳過停留，前進到「回到附件來源」並自動打開儲存格
     await T('tour-next').click();
     await T('cell-hit').waitFor({ timeout: 20000 });
-    await page.waitForFunction(() => document.querySelector('[data-testid="demo-bar"]')?.textContent?.includes('起草回覆'), null, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="demo-bar"]')?.textContent?.includes('產生回覆草稿'), null, { timeout: 20000 });
     // 上一步：回看上一步結果（不重做）
     await T('tour-prev').click();
     await page.waitForFunction(() => document.querySelector('[data-testid="spot-callout"]')?.textContent?.includes('回看'), null, { timeout: 6000 });
@@ -487,6 +492,13 @@ try {
     expect(await page.locator('.toasts').evaluate((e) => getComputedStyle(e).display) === 'none', '關閉通知後右下角通知應隱藏');
     await T('toast-toggle').click();
     expect(await page.locator('.toasts').evaluate((e) => getComputedStyle(e).display) !== 'none', '開啟通知後應恢復顯示');
+    // 逐步模式：按繼續只做一步，停在結果等講者按下一步
+    await T('step-mode').click();
+    await T('tour-resume').click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="demo-bar"]')?.textContent?.includes('按 ⏭ 下一步'), null, { timeout: 30000 });
+    const s1 = await text('demo-bar'); await page.waitForTimeout(3500);
+    expect((await text('demo-bar')) === s1, '逐步模式下不應自動前進');
+    await T('step-mode').click();
     // 退出：遮罩、光暈、游標、說明卡、控制列全部移除
     await T('tour-exit').click();
     const left = await page.locator('[data-testid="spotlight"], .spot-mask, [data-testid="v-cursor"], [data-testid="spot-callout"], [data-testid="demo-bar"], .click-ripple').count();

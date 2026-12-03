@@ -237,7 +237,7 @@ function Drafts() {
   if (D.formal.text) rows.push({ c: 'D', title: '對外｜Re: DDR5 正式日文回覆', status: D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL')) ? '已模擬寄出' : '草稿未寄出', open: () => openCase('D', { kind: 'draft', id: D_FORMAL }, '檢查') });
   return (
     <div className="page"><h2>草稿｜{rows.length} 份</h2>
-      {rows.length === 0 && <p className="muted">尚無草稿。可由 A-10「準備會議」、B-10「起草回覆」或 #142「準備 7 封草稿」建立。</p>}
+      {rows.length === 0 && <p className="muted">尚無草稿。可由 A-10「準備會議」、B-10「產生回覆草稿」或 #142「準備 7 封草稿」建立。</p>}
       <table className="tbl"><tbody>{rows.map((r, i) => <tr key={i} className="click" onClick={r.open}><td>{CASES[r.c].code}</td><td>{r.title}</td><td><StatusBadge s={r.status} /></td></tr>)}</tbody></table>
     </div>
   );

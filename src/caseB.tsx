@@ -166,7 +166,7 @@ export function bGuide(s: BState, centerId: string) {
     { label: '開啟 B-10 供應商詢問', done: s.compareReady || centerId === 'B-10', hint: '供應商問：能否照 Q2 更新工單？系統依採購單號串起 12 封信與 12 份附件。' },
     { label: '版本比對', done: s.compareReady, hint: '按「版本比對」：並列 R0／R1／Q2／R2，標出差異與衝突。' },
     { label: '回到附件來源', done: s.seenSource, hint: '點倉別或運費的儲存格證據，直接開到 Excel 的 G6／C10。' },
-    { label: '起草回覆', done: s.draftCreated, hint: '依 R2 產生給何文珊的可編輯草稿；內部上限只留在工作區。' },
+    { label: '產生回覆草稿', done: s.draftCreated, hint: '依 R2 產生給何文珊的可編輯草稿；內部上限只留在工作區。' },
     { label: '承諾檢查', done: !!s.check, hint: '比對草稿與財務／主管證據，抓出過度承諾與內部資訊外洩。' },
     { label: '確認模擬寄送', done: s.sent.length > 0, hint: '檢查通過才可寄送；寄件備份保留核對版本。' },
     { label: '回放 B-SIM-01', done: s.simSupplier, hint: '供應商只確認倉別：只更新該項，R0 仍有效。' },
@@ -196,10 +196,10 @@ export function useBActions() {
   const draft = () => {
     if (B.draftCreated) { setCenter('B', { kind: 'draft', id: B_DRAFT_ID }); setTab('B', '草稿'); return; }
     run({
-      title: '起草回覆給何文珊',
+      title: '產生回覆草稿給何文珊',
       steps: ['以 R2 為買方最新版逐項列出條件', '列出與 Q2 的差異：第 1 批倉別、加急費', '加入出貨前文件要求（B-F09）', '隔離內部資訊：財務上限只留在工作區'],
       onDone: () => {
-        const log = makeLog('起草對外回信', 'B-12 主管指示＋R2（B-F08）', ['B-F08', 'B-F06', 'B-F09', 'B-F12'], ['建立對外草稿（未寄出）', '內部上限 NT$2,500 未寫入對外草稿']);
+        const log = makeLog('產生對外回信草稿', 'B-12 主管指示＋R2（B-F08）', ['B-F08', 'B-F06', 'B-F09', 'B-F12'], ['建立對外草稿（未寄出）', '內部上限 NT$2,500 未寫入對外草稿']);
         setB((s) => ({ ...s, draftCreated: true, draft: s.draft || bTemplate(), check: null, log: [...s.log, log] }));
         setCenter('B', { kind: 'draft', id: B_DRAFT_ID });
         setTab('B', '檢查');
@@ -381,7 +381,7 @@ function CheckPanel() {
   const { B } = useStore();
   const act = useBActions();
   const stale = !!B.check && B.check.text !== B.draft;
-  if (!B.draftCreated) return <div><p className="muted">尚未建立草稿。</p><button className="btn primary wide" onClick={act.draft}>起草回覆 →</button></div>;
+  if (!B.draftCreated) return <div><p className="muted">尚未建立草稿。</p><button className="btn primary wide" onClick={act.draft}>產生回覆草稿 →</button></div>;
   return (
     <div data-testid="b-check">
       <div className="row between"><h4>AI 檢查｜{B.check ? (B.check.issues.length ? `${B.check.issues.length} 項警示` : '無警示') : '尚未檢查'}</h4></div>
@@ -426,10 +426,10 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
         <div className="kv"><span>現行有效</span><b>R0 <StatusBadge s="有效" /></b></div>
         <div className="kv"><span>倉別衝突</span><b>Q2 桃園一倉 ≠ R2 桃園二倉</b></div>
         <div className="kv"><span>加急費</span><b>Q2 NT${q2.toLocaleString()}（內部上限另見影響分頁）</b></div>
-        <div className="kv"><span>回信狀態</span><b><Flash value={B.sent.length}>{B.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : B.draftCreated ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">尚未起草</Badge>}</Flash></b></div>
+        <div className="kv"><span>回信狀態</span><b><Flash value={B.sent.length}>{B.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : B.draftCreated ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">尚未產生草稿</Badge>}</Flash></b></div>
         <div className="row gap">
           <button className="btn primary" onClick={act.compare} data-testid="compare-ai">版本比對 →</button>
-          <button className="btn" onClick={act.draft} data-testid="draft-ai">起草回覆 →</button>
+          <button className="btn" onClick={act.draft} data-testid="draft-ai">產生回覆草稿 →</button>
         </div>
       </div>
     );
@@ -484,7 +484,7 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
       <div data-testid="b-draft-tab">
         <h4>關聯草稿｜1 封對外</h4>
         <div className="collab"><div className="row between"><b>對外｜何文珊</b>{B.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : B.draftCreated ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">未建立</Badge>}</div><div className="small">請供應商依 R2 逐項書面確認；第 1 批改桃園二倉；更新加急費提案；出貨前文件。</div>
-          <button className="btn primary wide" onClick={act.draft} data-testid="open-draft">{B.draftCreated ? '開啟草稿' : '起草回覆 →'}</button></div>
+          <button className="btn primary wide" onClick={act.draft} data-testid="open-draft">{B.draftCreated ? '開啟草稿' : '產生回覆草稿 →'}</button></div>
         <div className="internal-box" data-testid="b-internal">
           <div className="row between"><b>內部參考（不會寄出）</b><Badge tone="internal">內部</Badge></div>
           <Internal>
