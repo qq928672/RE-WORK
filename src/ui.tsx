@@ -1,0 +1,230 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ROLE_INFO, useStore } from './store';
+import type { AiTab, CaseId, CenterView, Evidence, EvidenceRef, ItemStatus, LogEntry, Scope } from './types';
+
+// ---------------- 導覽 ----------------
+export type Page = 'overview' | 'work' | 'inbox' | 'drafts' | 'sent' | 'projects' | 'follow' | 'settings';
+export interface Nav {
+  page: Page;
+  caseId: CaseId;
+  center: Record<CaseId, CenterView>;
+  tab: Record<CaseId, AiTab>;
+  scope: Record<CaseId, Scope>;
+  group: Record<CaseId, string>;
+  pane: 'list' | 'center' | 'ai';
+  focus?: number; // 每次跳轉遞增，用來觸發反白動畫
+}
+export const initialNav = (): Nav => ({
+  page: 'overview',
+  caseId: 'A',
+  center: { A: { kind: 'mail', id: 'A-10' }, B: { kind: 'mail', id: 'B-10' }, D: { kind: 'mail', id: '#142' } },
+  tab: { A: '摘要', B: '摘要', D: '摘要' },
+  scope: { A: 'project', B: 'project', D: 'project' },
+  group: { A: '產品', B: '供應商｜何文珊', D: '田中 健一' },
+  pane: 'center',
+  focus: 0,
+});
+
+interface NavCtx {
+  nav: Nav;
+  setNav: (f: (n: Nav) => Nav) => void;
+  openCase: (c: CaseId, center?: CenterView, tab?: AiTab) => void;
+  openEvidence: (c: CaseId, ref: EvidenceRef) => void;
+  setCenter: (c: CaseId, v: CenterView) => void;
+  setTab: (c: CaseId, t: AiTab) => void;
+  setScope: (c: CaseId, s: Scope) => void;
+}
+export const NavContext = createContext<NavCtx | null>(null);
+export const useNav = () => {
+  const n = useContext(NavContext);
+  if (!n) throw new Error('nav missing');
+  return n;
+};
+
+// ---------------- 確認視窗 ----------------
+interface ConfirmOpts { title: string; body: ReactNode; ok: string; danger?: boolean; testId?: string }
+const ConfirmCtx = createContext<(o: ConfirmOpts) => Promise<boolean>>(async () => false);
+export const useConfirm = () => useContext(ConfirmCtx);
+
+// ---------------- AI 處理動畫 ----------------
+interface RunOpts { title: string; steps: string[]; onDone: () => void }
+const RunCtx = createContext<(o: RunOpts) => void>(() => {});
+export const useAiRun = () => useContext(RunCtx);
+
+export function UiProviders({ children }: { children: ReactNode }) {
+  const { reduceMotion } = useStore();
+  const [confirmState, setConfirm] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
+  const [run, setRun] = useState<(RunOpts & { step: number }) | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  const confirm = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setConfirm({ ...o, resolve })), []);
+  const close = (v: boolean) => { confirmState?.resolve(v); setConfirm(null); };
+
+  const startRun = useCallback((o: RunOpts) => {
+    if (reduceMotion) { o.onDone(); return; }
+    setRun({ ...o, step: 0 });
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (!run) return;
+    if (run.step >= run.steps.length) {
+      timer.current = window.setTimeout(() => { const done = run.onDone; setRun(null); done(); }, 260);
+    } else {
+      timer.current = window.setTimeout(() => setRun((r) => (r ? { ...r, step: r.step + 1 } : r)), 420);
+    }
+    return () => window.clearTimeout(timer.current);
+  }, [run]);
+
+  const skip = () => { if (run) { window.clearTimeout(timer.current); const d = run.onDone; setRun(null); d(); } };
+
+  return (
+    <ConfirmCtx.Provider value={confirm}>
+      <RunCtx.Provider value={startRun}>
+        {children}
+        {confirmState && (
+          <div className="modal-back" role="presentation" onClick={() => close(false)}>
+            <div className="modal" role="dialog" aria-modal="true" aria-label={confirmState.title} data-testid={confirmState.testId ?? 'confirm-dialog'} onClick={(e) => e.stopPropagation()}>
+              <h3>{confirmState.title}</h3>
+              <div className="modal-body">{confirmState.body}</div>
+              <div className="modal-actions">
+                <button className="btn" onClick={() => close(false)}>取消</button>
+                <button className={confirmState.danger ? 'btn danger' : 'btn primary'} onClick={() => close(true)} data-testid="confirm-ok">{confirmState.ok}</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {run && (
+          <div className="ai-run-back">
+            <div className="ai-run" role="status" aria-live="polite" data-testid="ai-run">
+              <div className="ai-run-head"><span className="ai-dot" />RE:WORK AI 處理中｜{run.title}</div>
+              <ol>
+                {run.steps.map((s, i) => (
+                  <li key={s} className={i < run.step ? 'done' : i === run.step ? 'now' : ''}>
+                    <span className="tick">{i < run.step ? '✓' : i === run.step ? '…' : ''}</span>{s}
+                  </li>
+                ))}
+              </ol>
+              <div className="ai-run-bar"><i style={{ width: `${(run.step / run.steps.length) * 100}%` }} /></div>
+              <button className="link" onClick={skip}>略過動畫</button>
+            </div>
+          </div>
+        )}
+      </RunCtx.Provider>
+    </ConfirmCtx.Provider>
+  );
+}
+
+// ---------------- 小元件 ----------------
+const toneOf = (s: string): string => {
+  if (/已確認|已完成|有效|通過|綠燈|已模擬寄出|已寄出|模擬裁決已確認|符合/.test(s)) return 'ok';
+  if (/紅燈|阻擋|衝突|超過|外洩|未核准|已取消/.test(s)) return 'bad';
+  if (/部分/.test(s)) return 'part';
+  if (/待|等待|未|草案|需/.test(s)) return 'wait';
+  return 'neutral';
+};
+export function Badge({ children, tone, testId }: { children: ReactNode; tone?: string; testId?: string }) {
+  const t = tone ?? toneOf(String(children));
+  return <span key={String(children)} className={`badge ${t}`} data-testid={testId}>{children}</span>;
+}
+export const StatusBadge = ({ s, testId }: { s: ItemStatus | string; testId?: string }) => <Badge testId={testId}>{s}</Badge>;
+export const Prio = ({ p }: { p: 'P1' | 'P2' | 'P3' }) => <span className={`prio ${p}`}>{p}</span>;
+
+export function EvidenceChip({ c, ev }: { c: CaseId; ev: Evidence }) {
+  const { openEvidence } = useNav();
+  const loc = ev.ref.kind === 'att' ? `${ev.ref.id}${ev.ref.cell ? ' ' + ev.ref.cell : ''}${ev.ref.field ? '・' + ev.ref.field : ''}` : ev.ref.id;
+  return (
+    <button className="ev" onClick={() => openEvidence(c, ev.ref)} title={`回到來源：${loc}`} data-testid={`ev-${loc}`}>
+      <span className="ev-id">{loc}</span>{ev.label && <span className="ev-label">{ev.label}</span>}
+    </button>
+  );
+}
+
+/** 內部資訊：依目前檢視身分決定顯示或遮蔽 */
+export function Internal({ children, inline }: { children: ReactNode; inline?: boolean }) {
+  const { role } = useStore();
+  if (ROLE_INFO[role].internal) return <>{children}</>;
+  return inline
+    ? <span className="locked" data-testid="locked" title="外部身分不可見">🔒</span>
+    : <div className="locked-box" data-testid="locked">🔒 內部資訊已遮蔽（目前以「外部」身分檢視）</div>;
+}
+
+/** 依身分停用編輯／寄送時的提示 */
+export function RoleLock() {
+  const { role } = useStore();
+  if (ROLE_INFO[role].edit) return null;
+  return <div className="note warn small" data-testid="role-lock">目前以「{role}」身分檢視：{ROLE_INFO[role].desc}。切回「承辦」或「主管」才能編輯與寄送。</div>;
+}
+
+export function Highlighted({ text, quote, focus }: { text: string; quote?: string; focus?: number }) {
+  if (!quote || !text.includes(quote)) return <>{text}</>;
+  const i = text.indexOf(quote);
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark key={focus} className="hl" data-testid="highlight">{quote}</mark>
+      {text.slice(i + quote.length)}
+    </>
+  );
+}
+
+export function LogPanel({ log, testId }: { log: LogEntry[]; testId?: string }) {
+  const [open, setOpen] = useState(false);
+  const last = log[log.length - 1];
+  return (
+    <div className="logpanel" data-testid={testId ?? 'log-panel'}>
+      <button className="logpanel-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span>系統處理紀錄</span>
+        <span className="muted">{last ? `最近：${last.title}` : '尚無處理'}</span>
+        <span>{open ? '收合 ▴' : '展開 ▾'}</span>
+      </button>
+      {open && (
+        <div className="logpanel-body">
+          {log.length === 0 && <p className="muted">尚未執行 AI 處理或模擬事件。</p>}
+          {[...log].reverse().map((l, i) => (
+            <div key={l.id} className={`log-entry ${i === 0 ? 'latest' : ''}`}>
+              <div className="log-title"><b>{l.title}</b><span className="muted">{l.at}</span></div>
+              <dl>
+                <dt>輸入</dt><dd>{l.input}</dd>
+                <dt>依據</dt><dd>{l.basis.join('、') || '—'}</dd>
+                <dt>狀態變更</dt><dd><ul>{l.changes.map((c) => <li key={c}>{c}</li>)}</ul></dd>
+              </dl>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ToastHost() {
+  const { toasts, dismiss } = useStore();
+  const [openLog, setOpenLog] = useState<number | null>(null);
+  return (
+    <div className="toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast ${t.tone}`} data-testid="toast">
+          <div className="toast-title">{t.title}</div>
+          {t.body && <div className="toast-body">{t.body}</div>}
+          {t.log && (
+            <>
+              <button className="link" onClick={() => setOpenLog(openLog === t.id ? null : t.id)}>{openLog === t.id ? '收合處理紀錄' : '查看系統處理紀錄'}</button>
+              {openLog === t.id && (
+                <dl className="toast-log">
+                  <dt>輸入</dt><dd>{t.log.input}</dd>
+                  <dt>依據</dt><dd>{t.log.basis.join('、')}</dd>
+                  <dt>變更</dt><dd>{t.log.changes.join('；')}</dd>
+                </dl>
+              )}
+            </>
+          )}
+          <button className="toast-x" onClick={() => dismiss(t.id)} aria-label="關閉通知">×</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 數字變動時短暫閃爍，讓觀眾看到狀態被更新 */
+export function Flash({ value, children }: { value: string | number | boolean; children: ReactNode }) {
+  return <span key={String(value)} className="flash">{children}</span>;
+}
