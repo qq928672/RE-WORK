@@ -474,6 +474,19 @@ try {
     await T('tour-grip').dblclick(); await page.waitForTimeout(500);
     const b2 = await T('demo-bar').boundingBox();
     expect(Math.abs(b2.y - b0.y) < 4, `雙擊把手應回到底部（${Math.round(b0.y)} vs ${Math.round(b2.y)}）`);
+    // 收起控制列：只剩小膠囊（含進度），按 H 或點膠囊展開；通知可暫時隱藏
+    await T('tour-hide').click();
+    expect(await T('tour-prev').count() === 0 && await T('tour-show').count() === 1, '收起後應只剩小膠囊');
+    expect((await text('tour-show')).includes('3/7'), '小膠囊應顯示進度');
+    await shot('16c_demo_mini.png');
+    await page.keyboard.press('h');
+    expect(await T('tour-prev').count() === 1, '按 H 應展開控制列');
+    await T('tour-hide').click(); await T('tour-show').click();
+    expect(await T('tour-prev').count() === 1, '點小膠囊應展開控制列');
+    await T('toast-toggle').click();
+    expect(await page.locator('.toasts').evaluate((e) => getComputedStyle(e).display) === 'none', '關閉通知後右下角通知應隱藏');
+    await T('toast-toggle').click();
+    expect(await page.locator('.toasts').evaluate((e) => getComputedStyle(e).display) !== 'none', '開啟通知後應恢復顯示');
     // 退出：遮罩、光暈、游標、說明卡、控制列全部移除
     await T('tour-exit').click();
     const left = await page.locator('[data-testid="spotlight"], .spot-mask, [data-testid="v-cursor"], [data-testid="spot-callout"], [data-testid="demo-bar"], .click-ripple').count();

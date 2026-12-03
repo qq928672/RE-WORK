@@ -109,6 +109,13 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     try { const s = localStorage.getItem(BAR_POS_KEY); return s ? JSON.parse(s) : null; } catch { return null; }
   });
   const drag = useRef<{ dx: number; dy: number } | null>(null);
+  // 暫時隱藏：控制列收成小膠囊、通知可關閉（演示仍照常進行）
+  const [barMini, setBarMini] = useState(false);
+  const [toastOff, setToastOff] = useState(false);
+  useEffect(() => {
+    document.body.classList.toggle('hide-toasts', toastOff);
+    return () => document.body.classList.remove('hide-toasts');
+  }, [toastOff]);
   const clampBar = (x: number, y: number) => {
     const el = barRef.current; const w = el?.offsetWidth ?? 600; const h = el?.offsetHeight ?? 56;
     return { x: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - w - 8)), y: Math.min(Math.max(8, y), Math.max(8, window.innerHeight - h - 8)) };
@@ -452,6 +459,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
       else if (e.key === 'Escape') exit();
+      else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); setBarMini((v) => !v); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -538,11 +546,19 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
           <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2 L2 20 L7 15.5 L10.5 23 L13.6 21.6 L10.2 14.3 L17 14 Z" fill="#161a16" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
         </div>
       )}
-      <div className={`tour-bar ${barPos ? 'moved' : ''}`} ref={barRef} data-testid="demo-bar" role="region" aria-label="演示控制"
+      <div className={`tour-bar ${barPos ? 'moved' : ''} ${barMini ? 'mini' : ''}`} ref={barRef} data-testid="demo-bar" role="region" aria-label="演示控制"
         style={barPos ? (() => { const p = clampBar(barPos.x, barPos.y); return { left: p.x, top: p.y }; })() : undefined}>
         <span className="tour-grip" onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp}
           onDoubleClick={resetBar} onKeyDown={onGripKey} tabIndex={0} role="button"
           title="拖曳移動控制列（雙擊或 Home 鍵回到底部）" aria-label="移動控制列" data-testid="tour-grip">⠿</span>
+        {barMini ? (
+          <button className="tour-expand" onClick={() => setBarMini(false)} title="展開演示控制（H）" data-testid="tour-show">
+            <span className="demo-badge">自動演示</span>
+            <span className="small">{phase === 'done' ? `完成 ${doneN}/${total}` : `${stepIdx + 1}/${total}`}</span>
+            {paused && phase !== 'done' && <span className="tour-paused">已暫停</span>}
+            <span aria-hidden="true">▴</span>
+          </button>
+        ) : (<>
         <span className="demo-badge">自動演示</span>
         <span className="tour-prog">
           <b>{CASES[c].code}</b>
@@ -562,8 +578,11 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
             {SPEEDS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
           </select>
           <button className={`tbtn ${spotOn ? 'on' : ''}`} onClick={() => setSpotOn(!spotOn)} aria-pressed={spotOn} title="聚光燈" data-testid="spot-toggle">◎</button>
+          <button className={`tbtn ${toastOff ? '' : 'on'}`} onClick={() => setToastOff(!toastOff)} aria-pressed={!toastOff} title={toastOff ? '顯示右下角通知' : '暫時隱藏右下角通知'} data-testid="toast-toggle">{toastOff ? '🔕' : '🔔'}</button>
+          <button className="tbtn" onClick={() => setBarMini(true)} title="收起控制列（H）" data-testid="tour-hide">▾</button>
           <button className="tbtn" onClick={exit} title="退出（Esc）" data-testid="tour-exit">✕</button>
         </span>
+        </>)}
       </div>
     </div>,
     document.body,
