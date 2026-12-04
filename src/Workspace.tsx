@@ -179,6 +179,24 @@ function MailActions({ c, id }: { c: CaseId; id: string }) {
   return null;
 }
 
+/** 拆出「姓名 <部門>」格式的寄件者 */
+function splitSender(raw: string) {
+  const m = raw.match(/^(.*?)\s*<(.+)>$/);
+  return m ? { who: m[1], dept: m[2] } : { who: raw, dept: '' };
+}
+
+// 問候、結尾、署名等客套句，不列入重點
+const COURTESY = /^(一直以來|承蒙|您好|你好|各位好|敬啟|謝謝|感謝|再麻煩|麻煩您|請多|敬祝|順頌|此致|Best|Regards|Thanks|Dear)/i;
+// 含數字、日期或請求／決策語氣的句子較可能是重點
+const SIGNAL = /\d|希望|能否|是否|請|需|須|確認|提前|延後|折扣|報價|價格|單價|規格|交期|入庫|截止|裁決|放行|紅燈|核准|承諾|變更|調整/;
+
+/** 從信件內文挑出最多 3 句重點（原文照錄、維持原順序），可直接作為反白引文 */
+function keyPoints(body: string, max = 3): string[] {
+  const sents = body.split(/\n|(?<=[。！？])/).map((t) => t.trim()).filter((t) => t.length >= 8 && !COURTESY.test(t));
+  const hits = sents.filter((t) => SIGNAL.test(t));
+  return (hits.length ? hits : sents).slice(0, max);
+}
+
 /** 部門對話窗：同一部門的往來信件依時間排成對話 */
 function ThreadView({ c, group }: { c: CaseId; group: string }) {
   const mails = useCaseMails(c).filter((m) => m.group === group).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
@@ -194,7 +212,8 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
   // 尚未回覆：我最後一次發信之後，別人寄來的信；若我從未在此對話發信，只標最新一封
   const unreplied = new Set(lastMine >= 0 ? mails.slice(lastMine + 1).filter((m) => !isMine(m)).map((m) => m.id) : mails.length && !isMine(mails[mails.length - 1]) ? [mails[mails.length - 1].id] : []);
   const latest = mails[mails.length - 1];
-  const firstSentence = (t: string) => (t.split(/(?<=[。！？])|\n/).map((s) => s.trim()).find((s) => s.length >= 6) ?? t).slice(0, 80);
+  const latestName = splitSender(latest?.fromName || latest?.from || '');
+  const points = latest ? keyPoints(latest.bodyZh ?? latest.body) : [];
   let lastDay = '';
   return (
     <div className="mail thread-view" data-testid={`thread-${group}`}>
@@ -213,8 +232,17 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
             <span className="ts-meta">{mails.length} 封往來・{mails[0].date.slice(5)} – {latest.date.slice(5)}</span>
           </div>
           <div className="ts-latest">
-            <div className="ts-who"><span className="ts-k">最新</span><b>{latest.fromName}</b><span className="ts-time">{latest.date.slice(5)} {latest.time}・{latest.id}</span></div>
-            <blockquote className="ts-quote">{firstSentence(latest.bodyZh ?? latest.body)}</blockquote>
+            <div className="ts-who"><span className="ts-k">最新</span><b>{latestName.who}</b>{latestName.dept && <span className="ts-dept">{latestName.dept}</span>}<span className="ts-time">{latest.date.slice(5)} {latest.time}・{latest.id}</span></div>
+            <div className="ts-subj">{latest.subjectZh ?? latest.subject}</div>
+            {points.length > 0 && (
+              <ul className="ts-points" data-testid="thread-points">
+                {points.map((p, i) => (
+                  <li key={i}>
+                    <button className="ts-point" onClick={() => setCenter(c, { kind: 'mail', id: latest.id, quote: p })} title="開啟原信並反白此段">{p}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {unreplied.size > 0
             ? <div className="ts-status todo" data-testid="thread-unreplied"><span className="ts-ico">⚑</span>{unreplied.size} 封待你回覆或處理：{[...unreplied].map((id) => <button key={id} className="ts-id" onClick={() => setCenter(c, { kind: 'mail', id })}>{id}</button>)}</div>
