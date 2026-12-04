@@ -395,6 +395,7 @@ mark.hl, .hl-cell { background: #fff27a; padding: 1px 2px; animation: hl 1.6s ea
 .tour-expand:hover { background: #2f332c; }
 .tour-expand .small { color: #c9cbc2; }
 .hide-toasts .toasts { display: none; }
+.touring .toasts { z-index: 44; }
 .tour-bar.moved { bottom: auto; transform: none; animation: none; }
 .tour-grip { cursor: grab; color: #8a8e84; font-size: 16px; line-height: 1; padding: 6px 2px; margin-left: -4px; border-radius: 4px; user-select: none; touch-action: none; }
 .tour-grip:hover, .tour-grip:focus-visible { color: var(--lime); background: #2f332c; outline: none; }

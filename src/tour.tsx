@@ -119,6 +119,19 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     document.body.classList.toggle('hide-toasts', toastOff);
     return () => document.body.classList.remove('hide-toasts');
   }, [toastOff]);
+  // 演示期間通知退到聚光燈遮罩下方，不擋住說明卡與結果區塊
+  useEffect(() => {
+    document.body.classList.add('touring');
+    return () => document.body.classList.remove('touring');
+  }, []);
+  // 演示期間通知只停留 2.5 秒就自動關閉（一般操作仍為 7 秒）
+  const toastIds = store.toasts.map((t) => t.id).join(',');
+  useEffect(() => {
+    if (!toastIds) return;
+    const { toasts, dismiss } = live.current.store;
+    const timers = toasts.map((t) => window.setTimeout(() => dismiss(t.id), 2500));
+    return () => timers.forEach((x) => window.clearTimeout(x));
+  }, [toastIds]);
   const clampBar = (x: number, y: number) => {
     const el = barRef.current; const w = el?.offsetWidth ?? 600; const h = el?.offsetHeight ?? 56;
     return { x: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - w - 8)), y: Math.min(Math.max(8, y), Math.max(8, window.innerHeight - h - 8)) };
@@ -384,6 +397,8 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     const spec = script()[i];
     if (!spec) return;
     setStepIdx(i); setMsg('');
+    // 進入下一步前關掉上一步留下的通知，避免堆疊遮住畫面
+    { const st = live.current.store; st.toasts.forEach((t) => st.dismiss(t.id)); }
     // 說明：先把聚光燈放在第一個操作元件
     const first = spec.ops.find((o) => !o.skipIf?.());
     setPhase('intro'); setOpNote(first?.note ?? '');
