@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-04T03:24:48.873Z",
+  "at": "2026-12-04T03:59:58.233Z",
   "base": "http://localhost:5174",
   "browser": "Microsoft Edge (Chromium)",
-  "passed": 34,
+  "passed": 35,
   "failed": 0,
   "results": [
     {
@@ -119,6 +119,10 @@
     },
     {
       "name": "跟進：客戶接受 3% 只關閉折扣事項",
+      "ok": true
+    },
+    {
+      "name": "語意搜尋：客戶改口後標示最新數值與已取代，並提示折扣有新舊兩個數值",
       "ok": true
     },
     {

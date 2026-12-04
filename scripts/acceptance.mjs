@@ -350,6 +350,7 @@ try {
     await T('palette-input').press('Enter');
     await T('palette-hit').first().waitFor();
     expect((await T('palette-results').innerText()).includes('DDR5'), '跨專案搜尋應找到 DDR5');
+    expect(await T('value-conflict').count() === 0, '客戶尚未改口時不應出現數值衝突提示');
     await shot('09d_palette.png');
     await T('palette-hit').filter({ hasText: 'DDR5' }).first().click();
     expect((await text('crumb')).includes('JP-DDR5'), '應切到 DDR5 專案');
@@ -423,6 +424,20 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-testid="fs-D-DISC"]')?.textContent?.includes('已確認'), null, { timeout: 10000 });
     for (const id of ['fs-D-SPEC', 'fs-D-SUP', 'fs-D-PRICE', 'fs-D-QA', 'fs-D-ETA']) expect((await text(id)) !== '已確認', `${id} 不應被關閉`);
     await shot('14_D_follow_p15.png');
+  });
+  await step('語意搜尋：客戶改口後標示最新數值與已取代，並提示折扣有新舊兩個數值', async () => {
+    await openTab('搜尋');
+    await page.getByTestId('search-example').filter({ hasText: '客戶想要多少折扣' }).click();
+    await T('value-conflict').waitFor({ timeout: 5000 });
+    const vc = await text('value-conflict');
+    expect(vc.includes('8%') && vc.includes('3%') && vc.includes('#151・最新'), '衝突提示應列出 8% → 3%（#151 最新）：' + vc);
+    const hits = await T('search-hit').allInnerTexts();
+    const iNew = hits.findIndex((h) => h.includes('#151'));
+    const iOld = hits.findIndex((h) => h.includes('已被 #151 取代'));
+    expect(iNew >= 0 && iOld >= 0 && iNew < iOld, `最新 #151 應排在已取代的 #142 前（${iNew} / ${iOld}）`);
+    await shot('14a_D_search_conflict.png');
+    await T('vc-step-#151').click();
+    await T('mailview-#151').waitFor();
   });
 
   // ---------------- 重置、小視窗 ----------------

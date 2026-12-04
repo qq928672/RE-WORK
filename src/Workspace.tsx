@@ -304,7 +304,7 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   // 寄件人：「姓名 <單位>」或「單位／姓名」兩種格式都拆成姓名＋單位
   const angle = (m.fromName || m.from).match(/^(.*?)\s*<(.+)>$/);
   const who = angle ? angle[1] : m.fromName || m.from;
-  const whoDetail = angle ? angle[2] : m.from !== who ? m.from.replace(who, '').replace(/^[\s／/]+|[\s／/]+$/g, '') : '';
+  const whoDetail = angle ? angle[2] : m.from !== who ? m.from.replace(who, '').replace(/^[\s／/<]+|[\s／/>]+$/g, '') : '';
   const starKey = `mail:${m.id}`;
   const starred = stars[c].includes(starKey);
   return (

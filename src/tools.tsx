@@ -180,13 +180,13 @@ const CONCEPTS: { keys: string[]; terms: string[]; name: string }[] = [
 ];
 const STOP = /[？?。，,！!、\s]|什麼|哪些|哪個|哪|是否|有沒有|嗎|的|了|我|要|請|怎麼|目前|現在|會|被|如果|需要|可以|能|呢/g;
 
-interface Doc { id: string; c: CaseId; text: string; title: string; kind: string; ref: EvidenceRef; follow?: FollowItem }
+interface Doc { id: string; c: CaseId; text: string; title: string; kind: string; ref: EvidenceRef; follow?: FollowItem; mail?: Pick<Mail, 'id' | 'date' | 'time' | 'group'> }
 export function buildDocs(c: CaseId, extra: Mail[], follow: FollowItem[]): Doc[] {
   const docs: Doc[] = [];
   for (const m of mailsOf(c, extra)) {
     for (const body of [m.body, m.bodyZh].filter(Boolean) as string[]) {
       for (const s of body.split(/\n|(?<=[。！？])/).map((x) => x.trim()).filter((x) => x.length >= 6)) {
-        docs.push({ id: `${c}:${m.id}:${s}`, c, text: s, title: `${m.id}｜${m.subjectZh ?? m.subject}`, kind: '郵件', ref: { kind: 'mail', id: m.id, quote: s } });
+        docs.push({ id: `${c}:${m.id}:${s}`, c, text: s, title: `${m.id}｜${m.subjectZh ?? m.subject}`, kind: '郵件', ref: { kind: 'mail', id: m.id, quote: s }, mail: { id: m.id, date: m.date, time: m.time, group: m.group } });
       }
     }
   }
@@ -227,7 +227,92 @@ export function semanticSearch(q: string, docs: Doc[], limit = 6) {
   }).filter((x) => x.score >= 3).sort((a, b) => b.score - a.score);
   const seen = new Set<string>(); const out: typeof scored = [];
   for (const x of scored) { const k = x.d.text; if (seen.has(k)) continue; seen.add(k); out.push(x); if (out.length >= limit) break; }
-  return { results: out, concepts: concepts.map((k) => k.name) };
+
+  // 同主題新舊數值：找出同一對話中數值改變的信件，標示最新／已取代，並把最新的排到舊的前面
+  const conflicts = findValueChanges(concepts.map((k) => k.name), docs);
+  const status = new Map<string, { tag: 'latest' | 'old'; by?: string; concept: string }>();
+  for (const cf of conflicts) {
+    const last = cf.steps[cf.steps.length - 1];
+    for (const st of cf.steps) {
+      if (st.mailId === last.mailId) status.set(st.mailId, { tag: 'latest', concept: cf.concept });
+      else if (st.value !== last.value) status.set(st.mailId, { tag: 'old', by: last.mailId, concept: cf.concept });
+    }
+    const firstOld = out.findIndex((x) => x.d.mail && status.get(x.d.mail.id)?.tag === 'old');
+    if (firstOld < 0) continue;
+    const at = out.findIndex((x) => x.d.mail?.id === last.mailId);
+    if (at >= 0 && at < firstOld) continue;
+    const pick = at >= 0 ? out.splice(at, 1)[0] : scored.find((x) => x.d.mail?.id === last.mailId) ?? { d: last.doc, score: 0, hitTerms: [], overlap: [] };
+    out.splice(firstOld, 0, pick);
+    if (out.length > limit) out.pop();
+  }
+  return { results: out, concepts: concepts.map((k) => k.name), conflicts, status };
+}
+
+/** 可追蹤新舊數值的概念：只納入語意單一、不易誤判的數值 */
+const VALUE_RULES: Record<string, RegExp> = {
+  折扣: /\d+(?:\.\d+)?\s*[%％]/g,
+};
+interface ValueStep { mailId: string; date: string; time: string; value: string; doc: Doc }
+export interface ValueChange { concept: string; group: string; steps: ValueStep[] }
+
+/** 同一對話（同部門／同客戶）內，同一概念的數值隨時間改變時回傳變化序列（由舊到新） */
+function findValueChanges(conceptNames: string[], docs: Doc[]): ValueChange[] {
+  const out: ValueChange[] = [];
+  for (const concept of conceptNames) {
+    const rule = VALUE_RULES[concept];
+    if (!rule) continue;
+    const byMail = new Map<string, ValueStep & { group: string }>();
+    for (const d of docs) {
+      if (!d.mail) continue;
+      const vals = (d.text.match(rule) ?? []).map((v) => v.replace(/\s/g, '').replace('％', '%'));
+      if (!vals.length) continue;
+      const prev = byMail.get(d.mail.id);
+      // 同一封信的日文原文與中文翻譯合併計算；引用優先取中文句
+      const merged = [...new Set([...(prev ? prev.value.split('、') : []), ...vals])].sort().join('、');
+      byMail.set(d.mail.id, { mailId: d.mail.id, date: d.mail.date, time: d.mail.time, value: merged, doc: prev && !/[぀-ヿ]/.test(prev.doc.text) ? prev.doc : d, group: d.mail.group });
+    }
+    const groups = new Map<string, ValueStep[]>();
+    for (const st of byMail.values()) groups.set(st.group, [...(groups.get(st.group) ?? []), st]);
+    for (const [group, steps] of groups) {
+      steps.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+      if (new Set(steps.map((s) => s.value)).size >= 2) out.push({ concept, group, steps });
+    }
+  }
+  return out;
+}
+
+/** 數值衝突提示：列出同主題的新舊數值，點擊可回原信 */
+function ValueChangeNote({ c, list, onOpen }: { c?: CaseId; list: ValueChange[]; onOpen: (c: CaseId, ref: EvidenceRef) => void }) {
+  if (!list.length) return null;
+  return (
+    <div className="vc-note" data-testid="value-conflict">
+      {list.map((cf) => (
+        <div key={cf.concept + cf.group} className="vc-row">
+          <div className="vc-title">⚠ 「{cf.concept}」有 {new Set(cf.steps.map((s) => s.value)).size} 個不同數值<span className="vc-group">（{cf.group}）</span></div>
+          <div className="vc-steps">
+            {cf.steps.map((s, i) => (
+              <span key={s.mailId} className="vc-step-wrap">
+                {i > 0 && <span className="vc-arrow">→</span>}
+                <button className={`vc-step ${i === cf.steps.length - 1 ? 'latest' : ''}`} onClick={() => onOpen(c ?? s.doc.c, s.doc.ref)} data-testid={`vc-step-${s.mailId}`}>
+                  <b>{s.value}</b><span>{s.date.slice(5)}・{s.mailId}{i === cf.steps.length - 1 ? '・最新' : ''}</span>
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="vc-hint">以最新一封為準；舊數值僅供追溯。</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 搜尋結果上的新舊標記 */
+function VersionTag({ d, status }: { d: Doc; status: Map<string, { tag: 'latest' | 'old'; by?: string; concept: string }> }) {
+  const st = d.mail && status.get(d.mail.id);
+  if (!st) return null;
+  return st.tag === 'latest'
+    ? <span className="vtag latest" data-testid="vtag-latest">最新・{st.concept}</span>
+    : <span className="vtag old" data-testid="vtag-old">已被 {st.by} 取代</span>;
 }
 
 export const SEARCH_EXAMPLES: Record<CaseId, string[]> = {
@@ -269,9 +354,10 @@ export function SearchPalette({ onClose, follow }: { onClose: () => void; follow
           <div className="search-res" data-testid="palette-results">
             <p className="small muted">{docs.length} 段資料・{res.concepts.length ? `理解為「${res.concepts.join('、')}」` : '依字詞相似度'}・Esc 關閉</p>
             {!res.results.length && <NoResult cases={['A', 'B', 'D']} onPick={run} />}
+            <ValueChangeNote list={res.conflicts} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />
             {res.results.map(({ d, hitTerms, overlap }, i) => (
               <button key={d.id} className="sr" onClick={() => { openEvidence(d.c, d.ref); onClose(); }} data-testid="palette-hit">
-                <span className="sr-top"><span className="sr-n">{i + 1}</span><Badge tone="neutral">{CODE[d.c]}</Badge><Badge tone="neutral">{d.kind}</Badge><span className="small muted sr-title">{d.title}</span></span>
+                <span className="sr-top"><span className="sr-n">{i + 1}</span><Badge tone="neutral">{CODE[d.c]}</Badge><Badge tone="neutral">{d.kind}</Badge><span className="small muted sr-title">{d.title}</span><VersionTag d={d} status={res.status} /></span>
                 <span className="sr-text"><Marked text={d.text.length > 140 ? d.text.slice(0, 140) + '…' : d.text} terms={[...hitTerms, ...overlap]} /></span>
               </button>
             ))}
@@ -305,9 +391,10 @@ export function SearchTab({ c, follow }: { c: CaseId; follow: FollowItem[] }) {
         <div className="search-res" data-testid="search-results">
           <p className="small muted">搜尋範圍：本專案 {docs.length} 段郵件、附件與跟進事項{res.concepts.length ? `・理解為「${res.concepts.join('、')}」` : ''}</p>
           {!res.results.length && <NoResult cases={[c]} onPick={run} />}
+          <ValueChangeNote c={c} list={res.conflicts} onOpen={openEvidence} />
           {res.results.map(({ d, hitTerms, overlap }, i) => (
             <button key={d.id} className="sr" onClick={() => openEvidence(c, d.ref)} data-testid="search-hit">
-              <span className="sr-top"><span className="sr-n">{i + 1}</span><Badge tone="neutral">{d.kind}</Badge><span className="small muted sr-title">{d.title}</span>{d.follow && <StatusBadge s={d.follow.status} />}</span>
+              <span className="sr-top"><span className="sr-n">{i + 1}</span><Badge tone="neutral">{d.kind}</Badge><span className="small muted sr-title">{d.title}</span>{d.follow && <StatusBadge s={d.follow.status} />}<VersionTag d={d} status={res.status} /></span>
               <span className="sr-text"><Marked text={d.text.length > 140 ? d.text.slice(0, 140) + '…' : d.text} terms={[...hitTerms, ...overlap]} /></span>
               <span className="small sr-go">開啟來源 ↗</span>
             </button>
