@@ -228,3 +228,25 @@ export function ToastHost() {
 export function Flash({ value, children }: { value: string | number | boolean; children: ReactNode }) {
   return <span key={String(value)} className="flash">{children}</span>;
 }
+
+// ---------------- 分析範圍（部門對話）篩選 ----------------
+/** AI 工作區選「部門對話」時提供：判斷某個證據是否屬於該對話的信件（或其附件） */
+export interface ScopeFilter { c: CaseId; group: string; has: (ref: EvidenceRef) => boolean }
+export const ScopeContext = createContext<ScopeFilter | null>(null);
+/** 未提供（整體專案、跟進總覽頁等）時回傳 null，表示不篩選 */
+export const useScopeFilter = () => useContext(ScopeContext);
+/** 證據清單中任一筆屬於目前對話即保留 */
+export const inScope = (f: ScopeFilter | null, evs: (Evidence | undefined)[]) => !f || evs.some((e) => e && f.has(e.ref));
+
+/** 部門對話中沒有相關項目時的提示，可一鍵改看整體專案 */
+export function ScopeEmpty({ what }: { what: string }) {
+  const f = useScopeFilter();
+  const { setScope } = useNav();
+  if (!f) return null;
+  return (
+    <div className="note small scope-empty" data-testid="scope-empty">
+      「{f.group}」這段對話中沒有{what}。
+      <button className="btn ghost sm" onClick={() => setScope(f.c, 'project')}>改看整體專案</button>
+    </div>
+  );
+}

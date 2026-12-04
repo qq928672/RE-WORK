@@ -870,3 +870,11 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .col-ai .vc-step.latest { background: rgba(198, 240, 106, .12); border-color: rgba(198, 240, 106, .45); color: #c6f06a; }
 .col-ai .vtag.latest { color: #c6f06a; background: rgba(198, 240, 106, .12); border-color: rgba(198, 240, 106, .4); }
 .col-ai .vtag.old { color: #a9ada4; background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.16); }
+
+/* 分析範圍說明列 */
+.scope-note { margin: -4px 0 10px; font-size: 12px; line-height: 1.5; color: var(--muted); border-left: 3px solid var(--line); padding: 4px 10px; border-radius: 0 6px 6px 0; background: rgba(0,0,0,.03); }
+.scope-note.on { border-left-color: var(--lime-deep); }
+.scope-empty { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scope button:disabled { opacity: .45; cursor: not-allowed; }
+.col-ai .scope-note { color: #b9bdb2; background: rgba(255,255,255,.04); border-left-color: rgba(255,255,255,.18); }
+.col-ai .scope-note.on { border-left-color: #c6f06a; color: #d6e8b4; }

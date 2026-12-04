@@ -4,7 +4,7 @@ import { Icon } from './icons';
 import { ddr5 } from './data';
 import { makeLog, useRole, useStore, type CheckResult, type DDraft, type DState, type Issue } from './store';
 import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
-import { Badge, EvidenceChip, Flash, RoleLock, StatusBadge, useAiRun, useConfirm, useNav } from './ui';
+import { Badge, EvidenceChip, Flash, inScope, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
 import { FollowList } from './caseA';
 import { SourceTrace, type Fact } from './tools';
 
@@ -288,16 +288,19 @@ export function DDraftEditor({ id }: { id: string }) {
 // ---------------- AI 工作區 ----------------
 function DContextTab() {
   const { setD } = useStore();
+  const sf = useScopeFilter();
   useEffect(() => { setD((s) => (s.seenContext ? s : { ...s, seenContext: true })); }, [setD]);
-  const rows = [
+  const allRows = [
     { k: '價格', a: '原報價 ¥20,000／支', ae: evM('#065', '單價 JPY 20,000'), b: '客戶希望折扣 8%', be: evM('#142', '8％程度のお値引き') },
     { k: '規格', a: '3K 32GB（原規格確認）', ae: evM('#038', '3K 支 DDR5-5600 32GB RDIMM'), b: '其中 1K 升級 64GB／6400', be: evM('#142', 'DDR5-6400 64GB へ変更') },
     { k: '入庫日', a: '12/23 入庫日本倉庫', ae: evM('#112', '預計 12/23 入庫日本倉庫'), b: '客戶希望 12/18', be: evM('#142', '12 月 18 日へ前倒し') },
     { k: '量產', a: '原規格凍結', ae: evM('#137', '原規格凍結'), b: '新規格需驗證', be: evM('#137', '新規格需重新驗證') },
   ];
+  const rows = allRows.filter((r) => inScope(sf, [r.ae, r.be]));
   return (
     <div data-testid="d-context">
       <h4>歷史共識與最新要求</h4>
+      {!rows.length && <ScopeEmpty what="歷史共識或要求變化" />}
       {rows.map((r) => (
         <div key={r.k} className="ctx-row">
           <b>{r.k}</b>
@@ -343,6 +346,7 @@ function DecisionStudio() {
 
 export function DAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGroup: string | null; groupMails: Mail[] }) {
   const { D, setD } = useStore();
+  const sf = useScopeFilter();
   const act = useDActions();
   const { setTab, setCenter } = useNav();
   const follow = dFollow(D);
@@ -469,7 +473,7 @@ export function DAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
   const sentFormal = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
   return (
     <div>
-      <h4>商務事項｜{follow.filter((f) => f.status === '已確認').length} / 6 已確認</h4>
+      <h4>商務事項｜{follow.filter((f) => inScope(sf, f.evidence) && f.status === '已確認').length} / {follow.filter((f) => inScope(sf, f.evidence)).length} 已確認</h4>
       <div className="sim-box">
         <div><Badge tone="sim">模擬後續回信</Badge> <b>#151</b> 田中：接受原規格 3%；高階與入庫續議</div>
         <button className="btn primary" disabled={!sentFormal} onClick={act.simCustomer} data-testid="d-sim-customer">{D.customerReply ? '模擬客戶回信（已回放）' : '模擬客戶接受 3% 折扣'}</button>

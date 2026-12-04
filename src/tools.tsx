@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { attachments, attById, mailById, mailsOf } from './data';
 import { useStore } from './store';
 import type { CaseId, Evidence, EvidenceRef, FollowItem, Mail } from './types';
-import { Badge, StatusBadge, useNav } from './ui';
+import { Badge, inScope, ScopeEmpty, StatusBadge, useNav, useScopeFilter } from './ui';
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const lit = (s: string) => new RegExp(esc(s));
@@ -131,11 +131,13 @@ export function ImportantTab({ c }: { c: CaseId }) {
   const { stars, toggleStar, starNotes, setStarNote } = useStore();
   const { openEvidence } = useNav();
   const extra = useExtra(c);
-  const keys = stars[c];
+  const sf = useScopeFilter();
+  const keys = stars[c].filter((k) => !sf || sf.has(starRef(k)));
   return (
     <div data-testid="important-tab">
       <h4>重要標註｜{keys.length} 項</h4>
-      {!keys.length && <p className="muted small">尚未標註。可標註整封信、反白的段落、試算表儲存格或 PDF 欄位，並加上備註；這裡隨時一鍵開回。</p>}
+      {sf && !keys.length && stars[c].length > 0 && <ScopeEmpty what="已標註的重要項目" />}
+      {!keys.length && !(sf && stars[c].length) && <p className="muted small">尚未標註。可標註整封信、反白的段落、試算表儲存格或 PDF 欄位，並加上備註；這裡隨時一鍵開回。</p>}
       {keys.map((k) => {
         const ref = starRef(k);
         const d = describeRef(ref, extra);
@@ -371,7 +373,9 @@ export function SearchPalette({ onClose, follow }: { onClose: () => void; follow
 export function SearchTab({ c, follow }: { c: CaseId; follow: FollowItem[] }) {
   const extra = useExtra(c);
   const { openEvidence } = useNav();
-  const docs = useMemo(() => buildDocs(c, extra, follow), [c, extra, follow]);
+  const sf = useScopeFilter();
+  // 部門對話範圍：只搜該對話的信件、其附件，以及證據出自該對話的跟進事項
+  const docs = useMemo(() => buildDocs(c, extra, follow).filter((d) => !sf || (d.follow ? inScope(sf, d.follow.evidence) : sf.has(d.ref))), [c, extra, follow, sf]);
   const [q, setQ] = useState('');
   const [ran, setRan] = useState('');
   const res = useMemo(() => (ran ? semanticSearch(ran, docs) : null), [ran, docs]);
@@ -389,7 +393,7 @@ export function SearchTab({ c, follow }: { c: CaseId; follow: FollowItem[] }) {
       </div>
       {res && (
         <div className="search-res" data-testid="search-results">
-          <p className="small muted">搜尋範圍：本專案 {docs.length} 段郵件、附件與跟進事項{res.concepts.length ? `・理解為「${res.concepts.join('、')}」` : ''}</p>
+          <p className="small muted">搜尋範圍：{sf ? `「${sf.group}」對話` : '本專案'} {docs.length} 段郵件、附件與跟進事項{res.concepts.length ? `・理解為「${res.concepts.join('、')}」` : ''}</p>
           {!res.results.length && <NoResult cases={[c]} onPick={run} />}
           <ValueChangeNote c={c} list={res.conflicts} onOpen={openEvidence} />
           {res.results.map(({ d, hitTerms, overlap }, i) => (

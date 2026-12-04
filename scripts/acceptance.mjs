@@ -148,6 +148,19 @@ try {
     await T('scope-group-summary').locator('.ev').first().click();
     expect(await T('scope-group').evaluate((e) => e.classList.contains('on')), '跳轉後分析範圍未保留');
     await T('scope-group-summary').waitFor();
+    // 其他分頁也要依部門對話篩選；作業型分頁則標示以整體專案分析
+    await openTab('脈絡');
+    await T('scope-filter-note').waitFor();
+    const ctx = await text('a-context');
+    expect(ctx.includes('品保') && !ctx.includes('上市窗口') && !ctx.includes('目前裁決'), '部門對話範圍的脈絡應只列品保相關列：' + ctx.slice(0, 80));
+    await openTab('跟進');
+    const fl = await text('follow-A');
+    expect(fl.includes('陳品妤') && !fl.includes('郭雅雯'), '部門對話範圍的跟進應只列品保相關事項');
+    await openTab('影響');
+    await T('scope-project-only').waitFor();
+    expect(await T('scope-group').isDisabled(), '作業型分頁應停用部門對話範圍');
+    await openTab('摘要');
+    await T('scope-group-summary').waitFor();
     await T('scope-project').click();
   });
   await step('影響：比較三個上市方案與 V2／V3', async () => {

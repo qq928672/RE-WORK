@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { attById, attachments, CASES, mailById, mailsOf } from './data';
 import { useStore } from './store';
-import type { AiTab, CaseId, Mail } from './types';
-import { Badge, Highlighted, LogPanel, useConfirm, useNav } from './ui';
+import type { AiTab, CaseId, EvidenceRef, Mail } from './types';
+import { Badge, Highlighted, LogPanel, ScopeContext, useConfirm, useNav, type ScopeFilter } from './ui';
 import { A_TABS, AAiPanel, aFollow, aGuide, ANoticeEditor, MeetingBrief, useAActions } from './caseA';
 import { B_TABS, BAiPanel, BDraftEditor, bFollow, bGuide, useBActions, VersionCompare } from './caseB';
 import { D_TABS, DAiPanel, DDraftEditor, dFollow, dGuide } from './caseD';
@@ -459,6 +459,7 @@ function Center({ c }: { c: CaseId }) {
 }
 
 // ---------------- 右欄：AI 工作區 ----------------
+const PROJECT_ONLY_TABS: AiTab[] = ['影響', '協作', '草稿', '檢查'];
 function AiPanel({ c }: { c: CaseId }) {
   const { nav, setTab, setScope } = useNav();
   const s = useStore();
@@ -468,7 +469,16 @@ function AiPanel({ c }: { c: CaseId }) {
   const scope = nav.scope[c];
   const group = nav.group[c];
   const groupMails = mails.filter((m) => m.group === group);
-  const scopeGroup = scope === 'group' ? group : null;
+  // 影響、協作、草稿、檢查是整個專案一起處理的作業，不分部門；其餘分頁依部門對話篩選
+  const projectOnly = PROJECT_ONLY_TABS.includes(tab);
+  const scoped = scope === 'group' && !projectOnly;
+  const scopeGroup = scoped ? group : null;
+  const scopeFilter = useMemo<ScopeFilter | null>(() => {
+    if (!scoped) return null;
+    const ids = new Set(groupMails.map((m) => m.id));
+    const has = (ref: EvidenceRef) => (ref.kind === 'mail' ? ids.has(ref.id) : ids.has(attById(ref.id)?.mailId ?? ''));
+    return { c, group, has };
+  }, [scoped, groupMails, c, group]);
   const log = c === 'A' ? s.A.log : c === 'B' ? s.B.log : s.D.log;
   return (
     <div className="col col-ai" data-testid="ai-panel">
@@ -483,10 +493,13 @@ function AiPanel({ c }: { c: CaseId }) {
       </div>
       <div className="scope" role="radiogroup" aria-label="分析範圍">
         <span className="muted small">分析範圍</span>
-        <button className={scope === 'project' ? 'on' : ''} onClick={() => setScope(c, 'project')} data-testid="scope-project">整體專案</button>
-        <button className={scope === 'group' ? 'on' : ''} onClick={() => setScope(c, 'group')} data-testid="scope-group">部門對話：{group}</button>
+        <button className={scope === 'project' || projectOnly ? 'on' : ''} onClick={() => setScope(c, 'project')} data-testid="scope-project">整體專案</button>
+        <button className={scoped ? 'on' : ''} disabled={projectOnly} title={projectOnly ? '此分頁以整體專案分析' : undefined} onClick={() => setScope(c, 'group')} data-testid="scope-group">部門對話：{group}</button>
       </div>
-      <motion.div className="ai-body" key={tab + scope} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.22, 0.9, 0.24, 1] }}>
+      {projectOnly && scope === 'group' && <div className="scope-note" data-testid="scope-project-only">「{tab}」以整體專案分析，需整個專案一起處理，不分部門；切回其他分頁會恢復「{group}」範圍。</div>}
+      {scoped && tab !== '摘要' && <div className="scope-note on" data-testid="scope-filter-note">篩選中：只列出與「{group}」對話信件相關的項目。</div>}
+      <motion.div className="ai-body" key={tab + (scoped ? ':g' : ':p')} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.22, 0.9, 0.24, 1] }}>
+        <ScopeContext.Provider value={scopeFilter}>
         {tab === '重要' && <ImportantTab c={c} />}
         {tab === '搜尋' && <SearchTab c={c} follow={c === 'A' ? aFollow(s.A) : c === 'B' ? bFollow(s.B) : dFollow(s.D)} />}
         {tab !== '重要' && tab !== '搜尋' && <>
@@ -494,6 +507,7 @@ function AiPanel({ c }: { c: CaseId }) {
           {c === 'B' && <BAiPanel tab={tab} scopeGroup={scopeGroup} groupMails={groupMails} />}
           {c === 'D' && <DAiPanel tab={tab} scopeGroup={scopeGroup} groupMails={groupMails} />}
         </>}
+        </ScopeContext.Provider>
       </motion.div>
       <LogPanel log={log} />
     </div>

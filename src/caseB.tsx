@@ -1,7 +1,7 @@
 import { attById } from './data';
 import { makeLog, useRole, useStore, type BState, type CheckResult, type Issue, type VersionId } from './store';
 import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
-import { Badge, EvidenceChip, Flash, Internal, RoleLock, StatusBadge, useAiRun, useConfirm, useNav } from './ui';
+import { Badge, EvidenceChip, Flash, inScope, Internal, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
 import { FollowList } from './caseA';
 import { lit, SourceTrace, type Fact } from './tools';
 
@@ -407,6 +407,7 @@ function CheckPanel() {
 
 export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGroup: string | null; groupMails: Mail[] }) {
   const { B } = useStore();
+  const sf = useScopeFilter();
   const act = useBActions();
   const { q2, cap, diff } = feeFacts();
   const follow = bFollow(B);
@@ -435,7 +436,7 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     );
   }
   if (tab === '脈絡') {
-    const line = [
+    const allLine = [
       { v: 'R0', t: '11/25', d: '原單 1 批 1,200 件，12/18；供應商已接受', e: [evM('B-01'), evM('B-02', '初版可依附件安排')] },
       { v: '—', t: '11/26', d: '生產計畫要求先到一批', e: [evM('B-03', '請向供應商協調先到一批')] },
       { v: 'R1', t: '11/27', d: '買方草案 500＋700；首批與盤點衝突', e: [evM('B-04'), evM('B-05', 'R1 的首批到貨安排與盤點衝突')] },
@@ -443,9 +444,11 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
       { v: 'R2', t: '12/01', d: '買方內部確認稿，取代 R1；倉庫可配合', e: [evM('B-08', 'R2 取代 R1 作為協商版本'), evM('B-09', '可配合')] },
       { v: '—', t: '12/02', d: '財務：無書面確認、無特批；主管：逐項確認後另發修訂單', e: [evM('B-11', '也沒有特批'), evM('B-12', '確認與簽核完成後，由採購另行發出正式修訂單')] },
     ];
+    const line = allLine.filter((l) => inScope(sf, l.e));
     return (
       <div data-testid="b-context">
         <h4>版本脈絡｜依採購單號與附件來源關聯</h4>
+        {!line.length && <ScopeEmpty what="版本脈絡紀錄" />}
         <ol className="lineage">{line.map((l, i) => <li key={i}><span className="vtag">{l.v}</span><b>{l.t}</b> {l.d}<div className="evs">{l.e.map((e, k) => <EvidenceChip key={k} c="B" ev={e} />)}</div></li>)}</ol>
       </div>
     );
@@ -501,7 +504,7 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
   if (tab === '檢查') return <CheckPanel />;
   return (
     <div>
-      <h4>跟進事項｜{follow.filter((f) => !['已確認', '有效', '已完成'].includes(f.status)).length} 項未結</h4>
+      <h4>跟進事項｜{follow.filter((f) => inScope(sf, f.evidence) && !['已確認', '有效', '已完成'].includes(f.status)).length} 項未結</h4>
       <div className="sim-box">
         <div><Badge tone="sim">模擬追加</Badge> <b>B-SIM-01</b> 供應商回信：只確認第 1 批桃園二倉</div>
         <button className="btn primary" onClick={act.simSupplier} disabled={!B.sent.length} data-testid="sim-supplier">{B.simSupplier ? '模擬供應商確認倉別（已回放）' : '模擬供應商確認倉別'}</button>

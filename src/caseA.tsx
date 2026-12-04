@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { lit, SourceTrace, type Fact } from './tools';
 import { makeLog, useRole, useStore, type AState, type Issue, type Plan } from './store';
 import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
-import { Badge, EvidenceChip, Flash, Prio, RoleLock, StatusBadge, useAiRun, useConfirm, useNav } from './ui';
+import { Badge, EvidenceChip, Flash, inScope, Prio, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
 
 const ev = (id: string, quote?: string, label = ''): Evidence => ({ label, ref: { kind: 'mail', id, quote } });
 
@@ -477,9 +477,13 @@ export function DecisionForm() {
   );
 }
 
-export function FollowList({ items, c }: { items: FollowItem[]; c: 'A' | 'B' | 'D' }) {
+export function FollowList({ items: all, c }: { items: FollowItem[]; c: 'A' | 'B' | 'D' }) {
+  // AI 工作區選「部門對話」時，只列出證據出自該對話的事項
+  const sf = useScopeFilter();
+  const items = all.filter((it) => inScope(sf, it.evidence));
   return (
     <div className="follow" data-testid={`follow-${c}`}>
+      {!items.length && <ScopeEmpty what="相關的跟進事項" />}
       {items.map((it) => (
         <div key={it.id} className={`fi ${it.changed ? 'changed' : ''}`} data-testid={`fi-${it.id}`}>
           <div className="fi-head"><Prio p={it.priority} /><b>{it.title}</b><Flash value={it.status}><StatusBadge s={it.status} testId={`fs-${it.id}`} /></Flash></div>
@@ -558,6 +562,7 @@ function APlansTab() {
 
 export function AAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGroup: string | null; groupMails: Mail[] }) {
   const { A } = useStore();
+  const sf = useScopeFilter();
   const act = useAActions();
   const { setCenter } = useNav();
   const follow = aFollow(A);
@@ -588,21 +593,22 @@ export function AAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     );
   }
   if (tab === '脈絡') {
-    const rows = [
+    const allRows = [
       { k: '上市窗口', a: '12/10 全量窗口保留（前提：供貨、品保、包裝）', ae: ev('A-01', '例會保留 12/10 全量上市窗口'), b: '新增北區 20 店／800 箱試賣與延期兩案', be: ev('A-07', '新增北區 20 店、800 箱限店試賣與延期兩案') },
       { k: '品保', a: '100 包零漏氣才放行', ae: ev('A-05', '須用量產包材抽查 100 包且零漏氣'), b: A.simQA ? '100／100 零漏氣（模擬）' : '60／100 零漏氣，仍紅燈', be: A.simQA ? ev('A-SIM-01', '100／100 包零漏氣') : ev('A-11', '目前 60 包零漏氣，還有 40 包未測') },
       { k: '供貨', a: '800 箱備料綠燈（限店試賣）', ae: ev('A-06', '供應表上的綠燈是針對限店試賣的備料'), b: '追加包材到廠未確認，11:30 更新', be: ev('A-12', '追加包材到廠時間尚未確認') },
       { k: '包裝', a: 'V2 深綠素材已用於電商／社群', ae: ev('A-03', '電商頁和社群圖目前使用 V2 深綠色包裝示意圖'), b: '設計偏向 V3，請會上選定', be: ev('A-13', '我偏向採 V3') },
       { k: '法規', a: 'V2 背標核對完成', ae: ev('A-08', 'V2 背標文字核對已完成'), b: 'V3 修正稿送複核（11:45）', be: ev('A-13', '背標已調整並送法規複核') },
     ];
+    const rows = allRows.filter((r) => inScope(sf, [r.ae, r.be]));
     return (
       <div data-testid="a-context">
         <h4>歷史共識與最新狀態</h4>
-        <table className="tbl compact"><thead><tr><th>項目</th><th>既有共識</th><th>最新狀態</th></tr></thead>
+        {!rows.length ? <ScopeEmpty what="歷史共識或狀態變化" /> : <table className="tbl compact"><thead><tr><th>項目</th><th>既有共識</th><th>最新狀態</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.k}><td><b>{r.k}</b></td><td>{r.a} <EvidenceChip c="A" ev={r.ae} /></td><td>{r.b} <EvidenceChip c="A" ev={r.be} /></td></tr>)}</tbody>
-        </table>
-        <h4>目前裁決</h4>
-        <DecisionStatus s={A} />
+        </table>}
+        {!sf && <><h4>目前裁決</h4>
+        <DecisionStatus s={A} /></>}
       </div>
     );
   }
@@ -624,7 +630,7 @@ export function AAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
   if (tab === '檢查') return <ACheckPanel />;
   return (
     <div>
-      <div className="row between"><h4>跟進事項｜{open} 項未結</h4></div>
+      <div className="row between"><h4>跟進事項｜{sf ? follow.filter((f) => inScope(sf, f.evidence) && !['已完成', '已確認'].includes(f.status)).length : open} 項未結</h4></div>
       <div className="sim-box">
         <div><Badge tone="sim">模擬追加</Badge> <b>A-SIM-01</b> 品保 12/3 11:00 回信：100／100 包零漏氣</div>
         <button className="btn primary" onClick={act.simQA} data-testid="sim-qa">{A.simQA ? '模擬品保複驗通過（已回放）' : '模擬品保複驗通過'}</button>
