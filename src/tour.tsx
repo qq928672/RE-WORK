@@ -21,7 +21,7 @@ export const actorCls = (a: Actor) => (a === 'AI' ? 'ai' : a === '人' ? 'human'
 
 /** 每一步完成後，觀眾應該看到的結果 */
 const EXPECT: Record<CaseId, string[]> = {
-  A: ['中欄開啟 A-10 會議邀請，左欄 14 封信已依部門歸組。', '一頁會前決策摘要：歷次決議、8 部門狀態、三方案條件與議程。', 'A-11 原信反白「60 包零漏氣、40 包未測」，摘要有憑有據。', '全量／試賣／延期三方案的放行條件並排比較。', '裁決草案已儲存，狀態為「裁決草案（未確認）」。', '狀態改為「模擬裁決已確認」；正式放行仍保留待確認。', '通知信草稿：已確認與待確認事項由 AI 自動分類，附負責人與期限。', '承諾檢查通過才可寄送；寄件備份新增一封。', '只有品保變「已完成」，入庫、法規、印刷稿照舊追蹤。'],
+  A: ['中欄開啟 D-13 V3 正式報價，左欄 13 封信已依單位歸組。', '一頁簽回前核對摘要：V3 與 12/3 決議逐項核對、三版報價、各單位意見。', 'D-F12 決議原文反白「NT$390,000 為上限」，摘要有憑有據。', 'V1／V2／V3 並排：V1 不符驗收、V2 超過上限、V3 符合決議。', '簽回草案已儲存，狀態為「簽回草案（未確認）」。', '狀態改為「簽回版本已確認」；雙方用印與正式導入仍待確認。', '簽回信草稿：已確認條件與待辦由 AI 列出，附負責人與期限。', '承諾檢查通過才可寄送；寄件備份新增一封，左欄出現 D-14。', '只有「回傳雙方簽章版」變已完成，演練、資料核准與上線照舊追蹤。'],
   B: ['中欄開啟 B-10：供應商詢問能否照 Q2 更新工單。', 'R0／R1／Q2／R2 四版並列，兩張衝突卡：倉別、加急費。', '直接開到 Excel 儲存格 G6「桃園二倉」，證據可回查。', '依 R2 產生對外草稿；內部上限不寫入對外信。', '檢查結果：未核准承諾與內部資訊外洩皆為 0，才能寄送。', '寄件備份新增一封，含來源清單可稽核。', '只有「第 1 批倉別」變已確認；R0 仍有效。'],
   D: ['日文原信切換為中文翻譯，4 項商務要求一目了然。', '既有共識 vs 最新要求並排，點來源回到原信。', '固定匯率試算：折扣與升級對毛利的影響。', '6 封對內詢問＋1 封對外收件確認，皆待人工審核。', '4／6 部門回覆：逐項標示部分確認、等待客戶、待回覆。', '依勾選條件同步產生正式日文回覆草稿。', '檢查折扣、數量、入庫日是否超出核准範圍。', '客戶只接受 3%：只關閉該項，其餘 5 項持續追蹤。'],
 };
@@ -246,24 +246,23 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     const { setCenter, openEvidence } = L.nav;
     const s = L.store;
     if (c === 'A') return [
-      { ops: [{ sel: ['[data-testid="grp-產品"] .grp-head'], note: '從左欄「產品」部門開啟 A-10 會議邀請', run: () => setCenter('A', { kind: 'mail', id: 'A-10' }), prefer: true }], result: ['[data-testid="mailview-A-10"]'] },
-      { ops: [{ sel: ['[data-testid="prepare-meeting"]'], note: '按「準備會議」，交給 AI 讀完 14 封信', run: () => live.current.aAct.prepare() }], result: ['[data-testid="a-brief"]'] },
-      { ops: [{ sel: ['[data-testid="a-brief"] [data-testid="ev-A-11"]', '[data-testid="ev-A-11"]'], note: '點品保證據 A-11，回到原信核對', run: () => openEvidence('A', { kind: 'mail', id: 'A-11', quote: '目前 60 包零漏氣，還有 40 包未測，品保仍為紅燈' }) }], result: ['[data-testid="highlight"]', '[data-testid="mail-body"]'] },
-      { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁比較三個方案' }], result: ['.ai-body'] },
+      { ops: [{ sel: ['[data-testid="grp-供應商｜維岸資安"] .grp-head'], note: '從左欄「供應商」開啟 D-13 V3 正式報價', run: () => setCenter('A', { kind: 'mail', id: 'D-13' }), prefer: true }], result: ['[data-testid="mailview-D-13"]'] },
+      { ops: [{ sel: ['[data-testid="prepare-meeting"]'], note: '按「簽回前核對」，交給 AI 讀完 13 封信與附件', run: () => live.current.aAct.prepare() }], result: ['[data-testid="a-brief"]'] },
+      { ops: [{ sel: ['[data-testid="a-brief"] [data-testid="ev-D-F12・核准上限"]', '[data-testid="ev-D-F12・核准上限"]'], note: '點 12/3 決議證據 D-F12，回到附件核對', run: () => openEvidence('A', { kind: 'att', id: 'D-F12', field: '核准上限' }) }], result: ['[data-testid="field-hit"]', '[data-testid="pdf-page"]'] },
+      { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁比較三版報價' }], result: ['.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-草稿"]'], note: '開啟「草稿」分頁的裁決表單' },
-        { sel: ['[data-testid="pick-plan-pilot"]'], note: '選擇上市方案：北區 20 店／800 箱試賣' },
-        { sel: ['[data-testid="pick-visual-V3"]'], note: '選擇主視覺：V3' },
-        { sel: ['[data-testid="decision-reason"]'], do: 'type', text: '品保與成品入庫尚未確認，先以北區試賣控制風險；V3 口味辨識較佳。', note: '輸入裁決理由' },
-        { sel: ['[data-testid="save-decision"]'], note: '儲存裁決草案（尚未確認）' },
+        { sel: ['[data-testid="tab-草稿"]'], note: '開啟「草稿」分頁的簽回表單' },
+        { sel: ['[data-testid="pick-plan-v3"]'], note: '選擇簽回版本：V3 拆項 NT$390,000' },
+        { sel: ['[data-testid="decision-reason"]'], do: 'type', text: 'V3 首年 NT$390,000 符合 12/3 決議，保留自動進件、通知與標準稽核匯出；客製項目另議。', note: '輸入簽回理由' },
+        { sel: ['[data-testid="save-decision"]'], note: '儲存簽回草案（尚未確認）' },
       ], result: ['[data-testid="a-decision-status"]', '[data-testid="a-decision-form"]'] },
       { ops: [
-        { sel: ['[data-testid="confirm-decision-btn"]'], note: '人工按下「確認模擬裁決」' },
-        { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認視窗：說明這不等於正式放行，由人按確認' },
+        { sel: ['[data-testid="confirm-decision-btn"]'], note: '人工按下「確認簽回版本」' },
+        { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認視窗：說明簽回後仍待雙方用印與介面測試，由人按確認' },
       ], result: ['[data-testid="a-decision-status"]', '.ai-body'] },
       { ops: [
         { sel: ['[data-testid="tab-草稿"]'], note: '回到「草稿」分頁' },
-        { sel: ['[data-testid="a-create-notice"]'], note: '產生會後通知信：AI 自動判定已確認／待確認', run: () => live.current.aAct.createNotice() },
+        { sel: ['[data-testid="a-create-notice"]'], note: '產生簽回信：AI 列出已確認條件與待辦', run: () => live.current.aAct.createNotice() },
       ], result: ['[data-testid="a-notice"]'] },
       { ops: [
         { sel: ['[data-testid="a-run-check"]'], note: '寄出前執行承諾檢查', skipIf: () => { const A = live.current.store.A; return !!A.check && A.check.text === A.notice.text && !A.check.issues.length; } },
@@ -272,8 +271,8 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       ], result: ['.ai-body'] },
       { ops: [
         { sel: ['[data-testid="tab-跟進"]'], note: '切到「跟進」分頁' },
-        { sel: ['[data-testid="sim-qa"]'], note: '回放品保回信 A-SIM-01（模擬）' },
-      ], result: ['[data-testid="fi-A-QA"]', '.ai-body'] },
+        { sel: ['[data-testid="sim-qa"]'], note: '回放供應商用印回信 D-15（模擬）' },
+      ], result: ['[data-testid="fi-A-SIGN"]', '.ai-body'] },
     ];
     if (c === 'B') return [
       { ops: [{ sel: ['[data-testid="grp-供應商｜何文珊"] .grp-head'], note: '從左欄「供應商」開啟 B-10 詢問', run: () => setCenter('B', { kind: 'mail', id: 'B-10' }), prefer: true }], result: ['[data-testid="mailview-B-10"]'] },

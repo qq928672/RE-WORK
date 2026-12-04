@@ -192,8 +192,8 @@ export function buildDocs(c: CaseId, extra: Mail[], follow: FollowItem[]): Doc[]
       }
     }
   }
-  if (c === 'B') {
-    for (const a of attachments) {
+  if (c === 'B' || c === 'A') {
+    for (const a of attachments.filter((x) => x.case === c)) {
       if (a.xlsx) for (const [addr, v] of Object.entries(a.xlsx.cells)) if (v && v.trim().length >= 2) docs.push({ id: `${a.id}:${addr}`, c, text: v, title: `${a.id}｜${a.fileName} ${addr}`, kind: '試算表', ref: { kind: 'att', id: a.id, cell: addr } });
       if (a.pdf) for (const f of a.pdf.fields) docs.push({ id: `${a.id}:${f.key}`, c, text: `${f.key}：${f.value}`, title: `${a.id}｜${a.fileName}`, kind: 'PDF', ref: { kind: 'att', id: a.id, field: f.key } });
     }
@@ -318,7 +318,7 @@ function VersionTag({ d, status }: { d: Doc; status: Map<string, { tag: 'latest'
 }
 
 export const SEARCH_EXAMPLES: Record<CaseId, string[]> = {
-  A: ['品保目前測到幾包沒漏氣？', '如果選 V3，哪些事情會被影響？', '延期要在什麼時候前通知媒體？', '北區試賣需要準備多少箱？'],
+  A: ['V3 報價首年要付多少錢？', '12/18 演練前要準備什麼？', '正式環境最早什麼時候能上線？', '採購理由可以寫滿足打詐專法嗎？'],
   B: ['供應商要多收多少運費？', '第一批要送到哪個倉庫？', '現在真正有效的是哪一版訂單？', '加急費誰可以核准？'],
   D: ['客戶想要多少折扣？', '財務最多能給幾 % 折扣？', '日本倉庫原本哪天入庫？', '升級規格需要客戶提供什麼？'],
 };

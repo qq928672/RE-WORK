@@ -75,6 +75,7 @@ function MailList({ c }: { c: CaseId }) {
     setNav((n) => ({ ...n, group: { ...n.group, [c]: group } }));
   };
   const attOpen = openGroups['__att'] ?? true;
+  const caseAtts = attachments.filter((a) => a.case === c);
   return (
     <div className="col col-list" data-testid="mail-list">
       <div className="ml-head">
@@ -142,21 +143,21 @@ function MailList({ c }: { c: CaseId }) {
         </AnimatePresence>
         {shown.length === 0 && <p className="small muted pad-x">此分類目前沒有信件。</p>}
       </div>
-      {c === 'B' && (
+      {(c === 'B' || c === 'A') && (
         <div className="att-sec" data-testid="att-list">
           <div className="att-head">
-            <span className="att-title"><Icon name="clip" size={15} />附件（{attachments.length}）</span>
+            <span className="att-title"><Icon name="clip" size={15} />附件（{caseAtts.length}）</span>
             <button className="grp-toggle" onClick={() => setOpenGroups({ ...openGroups, '__att': !attOpen })} aria-expanded={attOpen} data-testid="att-toggle">{attOpen ? '收起 ▴' : '展開 ▾'}</button>
           </div>
           {attOpen ? <ul className="thread">
-            {attachments.map((a) => (
-              <li key={a.id}><button className={a.id === activeId ? 'sel' : ''} onClick={() => setCenter('B', { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
+            {caseAtts.map((a) => (
+              <li key={a.id}><button className={a.id === activeId ? 'sel' : ''} onClick={() => setCenter(c, { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
             ))}
           </ul> : center.kind === 'att' && (
             /* 收起時仍保留目前開啟的附件，方便辨識位置 */
             <ul className="thread">
-              {attachments.filter((a) => a.id === activeId).map((a) => (
-                <li key={a.id}><button className="sel" onClick={() => setCenter('B', { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
+              {caseAtts.filter((a) => a.id === activeId).map((a) => (
+                <li key={a.id}><button className="sel" onClick={() => setCenter(c, { kind: 'att', id: a.id })} data-testid={`att-${a.id}`}><b>{a.id}</b> {a.type.toUpperCase()}<span>{a.fileName.slice(6)}</span></button></li>
               ))}
             </ul>
           )}
@@ -173,7 +174,7 @@ function MailActions({ c, id }: { c: CaseId; id: string }) {
   const { setCenter, setTab } = useNav();
   const aAct = useAActions();
   const bAct = useBActions();
-  if (c === 'A' && id === 'A-10') return <><button className="btn primary" onClick={aAct.prepare} data-testid="prepare-meeting">準備會議 →</button>{A.briefReady && <button className="btn" onClick={() => setCenter('A', { kind: 'brief' })}>開啟會前決策摘要</button>}</>;
+  if (c === 'A' && id === 'D-13') return <><button className="btn primary" onClick={aAct.prepare} data-testid="prepare-meeting">簽回前核對 →</button>{A.briefReady && <button className="btn" onClick={() => setCenter('A', { kind: 'brief' })}>開啟簽回前核對摘要</button>}</>;
   if (c === 'B' && id === 'B-10') return <><button className="btn primary" onClick={bAct.compare} data-testid="compare-versions">版本比對 →</button><button className="btn" onClick={bAct.draft} data-testid="draft-reply">產生回覆草稿</button></>;
   if (c === 'D' && id === '#142') return <button className="btn primary" onClick={() => setTab('D', '脈絡')} data-testid="see-context">查看歷史脈絡 →</button>;
   return null;
@@ -203,7 +204,7 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
   const { setCenter } = useNav();
   const { setA } = useStore();
   useEffect(() => {
-    if (c === 'A' && mails.some((m) => m.id === 'A-11')) setA((s) => (s.seenA11 ? s : { ...s, seenA11: true }));
+    if (c === 'A' && mails.some((m) => m.id === 'D-12')) setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
   }, [c, mails, setA]);
   const me = CASES[c].persona;
   const people = [...new Set(mails.map((m) => m.fromName))];
@@ -284,7 +285,7 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   const { setA, stars, toggleStar, notify } = useStore();
   const [menu, setMenu] = useState(false);
   useEffect(() => {
-    if (c === 'A' && id === 'A-11') setA((s) => (s.seenA11 ? s : { ...s, seenA11: true }));
+    if (c === 'A' && id === 'D-12') setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
   }, [c, id, setA]);
   useEffect(() => {
     if (m && quote && !m.body.includes(quote) && !(m.bodyZh ?? '').includes(quote)) console.warn('[evidence] 引文不在原信中', id, quote);
@@ -381,6 +382,10 @@ function inMerge(addr: string, merges: string[]): string | null {
 function AttachmentView({ id, cell, field }: { id: string; cell?: string; field?: string }) {
   const a = attById(id);
   const { nav, setCenter } = useNav();
+  const { setA } = useStore();
+  useEffect(() => {
+    if (id === 'D-F12') setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
+  }, [id, setA]);
   if (!a) return <p className="muted pad">找不到附件 {id}</p>;
   const fileUrl = `${import.meta.env.BASE_URL}${a.url}`;
   const target = cell && a.xlsx ? inMerge(cell, a.xlsx.merges) ?? cell : cell;
@@ -389,11 +394,11 @@ function AttachmentView({ id, cell, field }: { id: string; cell?: string; field?
       <div className="eyebrow">附件 {a.id}・{a.type.toUpperCase()}{a.type === 'xlsx' ? `・工作表「${a.xlsx!.sheet}」` : '・第 1 頁'}</div>
       <h2 className="mail-subject">{a.fileName}</h2>
       <div className="row gap">
-        {a.mailId && <button className="btn" onClick={() => setCenter('B', { kind: 'mail', id: a.mailId! })} data-testid="open-origin-mail">開啟原信 {a.mailId}</button>}
+        {a.mailId && <button className="btn" onClick={() => setCenter(a.case, { kind: 'mail', id: a.mailId! })} data-testid="open-origin-mail">開啟原信 {a.mailId}</button>}
         <a className="btn ghost" href={fileUrl} target="_blank" rel="noreferrer">下載／開啟原始檔</a>
-        <StarButton c="B" k={`att:${a.id}`} label={a.fileName} />
-        {target && <StarButton c="B" k={`att:${a.id}@@${target}`} label={`${a.id} 儲存格 ${target}`} text={`儲存格 ${target}`} />}
-        {field && <StarButton c="B" k={`att:${a.id}@@${field}`} label={`${a.id} 欄位 ${field}`} text={`欄位「${field}」`} />}
+        <StarButton c={a.case} k={`att:${a.id}`} label={a.fileName} />
+        {target && <StarButton c={a.case} k={`att:${a.id}@@${target}`} label={`${a.id} 儲存格 ${target}`} text={`儲存格 ${target}`} />}
+        {field && <StarButton c={a.case} k={`att:${a.id}@@${field}`} label={`${a.id} 欄位 ${field}`} text={`欄位「${field}」`} />}
         {cell && <Badge tone="neutral">定位 {cell}{cell !== target ? `（合併儲存格 ${target}）` : ''}</Badge>}
         {field && <Badge tone="neutral">定位 第 1 頁「{field}」</Badge>}
       </div>
@@ -415,7 +420,7 @@ function AttachmentView({ id, cell, field }: { id: string; cell?: string; field?
                   }
                   const v = a.xlsx!.cells[addr] ?? '';
                   const hit = target === addr;
-                  tds.push(<td key={addr} colSpan={span} className={`${hit ? 'cell-hit' : ''} ${r === 5 ? 'cell-h' : ''} cell-click`} data-addr={addr} data-testid={hit ? 'cell-hit' : `cell-${addr}`} onClick={() => setCenter('B', { kind: 'att', id: a.id, cell: addr })} title="點選定位此格（可標註）">
+                  tds.push(<td key={addr} colSpan={span} className={`${hit ? 'cell-hit' : ''} ${r === 5 ? 'cell-h' : ''} cell-click`} data-addr={addr} data-testid={hit ? 'cell-hit' : `cell-${addr}`} onClick={() => setCenter(a.case, { kind: 'att', id: a.id, cell: addr })} title="點選定位此格（可標註）">
                     {hit ? <span key={nav.focus} className="hl-cell">{v || '（空白）'}</span> : v}
                   </td>);
                 }
@@ -545,9 +550,9 @@ function GuideBar({ c }: { c: CaseId }) {
   // 每一步的「帶我去」：切到對應畫面，必要時直接執行 AI 動作
   const go = (i: number) => {
     const A: (() => void)[] = [
-      () => setCenter('A', { kind: 'mail', id: 'A-10' }),
+      () => setCenter('A', { kind: 'mail', id: 'D-13' }),
       aAct.prepare,
-      () => openEvidence('A', { kind: 'mail', id: 'A-11', quote: '目前 60 包零漏氣，還有 40 包未測，品保仍為紅燈' }),
+      () => openEvidence('A', { kind: 'att', id: 'D-F12', field: '核准上限' }),
       () => setTab('A', '影響'),
       () => setTab('A', '草稿'),
       () => setTab('A', '草稿'),

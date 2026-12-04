@@ -11,7 +11,7 @@ import { Prio, StatusBadge, useNav } from './ui';
 const OPEN = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
 // ---------------- 今日到期／逾期 ----------------
-const TODAY = 1203; // 示範日 12/3
+const TODAY = 1204; // 示範日 12/4
 function dueKey(due: string): { k: number | null; time: string } {
   const m = due.match(/(\d{1,2})\/(\d{1,2})(?:\D*?(\d{1,2}:\d{2}))?/);
   if (!m) return { k: null, time: '' };
@@ -33,7 +33,7 @@ export function DueList() {
   const rest = items.filter((x) => x.b === 3).length;
   return (
     <section className="card" data-testid="due-list">
-      <div className="row between"><h3>今日到期／逾期</h3><span className="small muted">示範日 12/3・依期限排序</span></div>
+      <div className="row between"><h3>今日到期／逾期</h3><span className="small muted">示範日 12/4・依期限排序</span></div>
       {groups.map(({ b, list }) => list.length > 0 && (
         <div key={b} className="due-grp">
           <div className={`due-h due-${b}`}>{LABEL[b]}・{list.length}</div>

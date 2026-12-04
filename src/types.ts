@@ -33,7 +33,7 @@ export interface XlsxData {
 }
 export interface PdfField { key: string; value: string }
 export interface Attachment {
-  id: string; case: 'B'; fileName: string; type: 'xlsx' | 'pdf'; url: string; mailId?: string;
+  id: string; case: 'A' | 'B'; fileName: string; type: 'xlsx' | 'pdf'; url: string; mailId?: string;
   xlsx?: XlsxData;
   pdf?: { page: number; docId: string; subject: string; meta: string; fields: PdfField[] };
 }

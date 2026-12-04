@@ -13,228 +13,290 @@
   },
   "mails": [
     {
-      "id": "A-01",
-      "case": "A",
-      "date": "2026/11/24",
-      "time": "09:00",
-      "subject": "波卡海苔柚香｜12/10 上市規劃",
-      "from": "產品／林怡安",
-      "to": "上市工作小組",
-      "attachments": [],
-      "page": 1,
-      "source": "sources/A_mails.pdf",
-      "fromDept": "產品",
-      "fromName": "林怡安",
-      "body": "例會保留 12/10 全量上市窗口，前提是首批供貨、品保與包裝定稿能如期完成。最終日期等 Go/No-Go 裁決後再對通路確認。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 1 頁"
-    },
-    {
-      "id": "A-02",
+      "id": "D-01",
       "case": "A",
       "date": "2026/11/25",
-      "time": "14:30",
-      "subject": "RE: 波卡海苔柚香｜12/10 上市規劃（配方 F3）",
-      "from": "研發／周柏宇",
-      "to": "產品、品保、製造",
-      "attachments": [],
+      "time": "09:15",
+      "subject": "澄禾廣告平台｜防詐流程盤點",
+      "from": "廣告營運／林予彤",
+      "to": "法務／方子晴 <legal@chenghe.example>、資安／宋明哲 <security@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F01",
+          "fileName": "D-F01_防詐流程盤點.pdf"
+        }
+      ],
       "page": 1,
       "source": "sources/A_mails.pdf",
-      "fromDept": "研發",
-      "fromName": "周柏宇",
-      "body": "盲測後選定 F3，鹹度與柚香強度已確認。研發看板為綠燈，已交製造試產，量產批仍請品保逐項放行。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 1 頁"
+      "fromDept": "廣告營運",
+      "fromName": "林予彤",
+      "body": "先給你們上次演練的紀錄，請參照附件。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 1 頁 D-01",
+      "group": "廣告營運"
     },
     {
-      "id": "A-03",
+      "id": "D-02",
       "case": "A",
-      "date": "2026/11/26",
-      "time": "10:10",
-      "subject": "12/10宣傳素材及媒體排程",
-      "from": "行銷／許若晴",
-      "to": "上市工作小組",
-      "attachments": [],
+      "date": "2026/11/25",
+      "time": "15:45",
+      "subject": "RE: 澄禾廣告平台｜防詐流程盤點",
+      "from": "法務／方子晴",
+      "to": "廣告營運／林予彤 <adops@chenghe.example>、資安／宋明哲 <security@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F02",
+          "fileName": "D-F02_防詐流程盤點_法務初核.pdf"
+        }
+      ],
       "page": 1,
       "source": "sources/A_mails.pdf",
-      "fromDept": "行銷",
-      "fromName": "許若晴",
-      "body": "電商頁和社群圖目前使用 V2 深綠色包裝示意圖，文案已過稿，行銷排程維持綠燈。媒體可在 12/4 17:00 前免費取消或改期。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 1 頁"
+      "fromDept": "法務",
+      "fromName": "方子晴",
+      "body": "法務初核如附件，請先照這個範圍評估。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 1 頁 D-02",
+      "group": "法務"
     },
     {
-      "id": "A-04",
+      "id": "D-03",
       "case": "A",
       "date": "2026/11/26",
-      "time": "15:00",
-      "subject": "RE: 12/10宣傳素材及媒體排程（V2／V3 包裝）",
-      "from": "設計／簡以柔",
-      "to": "行銷、產品、法規",
-      "attachments": [],
-      "page": 2,
+      "time": "10:20",
+      "subject": "澄禾｜防詐事件模組加購詢價",
+      "from": "採購／江妍希",
+      "to": "供應商業務／吳庭維 <sales@weian.example>",
+      "attachments": [
+        {
+          "id": "D-F03",
+          "fileName": "D-F03_防詐模組詢價需求.pdf"
+        }
+      ],
+      "page": 1,
       "source": "sources/A_mails.pdf",
-      "fromDept": "設計",
-      "fromName": "簡以柔",
-      "body": "V2 用深綠大色塊，辨識度高，但與既有海苔口味接近。V3 改用黃綠搭配柚皮圖，口味差異較明顯，請法規和通路一起看。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 2 頁"
+      "fromDept": "採購",
+      "fromName": "江妍希",
+      "body": "需求請參照附件，年費和導入費麻煩分開列。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 1 頁 D-03",
+      "group": "供應商｜維岸資安"
     },
     {
-      "id": "A-05",
+      "id": "D-04",
+      "case": "A",
+      "date": "2026/11/26",
+      "time": "16:30",
+      "subject": "RE: 澄禾｜防詐事件模組加購詢價_V1",
+      "from": "供應商業務／吳庭維",
+      "to": "採購／江妍希 <yen.chiang@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F04",
+          "fileName": "D-F04_報價單_V1_未簽.pdf"
+        }
+      ],
+      "page": 2,
+      "source": "sources/A_mails.pdf",
+      "fromDept": "供應商業務",
+      "fromName": "吳庭維",
+      "body": "先給您初版報價，請參照附件。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 2 頁 D-04",
+      "group": "供應商｜維岸資安"
+    },
+    {
+      "id": "D-05",
       "case": "A",
       "date": "2026/11/27",
-      "time": "11:30",
-      "subject": "海苔柚香 F3｜試產封口檢查",
-      "from": "品保／陳品妤",
-      "to": "製造、研發、產品",
-      "attachments": [],
+      "time": "09:25",
+      "subject": "FW: RE: 澄禾｜防詐事件模組加購詢價_V1",
+      "from": "採購／江妍希",
+      "to": "資安／宋明哲 <security@chenghe.example>、廣告營運／林予彤 <adops@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F05",
+          "fileName": "D-F05_V1_功能差異與待確認.pdf"
+        }
+      ],
       "page": 2,
       "source": "sources/A_mails.pdf",
-      "fromDept": "品保",
-      "fromName": "陳品妤",
-      "body": "40 包試樣有 3 包封口不密，品保轉紅。製造調整後，須用量產包材抽查 100 包且零漏氣，試賣與全量都適用。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 2 頁"
+      "fromDept": "採購",
+      "fromName": "江妍希",
+      "body": "轉初版，再請你們看看缺哪些功能。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 2 頁 D-05",
+      "group": "資安"
     },
     {
-      "id": "A-06",
+      "id": "D-06",
       "case": "A",
       "date": "2026/11/27",
-      "time": "16:10",
-      "subject": "RE: 波卡海苔柚香｜12/10 上市規劃（備料）",
-      "from": "供應鏈／李冠廷",
-      "to": "上市工作小組",
-      "attachments": [],
+      "time": "13:10",
+      "subject": "RE re:澄禾｜防詐事件模組加購詢價_V1",
+      "from": "資安／宋明哲",
+      "to": "採購／江妍希 <yen.chiang@chenghe.example>、廣告營運／林予彤 <adops@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F06",
+          "fileName": "D-F06_資安驗收需求_修訂.pdf"
+        }
+      ],
       "page": 2,
       "source": "sources/A_mails.pdf",
-      "fromDept": "供應鏈",
-      "fromName": "李冠廷",
-      "body": "已備足 800 箱的原料及包材，供應表上的綠燈是針對限店試賣的備料。全量上市要有 2,000 箱成品完成驗收入庫，追加包材暫估 12/8 到廠。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 2 頁"
+      "fromDept": "資安",
+      "fromName": "宋明哲",
+      "body": "驗收項目我放附件了，麻煩一起轉給廠商。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 2 頁 D-06",
+      "group": "資安"
     },
     {
-      "id": "A-07",
+      "id": "D-07",
       "case": "A",
       "date": "2026/11/30",
-      "time": "09:15",
-      "subject": "RE: 波卡海苔柚香｜12/10 上市規劃（11/30 會議紀錄）",
-      "from": "產品／林怡安",
-      "to": "上市工作小組",
-      "attachments": [],
+      "time": "09:20",
+      "subject": "RE: 澄禾｜防詐事件模組加購詢價_V2",
+      "from": "供應商業務／吳庭維",
+      "to": "採購／江妍希 <yen.chiang@chenghe.example>、資安／宋明哲 <security@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F07",
+          "fileName": "D-F07_報價單_V2_修訂未簽.pdf"
+        }
+      ],
       "page": 3,
       "source": "sources/A_mails.pdf",
-      "fromDept": "產品",
-      "fromName": "林怡安",
-      "body": "12/10 全量窗口保留，新增北區 20 店、800 箱限店試賣與延期兩案。試賣仍要通過品保、確認印刷稿，並等首批成品驗收入庫。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 3 頁"
+      "fromDept": "供應商業務",
+      "fromName": "吳庭維",
+      "body": "修訂版請見附件，新增項目已列進報價。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 3 頁 D-07",
+      "group": "供應商｜維岸資安"
     },
     {
-      "id": "A-08",
+      "id": "D-08",
       "case": "A",
       "date": "2026/11/30",
       "time": "13:40",
-      "subject": "RE re:12/10宣傳素材及媒體排程（包裝文案校對）",
-      "from": "法規／蔡佩君",
-      "to": "設計、行銷、產品",
-      "attachments": [],
+      "subject": "RE: 澄禾｜防詐事件模組加購詢價_V2（演練）",
+      "from": "供應商顧問／鄭承諺",
+      "to": "資安／宋明哲 <security@chenghe.example>、採購／江妍希 <yen.chiang@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F08",
+          "fileName": "D-F08_12-18_顧問演練安排.pdf"
+        }
+      ],
       "page": 3,
       "source": "sources/A_mails.pdf",
-      "fromDept": "法規",
-      "fromName": "蔡佩君",
-      "body": "V2 背標文字核對已完成。V3 需要把正面「天然柚香」改成「海苔柚香風味」，再確認背標版面與過敏原字級。我可以在 12/3 11:45 前核對修正稿。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 3 頁"
+      "fromDept": "供應商顧問",
+      "fromName": "鄭承諺",
+      "body": "顧問時段先留了，前置項目請照附件準備。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 3 頁 D-08",
+      "group": "供應商｜維岸資安"
     },
     {
-      "id": "A-09",
+      "id": "D-09",
       "case": "A",
       "date": "2026/12/01",
-      "time": "10:05",
-      "subject": "RE: 海苔柚香 F3｜試產封口檢查（參數已調）",
-      "from": "製造／曾建宏",
-      "to": "品保、供應鏈、產品",
-      "attachments": [],
+      "time": "09:30",
+      "subject": "FW:RE: 澄禾｜防詐事件模組加購詢價_V2",
+      "from": "採購／江妍希",
+      "to": "財務／蘇映如 <finance@chenghe.example>、法務／方子晴 <legal@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F09",
+          "fileName": "D-F09_V2_採購送審摘要.pdf"
+        }
+      ],
       "page": 3,
       "source": "sources/A_mails.pdf",
-      "fromDept": "製造",
-      "fromName": "曾建宏",
-      "body": "新參數快速抽測 20 包無漏氣，已交品保用量產包材複驗。設計定稿後請在 12/3 16:00 前交印刷檔，才能保留本週印刷時段。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 3 頁"
+      "fromDept": "採購",
+      "fromName": "江妍希",
+      "body": "請協助看預算和採購理由，整理在附件。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 3 頁 D-09",
+      "group": "財務"
     },
     {
-      "id": "A-10",
+      "id": "D-10",
       "case": "A",
       "date": "2026/12/01",
-      "time": "15:00",
-      "subject": "［會議邀請］12/3 波卡海苔柚香上市 Go/No-Go",
-      "from": "產品／林怡安",
-      "to": "上市工作小組、事業處主管",
-      "attachments": [],
+      "time": "14:15",
+      "subject": "RE: 澄禾廣告平台｜防詐流程盤點_法務確認版",
+      "from": "法務／方子晴",
+      "to": "加購評估小組 <review@chenghe.example>、採購／江妍希 <yen.chiang@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F10",
+          "fileName": "D-F10_法務確認版_採購理由.pdf"
+        }
+      ],
       "page": 4,
       "source": "sources/A_mails.pdf",
-      "fromDept": "產品",
-      "fromName": "林怡安",
-      "body": "12/3 14:00–14:30，台北時間，視訊「波卡新品上市」。我主持，事業處主管郭雅雯裁決。請設計帶兩版包裝與電商縮圖，各單位當日 12:00 前回報。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 4 頁"
+      "fromDept": "法務",
+      "fromName": "方子晴",
+      "body": "採購用語請採附件版本，謝謝。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 4 頁 D-10",
+      "group": "法務"
     },
     {
-      "id": "A-11",
+      "id": "D-11",
       "case": "A",
       "date": "2026/12/02",
       "time": "09:10",
-      "subject": "RE: 海苔柚香 F3｜試產封口檢查_複驗進度",
-      "from": "品保／陳品妤",
-      "to": "上市工作小組",
-      "attachments": [],
+      "subject": "RE re:澄禾｜防詐事件模組加購詢價_V2（財務）",
+      "from": "財務／蘇映如",
+      "to": "採購／江妍希 <yen.chiang@chenghe.example>、營運主管／何文川 <ops.lead@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F11",
+          "fileName": "D-F11_財務覆核_拆項條件.pdf"
+        }
+      ],
       "page": 4,
       "source": "sources/A_mails.pdf",
-      "fromDept": "品保",
-      "fromName": "陳品妤",
-      "body": "目前 60 包零漏氣，還有 40 包未測，品保仍為紅燈。預計 12/3 11:00 回報完整結果。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 4 頁"
+      "fromDept": "財務",
+      "fromName": "蘇映如",
+      "body": "財務意見如附件，請廠商重拆一次。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 4 頁 D-11",
+      "group": "財務"
     },
     {
-      "id": "A-12",
+      "id": "D-12",
       "case": "A",
-      "date": "2026/12/02",
-      "time": "10:25",
-      "subject": "RE: ［會議邀請］12/3 波卡海苔柚香上市 Go/No-Go（供貨）",
-      "from": "供應鏈／李冠廷",
-      "to": "上市工作小組",
-      "attachments": [],
+      "date": "2026/12/03",
+      "time": "15:45",
+      "subject": "RE: ［會議紀錄］12/3 防詐資安加購審核",
+      "from": "營運主管／何文川",
+      "to": "加購評估小組 <review@chenghe.example>、採購／江妍希 <yen.chiang@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F12",
+          "fileName": "D-F12_12-03_報價審核決議.pdf"
+        }
+      ],
       "page": 4,
       "source": "sources/A_mails.pdf",
-      "fromDept": "供應鏈",
-      "fromName": "李冠廷",
-      "body": "追加包材到廠時間尚未確認。12/3 11:30 我會更新能否在 12/10 前完成 2,000 箱驗收，以及 800 箱首批成品的預計入庫時間。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 4 頁"
+      "fromDept": "營運主管",
+      "fromName": "何文川",
+      "body": "會議結論請參照附件，採購收到新版後再核對。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 4 頁 D-12",
+      "group": "營運主管"
     },
     {
-      "id": "A-13",
+      "id": "D-13",
       "case": "A",
-      "date": "2026/12/02",
-      "time": "11:10",
-      "subject": "re:12/10宣傳素材及媒體排程_V3修正版",
-      "from": "設計／簡以柔",
-      "to": "法規、行銷、產品",
-      "attachments": [],
+      "date": "2026/12/04",
+      "time": "09:10",
+      "subject": "RE: 澄禾｜防詐事件模組加購詢價_V3正式報價",
+      "from": "供應商業務／吳庭維",
+      "to": "採購／江妍希 <yen.chiang@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F13",
+          "fileName": "D-F13_報價單_V3_待簽.pdf"
+        }
+      ],
       "page": 5,
       "source": "sources/A_mails.pdf",
-      "fromDept": "設計",
-      "fromName": "簡以柔",
-      "body": "V3 已改成「海苔柚香風味」，背標已調整並送法規複核，我偏向採 V3。會上請一併選定包裝與通路主視覺。若選 V3，行銷需要同步換掉 V2 電商圖。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 5 頁"
-    },
-    {
-      "id": "A-14",
-      "case": "A",
-      "date": "2026/12/02",
-      "time": "11:50",
-      "subject": "FW:re:12/10宣傳素材及媒體排程（北區試賣）",
-      "from": "通路／邱詩涵",
-      "to": "行銷、產品、設計",
-      "attachments": [],
-      "page": 5,
-      "source": "sources/A_mails.pdf",
-      "fromDept": "通路",
-      "fromName": "邱詩涵",
-      "body": "北區 20 店可先保留陳列位。主視覺若改版，請行銷在 12/4 12:00 前補交電商圖和門市立牌檔案，我再通知通路更新。",
-      "locator": "REWORK_A_波卡海苔柚香上市_郵件串.pdf 第 5 頁"
+      "fromDept": "供應商業務",
+      "fromName": "吳庭維",
+      "body": "新版已拆項，請參照附件。確認後再請簽回。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 5 頁 D-13",
+      "group": "供應商｜維岸資安"
     },
     {
       "id": "B-01",
@@ -1039,6 +1101,590 @@
         ]
       },
       "mailId": "B-12"
+    },
+    {
+      "id": "D-F01",
+      "case": "A",
+      "fileName": "D-F01_防詐流程盤點.pdf",
+      "type": "pdf",
+      "url": "sources/D-F01.pdf",
+      "mailId": "D-01",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F01 / 對應郵件 D-01",
+        "subject": "防詐流程盤點",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/11/25 09:15",
+        "fields": [
+          {
+            "key": "通報時效",
+            "value": "通報進入信箱至值班看到，約間隔六小時。"
+          },
+          {
+            "key": "交接紀錄",
+            "value": "兩筆演練案件缺完整交接紀錄。"
+          },
+          {
+            "key": "改善方向",
+            "value": "12/18 安排內部演練，先改善進件、值班提醒與處置留痕。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F02",
+      "case": "A",
+      "fileName": "D-F02_防詐流程盤點_法務初核.pdf",
+      "type": "pdf",
+      "url": "sources/D-F02.pdf",
+      "mailId": "D-02",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F02 / 對應郵件 D-02",
+        "subject": "防詐流程盤點 法務初核",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/11/25 15:45",
+        "fields": [
+          {
+            "key": "適用判斷",
+            "value": "《詐欺犯罪危害防制條例》的適用依平台身分及各項義務判斷。"
+          },
+          {
+            "key": "待核對",
+            "value": "平台是否屬主管機關公告的一定規模業者，仍待法務核對。"
+          },
+          {
+            "key": "演練與選型",
+            "value": "12/18 為內部演練日。軟體選型由公司依缺口評估。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F03",
+      "case": "A",
+      "fileName": "D-F03_防詐模組詢價需求.pdf",
+      "type": "pdf",
+      "url": "sources/D-F03.pdf",
+      "mailId": "D-03",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F03 / 對應郵件 D-03",
+        "subject": "防詐模組詢價需求",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/11/26 10:20",
+        "fields": [
+          {
+            "key": "採購範圍",
+            "value": "既有事件管理平台加購 20 位審查員，沿用現有 SSO。"
+          },
+          {
+            "key": "分列項目",
+            "value": "請分列自動進件、值班提醒、處置紀錄與稽核匯出。"
+          },
+          {
+            "key": "待回覆",
+            "value": "請回覆 12/18 是否可支援演練，以及正式環境前置條件。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F04",
+      "case": "A",
+      "fileName": "D-F04_報價單_V1_未簽.pdf",
+      "type": "pdf",
+      "url": "sources/D-F04.pdf",
+      "mailId": "D-04",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F04 / 對應郵件 D-04",
+        "subject": "報價單 V1 未簽",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・報價日 2026/11/26",
+        "fields": [
+          {
+            "key": "報價編號",
+            "value": "WA-261126 / V1"
+          },
+          {
+            "key": "幣別",
+            "value": "新臺幣（未稅）"
+          },
+          {
+            "key": "年費",
+            "value": "NT$240,000"
+          },
+          {
+            "key": "一次性導入費",
+            "value": "NT$40,000"
+          },
+          {
+            "key": "首年合計",
+            "value": "NT$280,000"
+          },
+          {
+            "key": "採購範圍",
+            "value": "20 席、人工建案、值班通知、基本處置紀錄"
+          },
+          {
+            "key": "範圍說明",
+            "value": "人工建案用於演練。自動進件及完整稽核匯出另計。"
+          },
+          {
+            "key": "版本狀態",
+            "value": "報價日 2026/11/26。此版供估價，雙方簽章欄留空。"
+          },
+          {
+            "key": "買方簽章",
+            "value": "未簽"
+          },
+          {
+            "key": "供應商簽章",
+            "value": "未簽"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F05",
+      "case": "A",
+      "fileName": "D-F05_V1_功能差異與待確認.pdf",
+      "type": "pdf",
+      "url": "sources/D-F05.pdf",
+      "mailId": "D-05",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F05 / 對應郵件 D-05",
+        "subject": "V1 功能差異與待確認",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/11/27 09:25",
+        "fields": [
+          {
+            "key": "已支援",
+            "value": "V1 支援人工建案、提醒及基本處置紀錄，可先評估演練。"
+          },
+          {
+            "key": "未列入",
+            "value": "自動接收真實通報與完整稽核匯出尚未列入。"
+          },
+          {
+            "key": "待確認",
+            "value": "資安須確認既有 SSO 能否沿用及夜間通知備援。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F06",
+      "case": "A",
+      "fileName": "D-F06_資安驗收需求_修訂.pdf",
+      "type": "pdf",
+      "url": "sources/D-F06.pdf",
+      "mailId": "D-06",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F06 / 對應郵件 D-06",
+        "subject": "資安驗收需求 修訂",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/11/27 13:10",
+        "fields": [
+          {
+            "key": "驗收範圍",
+            "value": "驗收包含自動進件、夜間提醒、通知失敗的備援流程。"
+          },
+          {
+            "key": "匯出欄位",
+            "value": "匯出至少要含通報時間、處置時間及操作者。"
+          },
+          {
+            "key": "測試資料",
+            "value": "第一輪以合成通報測試，真實案件資料須另行核准。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F07",
+      "case": "A",
+      "fileName": "D-F07_報價單_V2_修訂未簽.pdf",
+      "type": "pdf",
+      "url": "sources/D-F07.pdf",
+      "mailId": "D-07",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F07 / 對應郵件 D-07",
+        "subject": "報價單 V2 修訂未簽",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・報價日 2026/11/30",
+        "fields": [
+          {
+            "key": "報價編號",
+            "value": "WA-261126 / V2"
+          },
+          {
+            "key": "幣別",
+            "value": "新臺幣（未稅）"
+          },
+          {
+            "key": "年費",
+            "value": "NT$360,000"
+          },
+          {
+            "key": "一次性導入費",
+            "value": "NT$80,000"
+          },
+          {
+            "key": "首年合計",
+            "value": "NT$440,000"
+          },
+          {
+            "key": "採購範圍",
+            "value": "20 席、自動進件、值班通知、完整稽核匯出，沿用 SSO"
+          },
+          {
+            "key": "上線條件",
+            "value": "正式環境最早 2027/1/8，須開通測試介面並完成測試。"
+          },
+          {
+            "key": "版本狀態",
+            "value": "報價日 2026/11/30。此版取代 V1 作為完整範圍估價，尚未簽核。"
+          },
+          {
+            "key": "買方簽章",
+            "value": "未簽"
+          },
+          {
+            "key": "供應商簽章",
+            "value": "未簽"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F08",
+      "case": "A",
+      "fileName": "D-F08_12-18_顧問演練安排.pdf",
+      "type": "pdf",
+      "url": "sources/D-F08.pdf",
+      "mailId": "D-08",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F08 / 對應郵件 D-08",
+        "subject": "12-18 顧問演練安排",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/11/30 13:40",
+        "fields": [
+          {
+            "key": "前置準備",
+            "value": "12/11 前備妥測試帳號、欄位對照與兩班值班聯絡人。"
+          },
+          {
+            "key": "演練內容",
+            "value": "12/18 使用合成通報演練進件、通知與留痕。"
+          },
+          {
+            "key": "正式環境",
+            "value": "正式環境最早 2027/1/8，須先完成介面測試與驗收。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F09",
+      "case": "A",
+      "fileName": "D-F09_V2_採購送審摘要.pdf",
+      "type": "pdf",
+      "url": "sources/D-F09.pdf",
+      "mailId": "D-09",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F09 / 對應郵件 D-09",
+        "subject": "V2 採購送審摘要",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/12/01 09:30",
+        "fields": [
+          {
+            "key": "預算確認",
+            "value": "V2 首年未稅 NT$440,000，請財務確認預算。"
+          },
+          {
+            "key": "採購用語",
+            "value": "廠商提到「滿足打詐專法」，請法務確認採購用語。"
+          },
+          {
+            "key": "可移除項目",
+            "value": "請評估能否移除客製儀表板與歷史案件移轉。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F10",
+      "case": "A",
+      "fileName": "D-F10_法務確認版_採購理由.pdf",
+      "type": "pdf",
+      "url": "sources/D-F10.pdf",
+      "mailId": "D-10",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F10 / 對應郵件 D-10",
+        "subject": "法務確認版 採購理由",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/12/01 14:15",
+        "fields": [
+          {
+            "key": "核對用語",
+            "value": "支援通報受理、處置追蹤與留存紀錄。"
+          },
+          {
+            "key": "責任範圍",
+            "value": "平台法規適用範圍仍由法務確認。值班人員負責判斷及執行處置。"
+          },
+          {
+            "key": "資料使用",
+            "value": "演練用合成資料。真實案件進入測試前須取得內部核准。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F11",
+      "case": "A",
+      "fileName": "D-F11_財務覆核_拆項條件.pdf",
+      "type": "pdf",
+      "url": "sources/D-F11.pdf",
+      "mailId": "D-11",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F11 / 對應郵件 D-11",
+        "subject": "財務覆核 拆項條件",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/12/02 09:10",
+        "fields": [
+          {
+            "key": "預算上限",
+            "value": "首年未稅預算 NT$400,000。V2 超出 NT$40,000，未獲核准。"
+          },
+          {
+            "key": "拆項原則",
+            "value": "請保留自動進件、通知及標準稽核匯出。客製儀表板與歷史案件移轉可延後。"
+          },
+          {
+            "key": "核准流程",
+            "value": "拆項後仍須經主管核准，再由採購簽回。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F12",
+      "case": "A",
+      "fileName": "D-F12_12-03_報價審核決議.pdf",
+      "type": "pdf",
+      "url": "sources/D-F12.pdf",
+      "mailId": "D-12",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F12 / 對應郵件 D-12",
+        "subject": "12-03 報價審核決議",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・製表時間 2026/12/03 15:45",
+        "fields": [
+          {
+            "key": "核准上限",
+            "value": "核准以首年未稅 NT$390,000 為上限採購拆項方案。"
+          },
+          {
+            "key": "保留範圍",
+            "value": "保留 20 席、自動進件、值班通知、標準稽核匯出，沿用既有 SSO。"
+          },
+          {
+            "key": "延後與簽回",
+            "value": "客製儀表板及歷史案件移轉延後。採購核對同版金額及條件後可簽回。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F13",
+      "case": "A",
+      "fileName": "D-F13_報價單_V3_待簽.pdf",
+      "type": "pdf",
+      "url": "sources/D-F13.pdf",
+      "mailId": "D-13",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F13 / 對應郵件 D-13",
+        "subject": "報價單 V3 待簽",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・報價日 2026/12/04",
+        "fields": [
+          {
+            "key": "報價編號",
+            "value": "WA-261126 / V3"
+          },
+          {
+            "key": "幣別",
+            "value": "新臺幣（未稅）"
+          },
+          {
+            "key": "年費",
+            "value": "NT$320,000"
+          },
+          {
+            "key": "一次性導入費",
+            "value": "NT$70,000"
+          },
+          {
+            "key": "首年合計",
+            "value": "NT$390,000"
+          },
+          {
+            "key": "採購範圍",
+            "value": "20 席、自動進件、值班通知、稽核匯出，沿用 SSO"
+          },
+          {
+            "key": "稽核匯出",
+            "value": "本次含標準稽核匯出（通報時間、處置時間、操作者）。客製儀表板及歷史案件移轉另議。"
+          },
+          {
+            "key": "演練與上線",
+            "value": "12/18 為合成通報演練。12/11 前須備妥測試帳號、欄位對照及值班聯絡人。正式環境最早 2027/1/8，須通過介面測試與驗收。"
+          },
+          {
+            "key": "有效期限",
+            "value": "有效期限 2026/12/11。供應商確認收件並回傳雙方簽章版後，始排定正式導入。"
+          },
+          {
+            "key": "版本狀態",
+            "value": "報價日 2026/12/4，有效至 2026/12/11。此份為待簽版。"
+          },
+          {
+            "key": "買方簽章",
+            "value": "未簽"
+          },
+          {
+            "key": "供應商簽章",
+            "value": "未簽"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F14",
+      "case": "A",
+      "fileName": "D-F14_報價單_V3_買方簽回.pdf",
+      "type": "pdf",
+      "url": "sources/D-F14.pdf",
+      "mailId": "D-14",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F14 / 對應郵件 D-14",
+        "subject": "報價單 V3 買方簽回",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・報價日 2026/12/04",
+        "fields": [
+          {
+            "key": "報價編號",
+            "value": "WA-261126 / V3"
+          },
+          {
+            "key": "幣別",
+            "value": "新臺幣（未稅）"
+          },
+          {
+            "key": "年費",
+            "value": "NT$320,000"
+          },
+          {
+            "key": "一次性導入費",
+            "value": "NT$70,000"
+          },
+          {
+            "key": "首年合計",
+            "value": "NT$390,000"
+          },
+          {
+            "key": "採購範圍",
+            "value": "20 席、自動進件、值班通知、稽核匯出，沿用 SSO"
+          },
+          {
+            "key": "稽核匯出",
+            "value": "本次含標準稽核匯出（通報時間、處置時間、操作者）。客製儀表板及歷史案件移轉另議。"
+          },
+          {
+            "key": "演練與上線",
+            "value": "12/18 為合成通報演練。12/11 前須備妥測試帳號、欄位對照及值班聯絡人。正式環境最早 2027/1/8，須通過介面測試與驗收。"
+          },
+          {
+            "key": "有效期限",
+            "value": "有效期限 2026/12/11。供應商確認收件並回傳雙方簽章版後，始排定正式導入。"
+          },
+          {
+            "key": "版本狀態",
+            "value": "買方已簽章，請供應商確認收件並回傳雙方簽章版。"
+          },
+          {
+            "key": "買方簽章",
+            "value": "簽署人 何文川・日期 2026/12/04・模擬用印（展示樣本）"
+          },
+          {
+            "key": "供應商簽章",
+            "value": "未簽"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-F15",
+      "case": "A",
+      "fileName": "D-F15_報價單_V3_雙方用印_FINAL.pdf",
+      "type": "pdf",
+      "url": "sources/D-F15.pdf",
+      "mailId": "D-15",
+      "pdf": {
+        "page": 1,
+        "docId": "D-F15 / 對應郵件 D-15",
+        "subject": "報價單 V3 雙方用印 FINAL",
+        "meta": "澄禾廣告平台 ／ 維岸資安 ／ 防詐事件模組・報價日 2026/12/04",
+        "fields": [
+          {
+            "key": "報價編號",
+            "value": "WA-261126 / V3"
+          },
+          {
+            "key": "幣別",
+            "value": "新臺幣（未稅）"
+          },
+          {
+            "key": "年費",
+            "value": "NT$320,000"
+          },
+          {
+            "key": "一次性導入費",
+            "value": "NT$70,000"
+          },
+          {
+            "key": "首年合計",
+            "value": "NT$390,000"
+          },
+          {
+            "key": "採購範圍",
+            "value": "20 席、自動進件、值班通知、稽核匯出，沿用 SSO"
+          },
+          {
+            "key": "稽核匯出",
+            "value": "本次含標準稽核匯出（通報時間、處置時間、操作者）。客製儀表板及歷史案件移轉另議。"
+          },
+          {
+            "key": "演練與上線",
+            "value": "12/18 為合成通報演練。12/11 前須備妥測試帳號、欄位對照及值班聯絡人。正式環境最早 2027/1/8，須通過介面測試與驗收。"
+          },
+          {
+            "key": "有效期限",
+            "value": "有效期限 2026/12/11。供應商確認收件並回傳雙方簽章版後，始排定正式導入。"
+          },
+          {
+            "key": "版本狀態",
+            "value": "雙方已於 2026/12/4 完成簽章。此份為雙方留存版本。"
+          },
+          {
+            "key": "買方簽章",
+            "value": "簽署人 何文川・日期 2026/12/04・模擬用印（展示樣本）"
+          },
+          {
+            "key": "供應商簽章",
+            "value": "簽署人 吳庭維・日期 2026/12/04・模擬用印（展示樣本）"
+          }
+        ]
+      }
     }
   ],
   "ddr5": {
@@ -1276,5 +1922,51 @@
     },
     "badDraft": "田中様\n\nいつも大変お世話になっております。\nご希望どおり、8％のお値引きにて、DDR5-6400 64GB を 1,000 本、12 月 18 日までに日本国内の倉庫へ納入いたします。\n\n何卒よろしくお願い申し上げます。\nAlex Chen"
   },
-  "problems": []
+  "problems": [],
+  "aLater": [
+    {
+      "id": "D-14",
+      "case": "A",
+      "date": "2026/12/04",
+      "time": "11:20",
+      "subject": "RE re:澄禾｜防詐事件模組加購詢價_V3已簽回",
+      "from": "採購／江妍希",
+      "to": "供應商業務／吳庭維 <sales@weian.example>",
+      "attachments": [
+        {
+          "id": "D-F14",
+          "fileName": "D-F14_報價單_V3_買方簽回.pdf"
+        }
+      ],
+      "page": 5,
+      "source": "sources/A_mails.pdf",
+      "fromDept": "採購",
+      "fromName": "江妍希",
+      "body": "已簽回，請收附件。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 5 頁 D-14",
+      "group": "供應商｜維岸資安"
+    },
+    {
+      "id": "D-15",
+      "case": "A",
+      "date": "2026/12/04",
+      "time": "14:10",
+      "subject": "RE: 澄禾｜防詐事件模組加購詢價_V3雙方用印_FINAL",
+      "from": "供應商業務／吳庭維",
+      "to": "採購／江妍希 <yen.chiang@chenghe.example>",
+      "attachments": [
+        {
+          "id": "D-F15",
+          "fileName": "D-F15_報價單_V3_雙方用印_FINAL.pdf"
+        }
+      ],
+      "page": 5,
+      "source": "sources/A_mails.pdf",
+      "fromDept": "供應商業務",
+      "fromName": "吳庭維",
+      "body": "雙方用印版請收，謝謝。",
+      "locator": "REWORK_D_防詐資安加購_報價簽回郵件串.pdf 第 5 頁 D-15",
+      "group": "供應商｜維岸資安"
+    }
+  ]
 }

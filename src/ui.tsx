@@ -17,10 +17,10 @@ export interface Nav {
 export const initialNav = (): Nav => ({
   page: 'overview',
   caseId: 'A',
-  center: { A: { kind: 'mail', id: 'A-10' }, B: { kind: 'mail', id: 'B-10' }, D: { kind: 'mail', id: '#142' } },
+  center: { A: { kind: 'mail', id: 'D-13' }, B: { kind: 'mail', id: 'B-10' }, D: { kind: 'mail', id: '#142' } },
   tab: { A: '摘要', B: '摘要', D: '摘要' },
   scope: { A: 'project', B: 'project', D: 'project' },
-  group: { A: '產品', B: '供應商｜何文珊', D: '田中 健一' },
+  group: { A: '供應商｜維岸資安', B: '供應商｜何文珊', D: '田中 健一' },
   pane: 'center',
   focus: 0,
 });

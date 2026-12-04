@@ -2,11 +2,11 @@
 import fs from 'node:fs';
 const data = JSON.parse(fs.readFileSync('src/source-data.json', 'utf8'));
 const bodies = new Map();
-for (const m of data.mails) bodies.set(m.id, m.body);
+for (const m of [...data.mails, ...(data.aLater ?? [])]) bodies.set(m.id, m.body);
 for (const m of data.ddr5.mails) bodies.set(m.id, m.body + '\n' + (m.bodyZh ?? ''));
 data.ddr5.deptReplies.forEach((r) => bodies.set(`R-${r.dept}`, r.body));
 bodies.set(data.ddr5.customerReply.id, data.ddr5.customerReply.body);
-const sim = { 'A-SIM-01': '100／100 包零漏氣', 'B-SIM-01': '收貨地改為桃園二倉，我方可配合' };
+const sim = { 'B-SIM-01': '收貨地改為桃園二倉，我方可配合' };
 let bad = 0; let n = 0;
 for (const f of ['src/caseA.tsx', 'src/caseB.tsx', 'src/caseD.tsx']) {
   const src = fs.readFileSync(f, 'utf8');

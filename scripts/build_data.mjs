@@ -170,6 +170,8 @@ const data = {
 };
 fs.writeFileSync(OUT_JSON, JSON.stringify(data, null, 2), 'utf8');
 console.log(`寫入 ${path.relative(process.cwd(), OUT_JSON)}：A ${mailsA.length} 封、B ${mailsB.length} 封、附件 ${attachments.length} 份、DDR5 ${ddr5.mails.length} 封`);
+// A 案已改用「新案例」資料夾的防詐資安加購情境，覆寫上面產生的舊 A 案資料
+await import('./build_case_a.mjs');
 if (problems.length) {
   console.error('資料檢查問題：\n - ' + problems.join('\n - '));
   process.exit(2);

@@ -2,12 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { CaseId, Evidence, LogEntry, Mail, SentItem } from './types';
 
 // ---------------- 各案狀態 ----------------
-export type Plan = '' | 'full' | 'pilot' | 'delay';
+/** A 案簽回版本：V1／V2／V3 報價單 */
+export type Plan = '' | 'v1' | 'v2' | 'v3';
 export interface AState {
   briefReady: boolean;
-  decision: { plan: Plan; visual: '' | 'V2' | 'V3'; reason: string; status: 'none' | 'draft' | 'confirmed'; savedAt?: string; confirmedAt?: string };
-  simQA: boolean;
-  seenA11: boolean;
+  decision: { plan: Plan; reason: string; status: 'none' | 'draft' | 'confirmed'; savedAt?: string; confirmedAt?: string };
+  /** 已回放 D-15 供應商雙方用印回信 */
+  simFinal: boolean;
+  /** 已開啟 12/3 審核決議（D-12／D-F12）原文 */
+  seenDecision: boolean;
   seenPlans: boolean;
   notice: { created: boolean; text: string; edited: boolean };
   check: CheckResult | null;
@@ -62,7 +65,7 @@ export interface DState {
   extraMails: Mail[];
 }
 
-export const initialA = (): AState => ({ briefReady: false, decision: { plan: '', visual: '', reason: '', status: 'none' }, simQA: false, seenA11: false, seenPlans: false, notice: { created: false, text: '', edited: false }, check: null, sent: [], log: [], extraMails: [] });
+export const initialA = (): AState => ({ briefReady: false, decision: { plan: '', reason: '', status: 'none' }, simFinal: false, seenDecision: false, seenPlans: false, notice: { created: false, text: '', edited: false }, check: null, sent: [], log: [], extraMails: [] });
 export const initialB = (): BState => ({
   compareReady: false, versions: ['Q2', 'R2'], diffOnly: false, draftCreated: false, draft: '', draftEdited: false, check: null, sent: [], simSupplier: false, seenSource: false, log: [], extraMails: [],
 });
@@ -73,7 +76,7 @@ export const initialD = (): DState => ({
   fx: { rate: 0.2, discountPct: 8, upgradeCostTwd: 2000, upgradeQty: 1000, chargeUpgrade: false }, seenZh: false, seenContext: false, seenImpact: false, log: [], extraMails: [],
 });
 
-export const STORAGE_KEYS: Record<CaseId, string> = { A: 'rework.demo.v1.caseA', B: 'rework.demo.v1.caseB', D: 'rework.demo.v1.caseDDR5' };
+export const STORAGE_KEYS: Record<CaseId, string> = { A: 'rework.demo.v2.caseA', B: 'rework.demo.v1.caseB', D: 'rework.demo.v1.caseDDR5' };
 
 function load<T>(key: string, init: () => T): T {
   try {
