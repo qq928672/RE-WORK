@@ -1,7 +1,7 @@
 # 開發交接｜RE:WORK 示範工作站
 
 > 給接手的人與 AI：先讀這份，再讀 `README.md`（功能對照表與驗收紀錄）。原始需求規格在 `docs/REWORK_Demo_建置提示詞.md`。
-> 最後更新：2026-12-03。狀態：**主線功能完成、驗收 34／34 通過、可上台展示**。
+> 最後更新：2026-12-03。狀態：**主線功能完成、驗收 35／35 通過、可上台展示**。
 
 ## 1. 這是什麼
 
@@ -34,7 +34,7 @@ npm run dev            # http://localhost:5173（strictPort，被占用會直接
 npx tsc -b                          # 型別檢查
 npm.cmd run build                   # tsc + vite build
 node scripts/check_evidence.mjs     # 證據引文 193 筆，須 0 筆無法定位
-node scripts/acceptance.mjs         # Playwright，自起 5174；目前 34 通過
+node scripts/acceptance.mjs         # Playwright，自起 5174；目前 35 通過
 ```
 
 驗收截圖輸出到 `docs/screenshots/`（失敗時有 `FAIL_n.png`），報告在 `docs/acceptance-report.json`。
