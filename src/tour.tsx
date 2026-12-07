@@ -61,7 +61,7 @@ const IMPACT: Record<CaseId, [string, string][]> = {
 };
 
 /** 依字數估算閱讀時間（毫秒），讓觀眾讀得完 */
-const readMs = (text: string, min: number, max: number) => Math.min(max, Math.max(min, text.length * 140));
+const readMs = (text: string, min: number, max: number) => Math.min(max, Math.max(min, text.length * 90));
 const HOW: Record<Actor, string> = {
   AI: '系統自動處理，每個結論都附原文證據',
   人: '這一步需要人來決定（演示中代為操作）',
@@ -283,7 +283,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     const { x, y } = pointOf(el);
     cursorEl.current = el;
     setCursor((p) => ({ ...p, x, y, show: true }));
-    await sleep(rm ? 100 : 1000);
+    await sleep(rm ? 100 : 650);
     return pointOf(el);
   }, [rm, sleep]);
 
@@ -383,7 +383,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     if (op.do === 'confirm') {
       setPhase('modal');
       await waitUntil(modalOpen, 3000);
-      await sleep(1700); // 讓觀眾讀確認視窗
+      await sleep(1100); // 讓觀眾讀確認視窗
     } else {
       setPhase('act');
     }
@@ -450,14 +450,14 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     setPhase('intro'); setOpNote(first?.note ?? '');
     const firstEl = first ? await reveal(first.sel) : null;
     if (firstEl) { await focusOn(firstEl); await moveCursor(firstEl); }
-    { const h = live.current.steps[i]?.hint ?? ''; await sleep(readMs(h, 2800, 5500) + 600); }
+    { const h = live.current.steps[i]?.hint ?? ''; await sleep(readMs(h, 1600, 3200) + 300); }
     for (const op of spec.ops) await runOp(op);
     const ok = await waitUntil(() => !!live.current.steps[i]?.done, 6000);
     // 結果：焦點移到變化的區塊並停留
     setPhase('result'); setCursor((q) => ({ ...q, show: false }));
     const res = await reveal(spec.result);
     if (res) await focusOn(res);
-    { const im = IMPACT[c][i]; await sleep(im ? readMs(im[0] + im[1], 5000, 8000) : 5000); }
+    { const im = IMPACT[c][i]; await sleep(im ? readMs(im[0] + im[1], 2800, 4500) : 2800); }
     if (!ok) throw new Error('這一步尚未完成，請手動操作或按「下一步」重試');
   }, [c, focusOn, moveCursor, runOp, script, sleep, waitUntil]);
 
@@ -645,7 +645,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       )}
       {ripples.map((r) => <span key={r.id} className="click-ripple" style={{ left: r.x, top: r.y }} />)}
       {cursor.show && phase !== 'ai' && (
-        <div className={`v-cursor ${cursor.press ? 'press' : ''}`} style={{ left: cursor.x, top: cursor.y, transitionDuration: `${Math.round(950 * speed)}ms` }} data-testid="v-cursor" aria-hidden="true">
+        <div className={`v-cursor ${cursor.press ? 'press' : ''}`} style={{ left: cursor.x, top: cursor.y, transitionDuration: `${Math.round(620 * speed)}ms` }} data-testid="v-cursor" aria-hidden="true">
           <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2 L2 20 L7 15.5 L10.5 23 L13.6 21.6 L10.2 14.3 L17 14 Z" fill="#161a16" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
         </div>
       )}
