@@ -136,8 +136,9 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
   const urgent = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter((f) => isOpen(f) && f.priority === 'P1').length;
   return (
     <header className="top">
-      <div className="crumb" data-testid="crumb">{crumb}</div>
-      <button className="top-search" onClick={onSearch} data-testid="open-palette"><Icon name="search" size={17} /><span>搜尋全域專案、郵件或關鍵字</span><kbd>Ctrl K</kbd></button>
+      {/* 收件匣已有 AI 智能搜尋，頂列不再放搜尋框（Ctrl K 仍可開啟） */}
+      <div className="crumb" data-testid="crumb" style={nav.page === 'inbox' ? { flex: 1 } : undefined}>{crumb}</div>
+      {nav.page !== 'inbox' && <button className="top-search" onClick={onSearch} data-testid="open-palette"><Icon name="search" size={17} /><span>搜尋全域專案、郵件或關鍵字</span><kbd>Ctrl K</kbd></button>}
       <DataSourceTag />
       {nav.page === 'inbox' && <GuideBar key={c} c={c} inline />}
       <span className="demo-tag">示範環境</span>
