@@ -26,6 +26,49 @@ const EXPECT: Record<CaseId, string[]> = {
   D: ['日文原信切換為中文翻譯，4 項商務要求一目了然。', '既有共識 vs 最新要求並排，點來源回到原信。', '固定匯率試算：折扣與升級對毛利的影響。', '6 封對內詢問＋1 封對外收件確認，皆待人工審核。', '4／6 部門回覆：逐項標示部分確認、等待客戶、待回覆。', '依勾選條件同步產生正式日文回覆草稿。', '檢查折扣、數量、入庫日是否超出核准範圍。', '客戶只接受 3%：只關閉該項，其餘 5 項持續追蹤。'],
 };
 
+/** 每一步的影響：做這一步之前 → 之後（演示結果卡與結尾總結用，內容與 EXPECT 一致） */
+const IMPACT: Record<CaseId, [string, string][]> = {
+  A: [
+    ['13 封信散在各單位信件串', '依單位歸組，直接開到 D-13 V3 正式報價'],
+    ['要自己翻 13 封信與附件逐一對照', '一頁核對摘要：V3 對照 12/3 決議、三版報價、各單位意見'],
+    ['摘要說上限 NT$390,000，憑什麼相信？', '直接打開 D-F12 決議原文，反白「NT$390,000 為上限」'],
+    ['三版報價差在哪裡不清楚', 'V1 不符驗收、V2 超過上限、V3 符合決議'],
+    ['還沒決定要簽回哪一版', '簽回草案已儲存，狀態「未確認」，仍可修改'],
+    ['簽回草案尚未確認', '簽回版本已確認；雙方用印與正式導入仍待確認'],
+    ['要自己整理條件與待辦寫信', '簽回信草稿列出已確認條件與待辦，附負責人與期限'],
+    ['信可能寫錯承諾或洩漏內部預算', '承諾檢查通過才可寄送；寄件備份新增 D-14'],
+    ['「回傳雙方簽章版」待完成', '只有簽章項變已完成；演練、資料核准與上線照舊追蹤'],
+  ],
+  B: [
+    ['供應商來信，不知道從哪看起', '開啟 B-10：供應商問能否照 Q2 更新工單'],
+    ['四個版本散在不同信件與 Excel', 'R0／R1／Q2／R2 並列，標出倉別與加急費兩處衝突'],
+    ['倉別到底是哪一個？', '直接開到 Excel 儲存格 G6「桃園二倉」，證據可回查'],
+    ['要自己從頭寫回覆', '依 R2 產生對外草稿，內部上限不寫入對外信'],
+    ['草稿可能含未核准的承諾', '未核准承諾與內部資訊外洩皆為 0，才能寄送'],
+    ['回覆尚未寄出', '寄件備份新增一封，附來源清單可稽核'],
+    ['第 1 批倉別待確認', '只有「第 1 批倉別」變已確認；R0 仍有效'],
+  ],
+  D: [
+    ['日文原信，要先翻譯才看得懂', '中文翻譯＋4 項商務要求一目了然'],
+    ['最新要求和過去共識有沒有衝突？', '既有共識與最新要求並排，點來源回到原信'],
+    ['折扣與升級對毛利的影響未知', '固定匯率試算出折扣與升級對毛利的影響'],
+    ['要分別寫信問各部門', '6 封對內詢問＋1 封對外收件確認，皆待人工審核'],
+    ['各部門意見還沒回來', '4／6 部門回覆，逐項標示部分確認、等待客戶、待回覆'],
+    ['正式回覆還沒起草', '依勾選條件產生正式日文回覆草稿'],
+    ['回覆可能超出核准範圍', '檢查折扣、數量、入庫日是否超出核准範圍'],
+    ['多項事項同時在追蹤', '客戶只接受 3%：只關閉該項，其餘 5 項持續追蹤'],
+  ],
+};
+
+/** 依字數估算閱讀時間（毫秒），讓觀眾讀得完 */
+const readMs = (text: string, min: number, max: number) => Math.min(max, Math.max(min, text.length * 140));
+const HOW: Record<Actor, string> = {
+  AI: '系統自動處理，每個結論都附原文證據',
+  人: '這一步需要人來決定（演示中代為操作）',
+  'AI→人': '系統先檢查，通過後由人按下寄送',
+  模擬: '模擬對方回信，觀察追蹤狀態如何變化',
+};
+
 type Op = {
   sel: string[];
   do?: 'click' | 'type' | 'select' | 'confirm';
@@ -240,7 +283,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     const { x, y } = pointOf(el);
     cursorEl.current = el;
     setCursor((p) => ({ ...p, x, y, show: true }));
-    await sleep(rm ? 100 : 750);
+    await sleep(rm ? 100 : 1000);
     return pointOf(el);
   }, [rm, sleep]);
 
@@ -404,16 +447,16 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     setPhase('intro'); setOpNote(first?.note ?? '');
     const firstEl = first ? await reveal(first.sel) : null;
     if (firstEl) { await focusOn(firstEl); await moveCursor(firstEl); }
-    await sleep(1500);
+    { const h = live.current.steps[i]?.hint ?? ''; await sleep(readMs(h, 2800, 5500) + 600); }
     for (const op of spec.ops) await runOp(op);
     const ok = await waitUntil(() => !!live.current.steps[i]?.done, 6000);
     // 結果：焦點移到變化的區塊並停留
     setPhase('result'); setCursor((q) => ({ ...q, show: false }));
     const res = await reveal(spec.result);
     if (res) await focusOn(res);
-    await sleep(2600);
+    { const im = IMPACT[c][i]; await sleep(im ? readMs(im[0] + im[1], 5000, 8000) : 5000); }
     if (!ok) throw new Error('這一步尚未完成，請手動操作或按「下一步」重試');
-  }, [focusOn, moveCursor, runOp, script, sleep, waitUntil]);
+  }, [c, focusOn, moveCursor, runOp, script, sleep, waitUntil]);
 
   // ---- 主迴圈 ----
   const loop = useCallback(async (single = false) => {
@@ -487,7 +530,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
   const pad = 6;
   const showHole = spotOn && rect && !['ai', 'done', 'stuck'].includes(phase) && phase !== 'modal';
   const hole = rect ? { left: Math.max(4, rect.x - pad), top: Math.max(4, rect.y - pad), width: Math.min(vw - 8, rect.w + pad * 2), height: Math.min(vh - 8, rect.h + pad * 2) } : null;
-  const calloutW = Math.min(340, vw - 24);
+  const calloutW = Math.min(400, vw - 24);
   // 說明卡位置：依序嘗試 下方 → 上方 → 右側 → 左側 → 區塊內右上，並避開底部控制列
   // 控制列被拖離底部時，說明卡不必再讓出底部空間
   const barAtBottom = !barPos || barPos.y + barH > vh - 120;
@@ -534,6 +577,12 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
           <div className={`spot-hole ${phase === 'result' || phase === 'review' ? 'result' : ''}`} style={hole} data-testid="spotlight" aria-hidden="true" />
         </>
       )}
+      {showHole && hole && (phase === 'result' || phase === 'review' || hole.width * hole.height > vw * vh * 0.1 || hole.height > 240) && (
+        <div className={`spot-frame ${phase === 'result' || phase === 'review' ? 'result' : ''} ${showCallout && callout && callout.top < hole.top ? (hole.top + hole.height > vh - 120 ? 'tag-in-b' : 'tag-b') : hole.top < 40 ? 'tag-in' : ''}`} style={hole} data-testid="spot-frame" aria-hidden="true">
+          <i className="sf-c tl" /><i className="sf-c tr" /><i className="sf-c bl" /><i className="sf-c br" />
+          <span className="sf-tag">{phase === 'result' || phase === 'review' ? '結果在這個範圍' : '請看這個範圍'}</span>
+        </div>
+      )}
       {phase === 'modal' && hole && <div className="spot-ring" style={hole} aria-hidden="true" />}
       {showCallout && callout && st && (
         <div className={`spot-callout ${phase === 'modal' ? 'over-modal' : ''}`} ref={calloutRef} style={{ left: callout.left, top: callout.top, width: calloutW }} data-testid="spot-callout" role="status" aria-live="polite">
@@ -541,15 +590,49 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
             {phase === 'result' ? <span className="sc-done">✓ 完成</span> : phase === 'review' ? <span className="sc-done">回看</span> : <span className="sc-n">{stepIdx + 1}</span>}
             <b>{st.label}</b><span className={`actor-tag ${actorCls(a)}`}>{ACTOR_LABEL[a]}</span>
           </div>
+          <div className="sc-beats" aria-hidden="true">
+            {['為什麼', '系統怎麼做', '影響'].map((b, k) => {
+              const at = phase === 'intro' ? 0 : phase === 'result' || phase === 'review' ? 2 : 1;
+              return <span key={b} className={k === at ? 'on' : k < at ? 'past' : ''}>{k + 1} {b}</span>;
+            })}
+          </div>
           {phase === 'result' || phase === 'review' ? (
-            <div className="sc-body"><span className="sc-k">結果</span>{EXPECT[c][stepIdx]}</div>
+            <div className="sc-impact" data-testid="spot-impact">
+              {IMPACT[c][stepIdx] && <div className="sc-before"><span className="sc-k">之前</span>{IMPACT[c][stepIdx][0]}</div>}
+              <div className="sc-after"><span className="sc-k">結果</span>{IMPACT[c][stepIdx]?.[1] ?? EXPECT[c][stepIdx]}</div>
+            </div>
+          ) : phase === 'intro' ? (
+            <>
+              <div className="sc-why"><span className="sc-k">目的</span>{st.hint}</div>
+              <div className="sc-now quiet" data-testid="spot-now"><span className="sc-dot" />{opNote}</div>
+              <div className="sc-body sc-exp"><span className="sc-k">預期</span>{EXPECT[c][stepIdx]}</div>
+            </>
           ) : (
             <>
               <div className="sc-now" data-testid="spot-now"><span className="sc-dot" />{opNote}</div>
-              <div className="sc-body"><span className="sc-k">目的</span>{st.hint}</div>
-              <div className="sc-body"><span className="sc-k">預期</span>{EXPECT[c][stepIdx]}</div>
+              <div className="sc-body sc-how">{HOW[a]}</div>
+              <div className="sc-body sc-exp"><span className="sc-k">目的</span>{st.hint}<br /><span className="sc-k">預期</span>{EXPECT[c][stepIdx]}</div>
             </>
           )}
+        </div>
+      )}
+      {phase === 'done' && !barMini && <div className="tsum-back" aria-hidden="true" />}
+      {phase === 'done' && !barMini && (
+        <div className="tour-summary" data-testid="tour-summary" role="dialog" aria-label="演示總結">
+          <div className="tsum-head"><span className="sc-done">✓ 情境完成</span><b>{CASES[c].code}｜這個情境做了什麼</b></div>
+          <ol className="tsum-list">
+            {steps.map((x, i) => (
+              <li key={x.label}>
+                <span className={`actor-tag ${actorCls(ACTORS[c][i] ?? '人')}`}>{ACTOR_LABEL[ACTORS[c][i] ?? '人']}</span>
+                <b>{x.label}</b><span className="tsum-after">{IMPACT[c][i]?.[1] ?? EXPECT[c][i]}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="tsum-foot">
+            <span>{(['人', 'AI→人', 'AI', '模擬'] as Actor[]).map((k) => [k, ACTORS[c].filter((x) => x === k).length] as const).filter(([, n]) => n > 0).map(([k, n]) => `${ACTOR_LABEL[k]} ${n} 步`).join('・')}</span>
+            <button className="tbtn" onClick={replay} data-testid="ts-replay">↻ 重新演示</button>
+            <button className="tbtn main" onClick={exit} data-testid="ts-exit">結束演示</button>
+          </div>
         </div>
       )}
       {menu && (
@@ -559,7 +642,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       )}
       {ripples.map((r) => <span key={r.id} className="click-ripple" style={{ left: r.x, top: r.y }} />)}
       {cursor.show && phase !== 'ai' && (
-        <div className={`v-cursor ${cursor.press ? 'press' : ''}`} style={{ left: cursor.x, top: cursor.y, transitionDuration: `${Math.round(700 * speed)}ms` }} data-testid="v-cursor" aria-hidden="true">
+        <div className={`v-cursor ${cursor.press ? 'press' : ''}`} style={{ left: cursor.x, top: cursor.y, transitionDuration: `${Math.round(950 * speed)}ms` }} data-testid="v-cursor" aria-hidden="true">
           <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2 L2 20 L7 15.5 L10.5 23 L13.6 21.6 L10.2 14.3 L17 14 Z" fill="#161a16" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
         </div>
       )}

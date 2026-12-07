@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>情境進度｜時間軸示意版（A 防詐模組報價簽回）</title>
+<style>
+  /* 色彩沿用網站 src/styles.css；原則：只有兩種強調色——完成＝綠、目前＝深色，其餘一律灰階 */
+  :root {
+    --ink: #1b1d1a; --muted: #6b6f68; --faint: #a3a69e; --line: #dcdcd3; --line-soft: #ebebe4; --paper: #f6f6f1; --white: #fff;
+    --lime: #c9f26b; --lime-deep: #a8d93f; --dark: #161a16;
+    --green: #2f7a32; --red: #b4372b;
+    --ai: #234a7a; --ai-soft: #e3ecf7; --human: #7a4a08; --human-soft: #fbead2; --sim: #5b4ab0; --sim-soft: #ebe7fb;
+    --hair: rgba(27, 29, 26, .09);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    color: var(--ink); font-size: 14px; line-height: 1.5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); padding: 24px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .note { max-width: 1380px; margin: 0 auto 12px; color: var(--muted); font-size: 13px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+  .note b { color: var(--ink); }
+  .sim { display: flex; gap: 6px; margin-left: auto; }
+  .sim button { border: 1px solid var(--line); background: var(--white); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
+  .sim button.on { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+
+  .stage { max-width: 1380px; margin: 0 auto; position: relative; container-type: inline-size; }
+
+  /* ---------- 面板 ---------- */
+  .gp { background: var(--white); border: 1px solid var(--hair); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; position: relative; transition: padding .3s var(--ease); }
+
+  /* 第一列：進度｜時間軸｜指標｜操作 */
+  .row1 { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "who tl kpi ctl"; align-items: center; column-gap: 22px; row-gap: 6px; min-height: 44px; }
+  .row1 .who { grid-area: who; } .row1 .tl { grid-area: tl; } .row1 .kpis { grid-area: kpi; } .row1 .ctl { grid-area: ctl; } .row1 .mini { grid-area: tl; }
+  @container (max-width: 1180px) { .row1 { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "who kpi ctl" "tl tl tl"; } .row1 .kpis { justify-self: end; } }
+  .who { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  @property --p { syntax: '<number>'; inherits: false; initial-value: 0; }
+  .ring { --p: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: conic-gradient(var(--lime-deep) calc(var(--p) * 1%), #ececE6 0); transition: --p .8s var(--ease); }
+  .ring b { width: 27px; height: 27px; border-radius: 50%; background: var(--white); display: grid; place-items: center; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .who .t { font-weight: 800; font-size: 15px; }
+  .who .n { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; margin-left: 2px; }
+
+  /* 時間軸 */
+  .tl { display: grid; gap: 18px; align-items: start; min-width: 0; }
+  .ph { min-width: 0; }
+  .track { position: relative; display: flex; align-items: center; justify-content: space-between; height: 26px; }
+  .track::before, .track .fill { content: ''; position: absolute; left: 9px; right: 9px; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--line-soft); }
+  .track .fill { right: auto; width: 0; background: var(--green); transition: width .6s var(--ease); }
+  .node { position: relative; z-index: 1; flex: none; height: 20px; min-width: 20px; padding: 0; border: 1.5px solid var(--line); background: var(--white); border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 10.5px; font-weight: 800; color: var(--faint);
+    transition: background .35s, border-color .35s, color .35s, padding .35s var(--ease), height .35s var(--ease); }
+  .node:hover { border-color: var(--ink); color: var(--ink); }
+  .node.done { background: var(--green); border-color: var(--green); color: var(--white); }
+  .node.now { height: 24px; min-width: 24px; background: var(--dark); border-color: var(--dark); color: var(--white); box-shadow: 0 0 0 4px rgba(201, 242, 107, .45); }
+  .node.now { color: var(--lime); } .node.now .num { width: 18px; height: 18px; border-radius: 50%; background: var(--lime); color: var(--ink); display: grid; place-items: center; font-size: 10.5px; }
+  .node .lbl { display: none; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .node.now .lbl { display: inline; }
+  .node.now::after { content: ''; position: absolute; inset: -4px; border-radius: 999px; border: 2px solid var(--lime-deep); opacity: 0; animation: pulse 2s var(--ease) infinite; }
+  @keyframes pulse { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.18, 1.5); } }
+  /* AI 參與的步驟：節點右上角一個小藍點（不再用彩色標籤） */
+  .node.ai::before { content: ''; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: #6f97cc; border: 1.5px solid var(--white); }
+  .node.now.ai::before { top: -2px; right: -2px; }
+  .ph-name { margin-top: 2px; font-size: 11.5px; color: var(--faint); display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+  .ph.on .ph-name { color: var(--ink); font-weight: 700; }
+  .ph.ok .ph-name { color: var(--green); }
+  .ph-name i { font-style: normal; font-variant-numeric: tabular-nums; }
+
+  /* 指標：之前→之後，純文字、無框 */
+  .kpis { display: flex; align-items: center; gap: 0; white-space: nowrap; }
+  .kpi { display: flex; flex-direction: column; padding: 0 14px; border-left: 1px solid var(--line-soft); line-height: 1.25; }
+  .kpi:first-child { border-left: 0; padding-left: 0; }
+  .kpi .k { font-size: 11px; color: var(--faint); }
+  .kpi .v { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; transition: color .4s; }
+  .kpi .v small { font-size: 11px; font-weight: 600; color: var(--faint); margin-left: 2px; }
+  .kpi .v s { text-decoration: none; color: var(--faint); font-weight: 700; }
+  .kpi.idle .v { color: #c4c6be; font-size: 12px; font-weight: 600; }
+  .kpi.warn .v { color: var(--red); } .kpi.good .v { color: var(--green); }
+  .kpi.bump .v { animation: bump .6s var(--ease); }
+  @keyframes bump { 40% { transform: scale(1.15); } }
+
+  .ctl { display: flex; gap: 6px; }
+  .ctl button { height: 30px; border: 1px solid var(--line); background: var(--white); border-radius: 8px; padding: 0 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .ctl button:hover { border-color: var(--ink); }
+  .ctl .ic { width: 30px; padding: 0; }
+
+  /* 第二列：唯一的重點——目前這一步 */
+  .now { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 18px; height: 42px; padding: 0 6px 0 14px; border-radius: 10px; background: var(--dark); color: #e9ebe6; }
+  .now .main { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .now .step { font-size: 11.5px; color: #9ba197; font-variant-numeric: tabular-nums; }
+  .now .big { font-size: 15px; font-weight: 800; color: var(--white); }
+  .now .who-do { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: rgba(255,255,255,.1); color: #cfd4ca; }
+  .now .col { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; }
+  .now .col b { flex: none; font-size: 11px; color: var(--lime); font-weight: 800; letter-spacing: .04em; }
+  .now .col span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .go { height: 30px; border: 0; border-radius: 8px; padding: 0 14px; background: var(--lime); color: var(--ink); font-weight: 800; font-size: 13px; box-shadow: 0 2px 0 var(--lime-deep); white-space: nowrap; }
+  .go:hover { filter: brightness(1.04); }
+  .fade-in { animation: fin .35s var(--ease); }
+  @keyframes fin { from { opacity: 0; transform: translateY(4px); } }
+
+  /* 完成：整個收成一行 */
+  .gp.done { padding: 8px 8px 8px 14px; }
+  .done-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 20px; min-height: 40px; }
+  .done-row .head { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .done-row .pill { font-size: 11.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--lime); }
+  .done-row .hl { font-size: 15px; font-weight: 800; }
+  .stats { display: flex; gap: 0; overflow: hidden; white-space: nowrap; }
+  .stats span { padding: 0 14px; border-left: 1px solid var(--line-soft); font-size: 12.5px; color: var(--muted); }
+  .stats span:first-child { border-left: 0; }
+  .stats b { color: var(--ink); font-size: 14px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+  .stats b.g { color: var(--green); }
+  .stats s { text-decoration: none; color: var(--faint); }
+
+  /* 收合（示範中）：只留第二列＋迷你進度 */
+  .gp.slim .row1 .tl, .gp.slim .row1 .kpis { display: none; }
+  .gp.slim .row1 { grid-template-columns: auto 1fr auto; grid-template-areas: "who tl ctl"; min-height: 34px; }
+  .mini { display: none; height: 4px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
+  .mini i { display: block; height: 100%; background: var(--green); transition: width .6s var(--ease); }
+  .gp.slim .mini { display: block; }
+  .gp.slim .row1 { display: none; } .gp.slim { padding: 6px; }
+  .gp.slim .now { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+  .unfold { height: 30px; width: 30px; border: 0; border-radius: 8px; background: rgba(255,255,255,.1); color: #e9ebe6; }
+
+  /* 提示卡 */
+  .tip { position: absolute; z-index: 20; width: 280px; padding: 10px 12px; border-radius: 10px; background: var(--white); border: 1px solid var(--hair);
+    box-shadow: 0 10px 30px rgba(27,29,26,.14); font-size: 12.5px; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+  .tip.show { opacity: 1; transform: none; }
+  .tip .h { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13.5px; margin-bottom: 4px; }
+  .tip .h em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+  .tip .ai { background: var(--ai-soft); color: var(--ai); } .tip .human { background: var(--human-soft); color: var(--human); } .tip .sim2 { background: var(--sim-soft); color: var(--sim); }
+  .tip .o { color: var(--muted); } .tip .o b { color: var(--ink); } .tip .o b.r { color: var(--red); }
+  .tip .st { font-size: 11px; color: var(--faint); margin-bottom: 2px; }
+
+  /* 下方工作區佔位：示意省下的空間 */
+  .work { margin-top: 12px; display: grid; grid-template-columns: 1fr 1.25fr 1.25fr; gap: 12px; }
+  .work div { background: var(--white); border: 1px solid var(--hair); border-radius: 14px; display: grid; place-items: center; color: var(--faint); font-size: 13px; transition: height .3s var(--ease); }
+  .work div:last-child { background: var(--dark); color: #6d736a; }
+
+  /* 聚光燈預覽 */
+  .spot { position: fixed; inset: 0; background: rgba(15,17,15,.55); z-index: 10; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  body.spotlight .spot { opacity: 1; }
+  body.spotlight .gp { z-index: 11; }
+  body.spotlight .work div:nth-child(2) { position: relative; z-index: 11; box-shadow: 0 0 0 3px var(--lime); }
+</style>
+</head>
+<body>
+  <div class="note">
+    <span><b>時間軸示意版</b>：做到哪（時間軸）→ 下一步（深色列）→ 成果（指標：之前→之後）。滑鼠移到圓點看步驟成果；藍點＝AI 參與。</span>
+    <span id="h" style="font-variant-numeric:tabular-nums"></span>
+    <div class="sim">
+      <button id="prev">上一步</button><button id="next">下一步</button><button id="fin">直接完成</button><button id="reset">重來</button>
+      <button id="slim">示範收合</button><button id="spot">聚光燈預覽</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="gp" id="gp"></div>
+    <div class="tip" id="tip"></div>
+    <div class="work" id="work"><div>左欄・信件清單</div><div>中欄・信件／草稿</div><div>右欄・AI 工作區</div></div>
+  </div>
+  <div class="spot"></div>
+
+<script>
+const S = [
+  { l: '開啟 D-13 V3 報價', a: '人', o: '13 封信依 <b>6 個單位</b>歸組', ai: '把 13 封往來信依單位歸組，標出 D-13 是這次簽回的入口。', you: '開啟 D-13，確認供應商送來的是 V3 正式報價。' },
+  { l: '簽回前核對', a: 'AI', o: '一頁摘要・<b>V3 對決議逐項核對</b>', ai: '讀完 13 封信與附件，整理版本沿革，逐項比對 V3 與 12/3 決議。', you: '按「簽回前核對」，看一頁摘要的結論。' },
+  { l: '核對 D-F12 決議原文', a: '人', o: '上限 <b>NT$390,000</b> 原文已核對', ai: '把摘要中的金額上限連回決議原文 D-F12，並反白該句。', you: '點證據，親自確認「NT$390,000 為上限」。' },
+  { l: '比較三版報價', a: 'AI', o: 'V1 <b class="r">不符驗收</b>・V2 <b class="r">超限</b>・<b>V3 符合</b>', ai: '並排 V1／V2／V3 的金額、範圍與資安驗收符合度。', you: '比較三版，判斷哪一版符合決議。' },
+  { l: '儲存簽回草案', a: '人', o: '草案：<b>V3</b>（未確認）', ai: '帶入所選版本的金額與條件，保留尚未確認的事項。', you: '選擇要簽回的版本、填寫理由後儲存草案。' },
+  { l: '確認簽回版本', a: '人', o: '已確認簽回 <b>V3</b>', ai: '標出與決議不一致之處；簽回後仍追蹤用印與正式導入。', you: '由你按下確認，才算核准簽回版本。' },
+  { l: '產生簽回信', a: 'AI', o: '列出 <b>4 項待辦</b>附負責人', ai: '依決議與報價單列出已確認條件與 4 項待辦（負責人／期限）。', you: '檢查簽回信內容，必要時修改。' },
+  { l: '檢查並模擬寄信', a: 'AI→人', o: '檢查通過・<b>已寄出 D-14</b>', ai: '擋下「滿足打詐專法」「1/8 正式上線」等未確認說法，也防止內部預算外洩。', you: '檢查通過後，由你確認模擬寄送。' },
+  { l: '回放 D-15 用印回信', a: '模擬', o: '<b>雙方用印</b>・其餘持續追蹤', ai: '只關閉「回傳雙方簽章版」，演練、資料核准與上線繼續追蹤。', you: '看還有哪些事項未結、下一步找誰。' },
+];
+const PH = [{ n: '讀懂與核對', s: 4 }, { n: '決策與起草', s: 3 }, { n: '把關與寄出', s: 2 }];
+const ACT = { AI: ['AI 自動', 'ai'], 人: ['人工決定', 'human'], 'AI→人': ['AI 檢查・人工寄送', 'ai'], 模擬: ['模擬回信', 'sim2'] };
+const N = S.length;
+let cur = 0, slim = false, prevK = '';
+const gp = document.getElementById('gp'), tip = document.getElementById('tip');
+
+function kpis(c) {
+  return [
+    c < 4 ? { k: '不符決議的報價', idle: '比較後顯示' } : c < 6 ? { k: '不符決議的報價', v: '2', u: '版', t: 'warn' } : { k: '不符決議的報價', v: '<s>2 →</s> 0', u: '版', t: 'good' },
+    c < 7 ? { k: '寄出前風險承諾', idle: '檢查後顯示' } : c < 8 ? { k: '寄出前風險承諾', v: '3', u: '項', t: 'warn' } : { k: '寄出前風險承諾', v: '<s>3 →</s> 0', u: '項', t: 'good' },
+    c < 6 ? { k: '跟進事項', idle: '起草後顯示' } : c < 9 ? { k: '跟進事項', v: '0/8', u: '結案', t: 'plain' } : { k: '跟進事項', v: '2/8', u: '結案', t: 'good' },
+  ];
+}
+
+function render() {
+  const done = cur, pct = Math.round(done / N * 100);
+  document.getElementById('h').textContent = '';
+  if (cur >= N) {
+    gp.className = 'gp done';
+    gp.innerHTML = `<div class="done-row fade-in">
+      <div class="head"><span class="ring" style="--p:100"><b>✓</b></span><span class="pill">情境完成</span><span class="hl">雙方用印完成・其餘持續追蹤</span></div>
+      <div class="stats">
+        <span><b class="g"><s>2 →</s> 0</b>版不符決議的報價</span>
+        <span><b class="g"><s>3 →</s> 0</b>項風險承諾寄出</span>
+        <span><b>2/8</b>跟進事項結案</span>
+        <span><b>13＋13</b>封信與附件自動串聯</span>
+      </div>
+      <div class="ctl"><button id="expand">檢視步驟</button><button>重置此情境</button></div>
+      <button class="go">回到工作總覽 →</button></div>`;
+    document.getElementById('expand').onclick = () => { cur = N - 1; render(); };
+    measure(); return;
+  }
+  gp.className = 'gp' + (slim ? ' slim' : '');
+  let i0 = 0;
+  const tl = PH.map((p, pi) => {
+    const idx = Array.from({ length: p.s }, (_, k) => i0 + k); i0 += p.s;
+    const d = idx.filter((i) => i < cur).length;
+    const st = d === p.s ? 'ok' : idx.includes(cur) ? 'on' : '';
+    const fillPct = p.s === 1 ? 0 : Math.min(d, p.s - 1) / (p.s - 1) * 100;
+    return `<div class="ph ${st}"><div class="track"><span class="fill" style="width:calc((100% - 18px) * ${fillPct / 100})"></span>${idx.map((i) => {
+      const s = S[i], cls = i < cur ? 'done' : i === cur ? 'now' : 'todo', ai = s.a.startsWith('AI') ? ' ai' : '';
+      return `<button class="node ${cls}${ai}" data-i="${i}">${cls === 'done' ? '✓' : i + 1}</button>`;
+    }).join('')}</div><div class="ph-name"><span>${'①②③'[pi]} ${p.n}</span><i>${d === p.s ? '✓ 完成' : `${d}/${p.s}`}</i></div></div>`;
+  }).join('');
+  const ks = kpis(cur), kKey = JSON.stringify(ks);
+  const kh = ks.map((k, j) => {
+    const changed = prevK && JSON.parse(prevK)[j].v !== k.v;
+    return `<div class="kpi ${k.idle ? 'idle' : k.t}${changed ? ' bump' : ''}"><span class="k">${k.k}</span><span class="v">${k.idle ?? `${k.v}<small>${k.u}</small>`}</span></div>`;
+  }).join('');
+  prevK = kKey;
+  const s = S[cur], act = ACT[s.a];
+  gp.innerHTML = `
+    <div class="row1">
+      <div class="who"><span class="ring" style="--p:${pct}"><b>${pct}%</b></span><span class="t">A 防詐模組報價簽回</span><span class="n">${done}/${N}</span></div>
+      <div class="tl" style="grid-template-columns:${PH.map((p) => p.s + 'fr').join(' ')}">${tl}</div>
+      <div class="kpis">${kh}</div>
+      <div class="ctl"><button>▶ 自動演示</button><button>重置</button><button class="ic" id="fold" title="${slim ? '展開' : '收合'}">${slim ? '▾' : '▴'}</button></div>
+    </div>
+    <div class="mini"><i style="width:${pct}%"></i></div>
+    <div class="now fade-in" key="${cur}">
+      <div class="main"><span class="step">${slim ? `<span class="ring" style="--p:${pct};width:26px;height:26px"><b style="width:20px;height:20px;font-size:8.5px">${pct}%</b></span>` : `第 ${cur + 1} 步`}</span>${slim ? `<span class="step">第 ${cur + 1}/${N} 步</span>` : ""}<span class="big">${s.l}</span><span class="who-do">${act[0]}</span></div>
+      <div class="col" title="${s.ai}"><b>AI</b><span>${s.ai}</span></div>
+      <div class="col" title="${s.you}"><b>你</b><span>${s.you}</span></div>
+      <button class="go">帶我去 →</button>${slim ? `<button class="unfold" id="unfold" title="展開進度">▾</button>` : ""}
+    </div>`;
+  if (slim) { const r = gp.querySelector('.row1'); r.insertBefore(gp.querySelector('.mini'), r.children[1]); gp.querySelector('.mini').style.alignSelf = 'center'; }
+  if (slim) document.getElementById('unfold').onclick = () => { slim = false; syncBtns(); render(); };
+  document.getElementById('fold').onclick = () => { slim = !slim; syncBtns(); render(); };
+  gp.querySelectorAll('.node').forEach((n) => {
+    n.onmouseenter = () => showTip(n); n.onmouseleave = () => tip.classList.remove('show');
+    n.onclick = () => { cur = +n.dataset.i; render(); };
+  });
+  measure();
+}
+
+function showTip(n) {
+  const i = +n.dataset.i, s = S[i], act = ACT[s.a];
+  const state = i < cur ? '✓ 已完成' : i === cur ? '● 目前這一步' : '○ 尚未開始';
+  tip.innerHTML = `<div class="st">第 ${i + 1} 步・${state}</div><div class="h">${s.l}<em class="${act[1]}">${act[0]}</em></div><div class="o">${i < cur ? '成果：' + s.o : '你要做：' + s.you}</div>`;
+  const st = document.querySelector('.stage').getBoundingClientRect(), r = n.getBoundingClientRect();
+  tip.style.left = Math.max(0, Math.min(r.left - st.left + r.width / 2 - 140, st.width - 280)) + 'px';
+  tip.style.top = (r.bottom - st.top + 10) + 'px';
+  tip.classList.add('show');
+}
+
+function measure() {
+  const h = Math.round(gp.getBoundingClientRect().height);
+  document.getElementById('h').textContent = `面板高度 ${h}px`;
+  const rest = Math.max(240, 900 - 82 - h - 40);
+  document.querySelectorAll('.work div').forEach((d) => d.style.height = rest + 'px');
+}
+function syncBtns() { document.getElementById('slim').classList.toggle('on', slim); }
+
+document.getElementById('prev').onclick = () => { cur = Math.max(0, cur - 1); render(); };
+document.getElementById('next').onclick = () => { cur = Math.min(N, cur + 1); render(); };
+document.getElementById('fin').onclick = () => { cur = N; render(); };
+document.getElementById('reset').onclick = () => { cur = 0; prevK = ''; render(); };
+document.getElementById('slim').onclick = () => { slim = !slim; syncBtns(); render(); };
+document.getElementById('spot').onclick = (e) => { document.body.classList.toggle('spotlight'); e.target.classList.toggle('on'); };
+cur = 3; render();
+</script>
+</body>
+</html>

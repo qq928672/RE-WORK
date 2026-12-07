@@ -1,0 +1,22 @@
+// Cloudflare Worker 設定：靜態網站（dist）＋ /api（D1、Vectorize、Workers AI）
+// 部署：npm.cmd run deploy:cf；資源建立與資料匯入步驟見 cloudflare/README.md
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rework-demo",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "rework", "database_id": "76c64e4d-5109-4ca6-aa88-4facf8515083" }
+  ],
+  "vectorize": [
+    { "binding": "VEC", "index_name": "rework-mails-g" }
+  ],
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true }
+}

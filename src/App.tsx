@@ -12,6 +12,7 @@ import { aDepts, aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
 import { dFacts, dFollow, D_FORMAL } from './caseD';
 import { ddr5 } from './data';
+import { dataSource } from './remote';
 
 const NAV_KEY = 'rework.demo.v1.nav';
 
@@ -84,12 +85,20 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
       <div className="side-cases">
         <div className="side-h">專案</div>
         {(['A', 'B', 'D'] as CaseId[]).map((c) => (
-          <button key={c} className={nav.page === 'work' && nav.caseId === c ? 'on' : ''} onClick={() => setNav((n) => ({ ...n, page: 'work', caseId: c }))} data-testid={`side-case-${c}`}>{c === 'D' ? `${CASES[c].project}` : `${CASES[c].code}｜${CASES[c].short}`}</button>
+          <button key={c} className={nav.page === 'work' && nav.caseId === c ? 'on' : ''} onClick={() => setNav((n) => ({ ...n, page: 'work', caseId: c }))} data-testid={`side-case-${c}`}>{c === 'D' ? `C｜${CASES[c].project}` : `${CASES[c].code}｜${CASES[c].short}`}</button>
         ))}
       </div>
       <div className="side-foot">RE:WORK 示範工作站<br />示範環境・資料為模擬</div>
     </aside>
   );
+}
+
+/** 信件資料來源：Cloudflare D1（雲端）或打包的本機資料（備援） */
+function DataSourceTag() {
+  const s = dataSource;
+  return s.mode === 'remote'
+    ? <span className="db-tag on" data-testid="data-source" title={`開站時（${s.at}）由 Cloudflare D1 讀取 ${s.count} 封信件，來回 ${s.ms} ms${s.added ? `；含資料庫新增 ${s.added} 封` : ''}。語意搜尋走 Workers AI＋Vectorize。`}><i />Cloudflare D1・{s.count} 封・{s.ms} ms</span>
+    : <span className="db-tag" data-testid="data-source" title={`${s.reason}，改用網站內建的本機資料。`}><i />本機備援資料</span>;
 }
 
 function Topbar({ onSearch }: { onSearch: () => void }) {
@@ -108,6 +117,7 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
     <header className="top">
       <div className="crumb" data-testid="crumb">{crumb}</div>
       <button className="top-search" onClick={onSearch} data-testid="open-palette"><Icon name="search" size={17} /><span>搜尋全域專案、郵件或關鍵字</span><kbd>Ctrl K</kbd></button>
+      <DataSourceTag />
       <span className="demo-tag">示範環境</span>
       <button className="top-bell" onClick={() => setNav((n) => ({ ...n, page: 'follow' }))} title={`${urgent} 項 P1 未結事項`} aria-label={`通知：${urgent} 項 P1 未結事項`} data-testid="top-bell">
         <Icon name="bell" size={20} />{urgent > 0 && <motion.i className="bell-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} />}

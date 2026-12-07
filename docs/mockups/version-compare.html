@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>版本比對｜主管一眼版示意（B 濾芯採購變更）</title>
+<style>
+  /* 色彩沿用網站 src/styles.css。原則：結論先行 → 要處理什麼 → 細節收合 */
+  :root {
+    --ink: #1b1d1a; --muted: #6b6f68; --faint: #a3a69e; --line: #dcdcd3; --line-soft: #ebebe4; --paper: #f6f6f1; --white: #fff;
+    --lime: #c9f26b; --lime-deep: #a8d93f; --dark: #161a16;
+    --green: #2f7a32; --green-soft: #e4f2dc; --red: #b4372b; --red-soft: #fbeae7; --amber: #8a5a00; --amber-soft: #fdf1d8;
+    --hair: rgba(27, 29, 26, .09); --ease: cubic-bezier(.2, .8, .2, 1);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    color: var(--ink); font-size: 14px; line-height: 1.5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); padding: 20px; }
+  button, select { font: inherit; color: inherit; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  .note { max-width: 980px; margin: 0 auto 12px; color: var(--muted); font-size: 13px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .note b { color: var(--ink); }
+  .note .sw { margin-left: auto; display: flex; gap: 6px; }
+  .note .sw button { border: 1px solid var(--line); background: var(--white); border-radius: 8px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+  .note .sw button.on { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+
+  /* 模擬中欄寬度 */
+  .col { width: 620px; margin: 0 auto; background: var(--white); border: 1px solid var(--hair); border-radius: 16px; padding: 20px 22px 24px; transition: width .35s var(--ease); }
+  .col.wide { width: 940px; }
+
+  .eyebrow { font-size: 12.5px; font-weight: 700; color: var(--green); }
+  h2 { margin: 2px 0 14px; font-size: 21px; }
+
+  /* ① 結論列 */
+  .verdict { border-radius: 14px; background: var(--dark); color: #eef0ea; padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
+  .verdict .ic { grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; background: #f0c9c3; color: var(--red); display: grid; place-items: center; font-weight: 900; font-size: 15px; margin-top: 1px; }
+  .verdict .t { font-size: 16.5px; font-weight: 800; color: var(--white); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .verdict .t em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--ink); background: var(--lime); border-radius: 999px; padding: 1px 9px; }
+  .verdict .s { font-size: 13px; color: #c9cdc4; }
+  .verdict .s b { color: var(--lime); font-weight: 700; }
+  .verdict .act { grid-column: 2; display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .go { height: 32px; border: 1px solid var(--lime-deep); border-radius: 8px; padding: 0 14px; background: var(--lime); color: var(--ink); font-weight: 800; font-size: 13px; box-shadow: 0 2px 0 var(--lime-deep); cursor: pointer; }
+  .ghost { height: 32px; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 0 12px; background: transparent; color: #dfe3da; font-size: 12.5px; cursor: pointer; }
+
+  /* ② 待處理事項（衝突） */
+  .sec { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 8px; }
+  .sec h3 { margin: 0; font-size: 14px; }
+  .sec small { color: var(--faint); font-size: 12px; }
+  .issues { display: grid; gap: 8px; }
+  .col.wide .issues { grid-template-columns: 1fr 1fr; }
+  .issue { border: 1px solid var(--hair); border-left: 4px solid var(--red); border-radius: 12px; padding: 10px 14px; background: var(--white); }
+  .issue .h { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+  .issue .n { width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font-size: 11px; flex: none; }
+  .tag { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 5px; }
+  .tag.int { background: #2a2f29; color: var(--lime); }
+  .vs { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; flex-wrap: wrap; }
+  .vs .v { display: inline-flex; align-items: baseline; gap: 6px; font-size: 17px; font-weight: 800; white-space: nowrap; }
+  .vs .v i { font-style: normal; font-size: 11px; font-weight: 800; color: var(--muted); background: #f1f1ec; border-radius: 5px; padding: 1px 6px; }
+  .vs .op { color: var(--red); font-weight: 900; }
+  .vs .v.bad { color: var(--red); } .vs .v.ok { color: var(--green); }
+  .vs .delta { margin-left: auto; font-size: 13px; font-weight: 800; color: var(--red); background: var(--red-soft); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+  .issue .why { font-size: 12.5px; color: var(--muted); display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .src-btn { border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .src-btn:hover { color: var(--ink); }
+  .srcs { display: none; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .issue.open .srcs { display: flex; }
+  .chip { font-size: 11.5px; font-weight: 700; background: #eef6df; color: #3c5a12; border-radius: 6px; padding: 1px 8px; white-space: nowrap; }
+
+  /* ③ 比較表 */
+  .tbar { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; flex-wrap: wrap; }
+  .tbar h3 { margin: 0; font-size: 14px; }
+  .pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .pick select { height: 28px; border: 1px solid var(--line); border-radius: 7px; padding: 0 6px; background: var(--white); font-weight: 700; }
+  .tbar .sp { flex: 1; }
+  .tog { height: 28px; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 0 11px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .tog.on { background: var(--ink); color: var(--white); border-color: var(--ink); }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  th, td { padding: 8px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line-soft); }
+  thead th { border-bottom: 1px solid var(--line); vertical-align: bottom; padding-top: 4px; }
+  .vh { display: flex; flex-direction: column; gap: 2px; }
+  .vh b { font-size: 15px; }
+  .vh span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .st { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 0 6px; border-radius: 5px; line-height: 18px; width: fit-content; }
+  .st.ok { background: var(--green-soft); color: var(--green); } .st.neutral { background: #ececE6; color: var(--muted); } .st.wait { background: var(--amber-soft); color: var(--amber); } .st.part { background: #eef6df; color: #3c5a12; }
+  th.lab, td.lab { color: var(--muted); font-weight: 600; }
+  td.lab small { color: var(--faint); font-weight: 600; margin-right: 6px; }
+  td.hist, th.hist { color: var(--faint); background: #fbfbf8; font-size: 12px; }
+  td.cur { font-weight: 700; }
+  td.long { white-space: normal; min-width: 96px; line-height: 1.45; }
+  td .val { border-radius: 4px; padding: 1px 3px; margin: -1px -3px; cursor: pointer; }
+  td .val:hover { background: var(--lime); text-decoration: underline; }
+  tr.diff td { background: #fff8f6; }
+  tr.diff td.lab { box-shadow: inset 3px 0 0 var(--red); color: var(--ink); }
+  tr.diff td.cur.b { color: var(--red); }
+  .mark { font-size: 10.5px; font-weight: 800; color: var(--red); background: var(--red-soft); border-radius: 5px; padding: 0 6px; margin-left: 6px; }
+  tr.grp td { background: #f6f6f1; font-size: 11.5px; font-weight: 800; color: var(--muted); padding: 4px 10px; }
+  tr.same td { color: var(--muted); }
+  tr.fold td { padding: 0; border-bottom: 0; }
+  .fold-btn { width: 100%; display: flex; align-items: center; gap: 8px; border: 1px dashed var(--line); background: #fbfcf8; border-radius: 10px; padding: 9px 12px; margin-top: 8px; font-size: 13px; color: var(--muted); cursor: pointer; text-align: left; }
+  .fold-btn b { color: var(--green); }
+  .fold-btn:hover { border-color: var(--lime-deep); color: var(--ink); }
+  .fold-btn .r { margin-left: auto; font-size: 12px; }
+  .foot { font-size: 12px; color: var(--faint); margin: 10px 0 0; }
+  .tbl-wrap { overflow-x: auto; }
+  .row-in { animation: rin .3s var(--ease); }
+  @keyframes rin { from { opacity: 0; transform: translateY(-3px); } }
+</style>
+</head>
+<body>
+  <div class="note">
+    <span><b>主管一眼版示意</b>：① 結論（能不能、處理幾項、建議）→ ② 要處理的事 → ③ 比較表只看差異。</span>
+    <div class="sw"><button id="w1" class="on">中欄寬度 620px</button><button id="w2">寬版 940px</button></div>
+  </div>
+
+  <div class="col" id="col">
+    <div class="eyebrow">版本比對｜PO-261125-07 CF-72 工業濾芯</div>
+    <h2>能不能照 Q2 更新工單？</h2>
+
+    <div class="verdict">
+      <span class="ic">✕</span>
+      <div class="t">不可直接照 Q2 更新工單 <em>2 項需處理</em></div>
+      <div class="s">建議依買方確認稿 R2 回覆：<b>第 1 批改送桃園二倉</b>；<b>加急費 NT$3,600 不同意</b>，超出內部上限 NT$1,100 且無財務特批。</div>
+      <div class="act"><button class="go">產生回覆草稿 →</button><button class="ghost">看 4 版狀態</button></div>
+    </div>
+
+    <div class="sec"><h3>要處理的事</h3><small>點「來源」看原始文件</small></div>
+    <div class="issues">
+      <div class="issue" id="i1">
+        <div class="h"><span class="n">1</span>第 1 批倉別不一致</div>
+        <div class="vs"><span class="v"><i>Q2</i>桃園一倉</span><span class="op">→</span><span class="v ok"><i>R2</i>桃園二倉</span></div>
+        <div class="why"><span>日期、數量、時段相同；倉庫已確認 R2 可配合。</span><button class="src-btn" data-t="i1">來源 3 ▸</button></div>
+        <div class="srcs"><span class="chip">↗ B-F06 G6</span><span class="chip">↗ B-F08 G6</span><span class="chip">↗ B-F09・覆核結果</span></div>
+      </div>
+      <div class="issue" id="i2">
+        <div class="h"><span class="n">2</span>加急費超過內部上限 <span class="tag int">內部</span></div>
+        <div class="vs"><span class="v bad"><i>Q2</i>NT$3,600</span><span class="op">&gt;</span><span class="v"><i>上限</i>NT$2,500</span><span class="delta">超出 NT$1,100</span></div>
+        <div class="why"><span>R2 運費空白＝依原單含運；加價須書面核准，目前無特批。</span><button class="src-btn" data-t="i2">來源 3 ▸</button></div>
+        <div class="srcs"><span class="chip">↗ B-F06 C10</span><span class="chip">↗ B-F07・加急物流費</span><span class="chip">↗ B-F11・財務特批</span></div>
+      </div>
+    </div>
+
+    <div class="tbar">
+      <h3>逐項比較</h3>
+      <span class="pick"><select id="va"></select>⇄<select id="vb"></select></span>
+      <span class="sp"></span>
+      <button class="tog" id="hist">含 R0／R1 歷史</button>
+    </div>
+    <div class="tbl-wrap"><table id="tbl"></table></div>
+    <button class="fold-btn" id="fold"></button>
+    <p class="foot">滑鼠移到數值上可開啟對應 Excel 儲存格。R0 現行有效；Q2 供應商提案；R2 買方內部確認稿（_FINAL 僅表示可請供應商逐項核對）。</p>
+  </div>
+
+<script>
+const V = {
+  R0: { role: '原始採購單', tag: '現行有效', tone: 'ok' },
+  R1: { role: '買方變更草案', tag: '已被取代', tone: 'neutral' },
+  Q2: { role: '供應商提案', tag: '待買方同意', tone: 'wait' },
+  R2: { role: '買方確認稿', tag: '買方協商版', tone: 'part' },
+};
+const IDS = ['R0', 'R1', 'Q2', 'R2'];
+const D = {
+  R0: { batches: '1 批', b1date: '2026/12/18', b1qty: '1,200', b1slot: '09:00–12:00', b1wh: '桃園一倉', b2date: '—', b2qty: '—', b2slot: '—', b2wh: '—', price: '180', freight: '0', fnote: '含運，無額外費用' },
+  R1: { batches: '2 批', b1date: '2026/12/08', b1qty: '500', b1slot: '09:00–12:00', b1wh: '桃園一倉', b2date: '2026/12/18', b2qty: '700', b2slot: '09:00–12:00', b2wh: '桃園一倉', price: '180', freight: '0', fnote: '含運，無額外費用' },
+  Q2: { batches: '2 批', b1date: '2026/12/10', b1qty: '600', b1slot: '09:00–12:00', b1wh: '桃園一倉', b2date: '2026/12/18', b2qty: '600', b2slot: '09:00–12:00', b2wh: '桃園一倉', price: '180', freight: '3,600', fnote: '加急運費另收，由買方支付' },
+  R2: { batches: '2 批', b1date: '2026/12/10', b1qty: '600', b1slot: '09:00–12:00', b1wh: '桃園二倉', b2date: '2026/12/18', b2qty: '600', b2slot: '09:00–12:00', b2wh: '桃園一倉', price: '180', freight: '空白＝含運', fnote: '以原單含運為基準，加價須先列明並經書面核准' },
+};
+const ROWS = [
+  ['batches', '批次數', '概況'], ['b1date', '到貨日期', '第 1 批'], ['b1qty', '數量（件）', '第 1 批'], ['b1slot', '收貨時段', '第 1 批'], ['b1wh', '倉別', '第 1 批'],
+  ['b2date', '到貨日期', '第 2 批'], ['b2qty', '數量（件）', '第 2 批'], ['b2slot', '收貨時段', '第 2 批'], ['b2wh', '倉別', '第 2 批'],
+  ['price', '單價 NT$／件', '費用（未稅）'], ['freight', '加急運費 NT$', '費用（未稅）'], ['fnote', '運費條款', '費用（未稅）'],
+];
+let va = 'Q2', vb = 'R2', showSame = false, hist = false;
+const $ = (id) => document.getElementById(id);
+['va', 'vb'].forEach((k) => { $(k).innerHTML = IDS.map((v) => `<option>${v}</option>`).join(''); });
+$('va').value = va; $('vb').value = vb;
+
+function render() {
+  const cols = hist ? IDS.filter((v) => v !== va && v !== vb).concat([va, vb]) : [va, vb];
+  const diffRows = ROWS.filter(([k]) => D[va][k] !== D[vb][k]);
+  const sameRows = ROWS.filter(([k]) => D[va][k] === D[vb][k]);
+  const head = `<thead><tr><th class="lab">項目</th>${cols.map((v) => `<th class="${v === va || v === vb ? '' : 'hist'}"><div class="vh"><b>${v}</b><span>${V[v].role}</span><span class="st ${V[v].tone}">${V[v].tag}</span></div></th>`).join('')}</tr></thead>`;
+  const line = ([k, l, g], diff) => `<tr class="${diff ? 'diff' : 'same'} row-in"><td class="lab"><small>${g === '概況' || g.startsWith('費用') ? '' : g}</small>${l}${diff ? '<span class="mark">差異</span>' : ''}</td>${cols.map((v) => {
+    const cur = v === va || v === vb;
+    return `<td class="${cur ? 'cur' : 'hist'} ${v === vb ? 'b' : ''} ${D[v][k].length > 11 ? 'long' : ''}"><span class="val" title="開啟來源儲存格">${D[v][k]}</span></td>`;
+  }).join('')}</tr>`;
+  let body = diffRows.map((r) => line(r, true)).join('');
+  if (!diffRows.length) body = `<tr><td colspan="${cols.length + 1}" style="color:var(--muted)">兩個版本在比較欄位上沒有差異。</td></tr>`;
+  if (showSame && sameRows.length) body += `<tr class="grp"><td colspan="${cols.length + 1}">✓ 一致的項目</td></tr>` + sameRows.map((r) => line(r, false)).join('');
+  $('tbl').innerHTML = head + `<tbody>${body}</tbody>`;
+  $('fold').innerHTML = sameRows.length ? `<b>✓</b> 其餘 <b>${sameRows.length}</b> 項一致（${[...new Set(sameRows.map((r) => r[2] === '概況' ? '批次數' : r[2]))].join('、')}）<span class="r">${showSame ? '收合 ▴' : '展開 ▾'}</span>` : '';
+  $('fold').style.display = sameRows.length ? '' : 'none';
+  $('hist').classList.toggle('on', hist);
+}
+$('va').onchange = (e) => { va = e.target.value; render(); };
+$('vb').onchange = (e) => { vb = e.target.value; render(); };
+$('fold').onclick = () => { showSame = !showSame; render(); };
+$('hist').onclick = () => { hist = !hist; render(); };
+document.querySelectorAll('.src-btn').forEach((b) => b.onclick = () => { const el = $(b.dataset.t); el.classList.toggle('open'); b.textContent = el.classList.contains('open') ? '收合來源 ▴' : '來源 3 ▸'; });
+$('w1').onclick = () => { $('col').classList.remove('wide'); $('w1').classList.add('on'); $('w2').classList.remove('on'); };
+$('w2').onclick = () => { $('col').classList.add('wide'); $('w2').classList.add('on'); $('w1').classList.remove('on'); };
+render();
+</script>
+</body>
+</html>

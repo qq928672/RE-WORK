@@ -1,6 +1,7 @@
 // 共用工具：數值來源追蹤、重要標註、語意搜尋
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { attachments, attById, mailById, mailsOf } from './data';
+import { cloudAsk, cloudSearch, dataSource, toCaseId, type AskResult, type CloudResult } from './remote';
 import { useStore } from './store';
 import type { CaseId, Evidence, EvidenceRef, FollowItem, Mail } from './types';
 import { Badge, inScope, ScopeEmpty, StatusBadge, useNav, useScopeFilter } from './ui';
@@ -317,10 +318,130 @@ function VersionTag({ d, status }: { d: Doc; status: Map<string, { tag: 'latest'
     : <span className="vtag old" data-testid="vtag-old">已被 {st.by} 取代</span>;
 }
 
+// ---------------- 雲端語意搜尋（Cloudflare Workers AI 向量＋Vectorize＋D1） ----------------
+/** 以 EmbeddingGemma 2 產生查詢向量，在 Vectorize 找最相近的信件段落，再由 D1 取回原文。
+ *  status：ok＝雲端有結果（只顯示雲端）；loading＝查詢中；fallback／off＝雲端失敗、沒找到或未連線，改顯示本機比對 */
+/** 雲端結果轉成可開啟的證據：附件段落開到儲存格／欄位，信件段落開到原句 */
+const refOfHit = (h: CloudResult['hits'][number]): EvidenceRef => (h.kind === 'att' ? { kind: 'att', id: h.mailId, ...(h.cell ? { cell: h.cell } : {}), ...(h.field ? { field: h.field } : {}) } : { kind: 'mail', id: h.mailId, quote: h.text });
+type CloudHitView = { h: CloudResult['hits'][number]; cc: CaseId; ref: EvidenceRef };
+interface CloudState { status: 'off' | 'loading' | 'ok' | 'fallback'; res?: CloudResult; err?: string; hits: CloudHitView[] }
+function useCloudSearch(q: string, c: CaseId | undefined, keep: (caseId: CaseId, ref: EvidenceRef) => boolean, limit: number): CloudState {
+  const [state, setState] = useState<{ q: string; res?: CloudResult; err?: string } | null>(null);
+  const remote = dataSource.mode === 'remote';
+  useEffect(() => {
+    if (!remote || !q) return;
+    const ctl = new AbortController();
+    setState({ q });
+    cloudSearch(q, c, 12, ctl.signal).then((res) => setState({ q, res }), (e) => { if (!ctl.signal.aborted) setState({ q, err: e instanceof Error ? e.message : String(e) }); });
+    return () => ctl.abort();
+  }, [q, c, remote]);
+  if (!remote) return { status: 'off', hits: [] };
+  const cur = state?.q === q ? state : null;
+  if (cur?.err) return { status: 'fallback', err: cur.err, hits: [] };
+  if (!cur?.res) return { status: 'loading', hits: [] };
+  const hits = cur.res.hits.map((h) => ({ h, cc: toCaseId(h.case), ref: refOfHit(h) }))
+    .filter((x) => keep(x.cc, x.ref)).slice(0, limit);
+  return { status: hits.length ? 'ok' : 'fallback', res: cur.res, hits };
+}
+
+function CloudResults({ cloud, c, onOpen }: { cloud: CloudState; c?: CaseId; onOpen: (caseId: CaseId, ref: EvidenceRef) => void }) {
+  const CODE: Record<CaseId, string> = { A: 'A', B: 'B', D: 'DDR5' };
+  // 雲端未連線或失敗時不顯示說明，直接列出本機比對結果
+  if (cloud.status === 'off' || cloud.status === 'fallback') return null;
+  const { res, hits } = cloud;
+  return (
+    <div className="cloud-res" data-testid="cloud-results">
+      <div className="cloud-h"><b>雲端語意搜尋</b><span className="small">Cloudflare Workers AI・Vectorize・D1</span></div>
+      {cloud.status === 'loading' && <p className="small muted" data-testid="cloud-loading">產生查詢向量、比對{c ? ` ${CODE[c]} 專案` : '全部專案'}的信件段落中…</p>}
+      {hits.map(({ h, cc, ref }, i) => (
+        <button key={h.chunkId} className="sr cloud-hit" onClick={() => onOpen(cc, ref)} data-testid="cloud-hit">
+          <span className="sr-top"><span className="sr-n">{i + 1}</span>{!c && <Badge tone="neutral">{CODE[cc]}</Badge>}<span className="small muted sr-title">{h.kind === 'att' ? <><Badge tone="neutral">附件</Badge>{h.mailId}・{h.cell ?? h.field}</> : <>{h.mailId}｜{h.subject}</>}</span>
+            <span className="cloud-score" title="向量相似度（cosine）"><i><em style={{ width: `${Math.max(0, Math.min(1, h.score)) * 100}%` }} /></i>{h.score.toFixed(2)}</span></span>
+          <span className="sr-text">{h.text.length > 140 ? h.text.slice(0, 140) + '…' : h.text}</span>
+        </button>
+      ))}
+      {res && <p className="small muted cloud-foot" data-testid="cloud-timing">查詢向量 {res.timing.embed} ms → Vectorize {res.timing.vector} ms → D1 取原文 {res.timing.d1} ms｜來回共 {res.roundTrip} ms・模型 {res.model.replace('@cf/', '')}</p>}
+    </div>
+  );
+}
+
+// ---------------- 搜尋問答（Workers AI 語言模型，只依取回的信件段落回答） ----------------
+/** 現場生成超過這個時間，先請使用者看下方搜尋結果（回答到了仍會補上） */
+const ASK_SLOW_MS = 10000;
+type AskState = { status: 'off' | 'loading' | 'slow' | 'ok' | 'none' | 'rejected' | 'error'; res?: AskResult; err?: string; live?: boolean; regenerate?: () => void };
+function useCloudAsk(q: string, c: CaseId | undefined): AskState {
+  const [state, setState] = useState<{ q: string; live: boolean; res?: AskResult; err?: string; slow?: boolean } | null>(null);
+  const [liveQ, setLiveQ] = useState<{ q: string; n: number } | null>(null);
+  const remote = dataSource.mode === 'remote';
+  const live = liveQ?.q === q;
+  const liveN = live ? liveQ!.n : 0;
+  useEffect(() => {
+    if (!remote || !q) return;
+    const ctl = new AbortController();
+    setState({ q, live });
+    const timer = setTimeout(() => setState((s) => (s && s.q === q && !s.res && !s.err ? { ...s, slow: true } : s)), ASK_SLOW_MS);
+    cloudAsk(q, c, ctl.signal, live).then((res) => setState({ q, live, res }), (e) => { if (!ctl.signal.aborted) setState({ q, live, err: e instanceof Error ? e.message : String(e) }); })
+      .finally(() => clearTimeout(timer));
+    return () => { ctl.abort(); clearTimeout(timer); };
+  }, [q, c, remote, live, liveN]);
+  if (!remote || !q) return { status: 'off' };
+  const regenerate = () => setLiveQ((p) => ({ q, n: (p?.q === q ? p.n : 0) + 1 }));
+  const cur = state?.q === q && state.live === live ? state : null;
+  if (cur?.err) return { status: 'error', err: cur.err, live, regenerate };
+  if (!cur?.res) return { status: cur?.slow ? 'slow' : 'loading', live, regenerate };
+  const r = cur.res;
+  // 沒有已查核的快取答案：不顯示 AI 回答，只列搜尋結果
+  if (r.uncached) return { status: 'off' };
+  if (r.answer && r.grounded) return { status: 'ok', res: r, live, regenerate };
+  if (r.insufficient) return { status: 'none', res: r, live, regenerate };
+  return { status: 'rejected', res: r, live, regenerate };
+}
+
+function AiAnswer({ ask, onOpen, canOpen }: { ask: AskState; onOpen: (caseId: CaseId, ref: EvidenceRef) => void; canOpen: (caseId: CaseId, ref: EvidenceRef) => boolean }) {
+  if (ask.status === 'off') return null;
+  const head = <div className="ask-h"><span className="ask-badge">AI 回答</span><span className="small">Workers AI 語言模型・只依找到的信件與附件段落回答</span></div>;
+  // 只讀快取時查詢很快，查詢中不顯示，避免沒有快取時畫面閃一下
+  if (ask.status === 'loading' && !ask.live) return null;
+  if (ask.status === 'loading') return <div className="ask" data-testid="ask-loading">{head}<p className="ask-wait">{ask.live ? '現場重新生成中：' : ''}正在閱讀找到的信件與附件段落並整理回答<span className="ask-dots" /></p></div>;
+  if (ask.status === 'slow') return <div className="ask ask-muted" data-testid="ask-slow">{head}<p className="small">AI 回答超過 10 秒仍在生成，請先參考下方搜尋結果；回答完成並通過查核後會顯示在這裡<span className="ask-dots" /></p></div>;
+  if (ask.status === 'error') return <div className="ask ask-muted" data-testid="ask-error">{head}<p className="small muted">AI 回答暫時無法取得（{ask.err}），請參考下方搜尋結果。</p></div>;
+  const r = ask.res!;
+  if (ask.status === 'none') return <div className="ask ask-muted" data-testid="ask-none">{head}<p className="ask-text">{r.answer}</p><p className="small muted">資料庫中的信件與附件都沒有足以回答的內容，AI 不會自行推測。</p></div>;
+  if (ask.status === 'rejected') return <div className="ask ask-muted" data-testid="ask-rejected">{head}<p className="small">AI 回答未通過查核，已隱藏：{r.reason}。請參考下方搜尋結果。</p></div>;
+  const byN = new Map(r.citations.map((c) => [c.n, c]));
+  const cite = (n: number, key: string) => {
+    const c = byN.get(n);
+    if (!c) return <span key={key}>〔{n}〕</span>;
+    const cc = toCaseId(c.case); const ref = refOfHit(c);
+    return canOpen(cc, ref)
+      ? <button key={key} className="ask-cite" onClick={() => onOpen(cc, ref)} title={`開啟 ${c.mailId}：${c.text}`} data-testid="ask-cite">{n}・{c.mailId}</button>
+      : <span key={key} className="ask-cite off">{n}・{c.mailId}</span>;
+  };
+  const parts = r.answer!.split(/(〔\d+〕)/g).map((p, i) => { const m = p.match(/^〔(\d+)〕$/); return m ? cite(Number(m[1]), `c${i}`) : <span key={`t${i}`}>{p}</span>; });
+  return (
+    <div className="ask" data-testid="ask-answer">
+      {head}
+      <p className="ask-text">{parts}</p>
+      <div className="ask-src">{r.citations.map((c) => <span key={c.n} className="ask-src-i"><b>{c.n}</b>{c.kind === 'att' ? `附件 ${c.mailId}・${c.cell ?? c.field}` : c.mailId}｜{c.text.length > 60 ? c.text.slice(0, 60) + '…' : c.text}</span>)}</div>
+      <p className="small muted ask-foot" data-testid="ask-timing">{r.cached ? <><b className="ask-stored" data-testid="ask-cached">✓ 已查核，存放於實際資料庫當中</b></> : '✓ 已查核：引用的段落都在搜尋結果中、回答中的數字都出現在原文'}</p>
+    </div>
+  );
+}
+
 export const SEARCH_EXAMPLES: Record<CaseId, string[]> = {
-  A: ['V3 報價首年要付多少錢？', '12/18 演練前要準備什麼？', '正式環境最早什麼時候能上線？', '採購理由可以寫滿足打詐專法嗎？'],
-  B: ['供應商要多收多少運費？', '第一批要送到哪個倉庫？', '現在真正有效的是哪一版訂單？', '加急費誰可以核准？'],
-  D: ['客戶想要多少折扣？', '財務最多能給幾 % 折扣？', '日本倉庫原本哪天入庫？', '升級規格需要客戶提供什麼？'],
+  // 依各專案最關鍵的決策排序（總覽頁的 Ctrl+K 只取前 2 個）
+  A: ['V3 首年費用有沒有超過核准上限？', '哪些項目延後、不在這次簽回範圍？', '正式環境最早什麼時候能上線？', '簽回前要確認哪些條件？'],
+  B: ['現在真正有效的是哪一版訂單？', '第一批要送到哪個倉庫？', '供應商要多收多少運費？', '加急費誰可以核准？'],
+  D: ['客戶想要多少折扣？', '財務最多能核准幾 % 折扣？', '12/18 入庫能不能承諾？', '高階 1,000 支能不能如期供貨？'],
+};
+
+/** 跨語言實測（DDR5 專案原信為日文）：用日文、英文提問，看能否找到中文與日文原文 */
+export const CROSS_LANG_EXAMPLES: Partial<Record<CaseId, { lang: string; q: string }[]>> = {
+  D: [
+    { lang: '日', q: '入庫日を前倒しできますか' },
+    { lang: 'EN', q: 'Can the warehouse delivery date be moved earlier?' },
+    { lang: '日', q: '割引率はどのくらいですか' },
+  ],
 };
 
 function Marked({ text, terms }: { text: string; terms: string[] }) {
@@ -333,13 +454,21 @@ function Marked({ text, terms }: { text: string; terms: string[] }) {
 /** 跨專案搜尋（Ctrl+K） */
 export function SearchPalette({ onClose, follow }: { onClose: () => void; follow: Record<CaseId, FollowItem[]> }) {
   const { A, B, D } = useStore();
-  const { openEvidence } = useNav();
+  const { openEvidence, nav } = useNav();
+  // 在專案工作區時，提示詞只列目前專案的；在總覽等頁面則每個專案各列 2 個
+  const here = nav.page === 'work' ? nav.caseId : null;
+  const examples = here ? SEARCH_EXAMPLES[here].map((p) => ({ c: here, p })) : (['A', 'B', 'D'] as CaseId[]).flatMap((c) => SEARCH_EXAMPLES[c].slice(0, 2).map((p) => ({ c, p })));
   const docs = useMemo(() => [...buildDocs('A', A.extraMails, follow.A), ...buildDocs('B', B.extraMails, follow.B), ...buildDocs('D', D.extraMails, follow.D)], [A.extraMails, B.extraMails, D.extraMails, follow]);
   const [q, setQ] = useState('');
   const [ran, setRan] = useState('');
   const res = useMemo(() => (ran ? semanticSearch(ran, docs, 8) : null), [ran, docs]);
   const run = (v: string) => { setQ(v); setRan(v.trim()); };
   const CODE: Record<CaseId, string> = { A: 'A', B: 'B', D: 'DDR5' };
+  const extraOf = (cc: CaseId) => (cc === 'A' ? A.extraMails : cc === 'B' ? B.extraMails : D.extraMails);
+  const canOpen = (cc: CaseId, ref: EvidenceRef) => (ref.kind === 'att' ? !!attById(ref.id) : ref.kind === 'mail' && !!mailById(ref.id, extraOf(cc)));
+  const cloud = useCloudSearch(ran, undefined, canOpen, 4);
+  const ask = useCloudAsk(ran, undefined);
+  const showLocal = cloud.status === 'off' || cloud.status === 'fallback';
   return (
     <div className="palette-back" onClick={onClose} role="presentation">
       <div className="palette" role="dialog" aria-label="跨專案搜尋" onClick={(e) => e.stopPropagation()} data-testid="palette">
@@ -349,15 +478,16 @@ export function SearchPalette({ onClose, follow }: { onClose: () => void; follow
         </form>
         {!res && (
           <div className="search-ex"><span className="small muted">情境提示詞：</span>
-            {(['A', 'B', 'D'] as CaseId[]).flatMap((c) => SEARCH_EXAMPLES[c].slice(0, 2).map((p) => <button key={p} className="ex-chip" onClick={() => run(p)}><b>{CODE[c]}</b> {p}</button>))}
+            {examples.map(({ c, p }) => <button key={p} className="ex-chip" onClick={() => run(p)}><b>{CODE[c]}</b> {p}</button>)}
           </div>
         )}
         {res && (
           <div className="search-res" data-testid="palette-results">
-            <p className="small muted">{docs.length} 段資料・{res.concepts.length ? `理解為「${res.concepts.join('、')}」` : '依字詞相似度'}・Esc 關閉</p>
-            {!res.results.length && <NoResult cases={['A', 'B', 'D']} onPick={run} />}
-            <ValueChangeNote list={res.conflicts} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />
-            {res.results.map(({ d, hitTerms, overlap }, i) => (
+            <AiAnswer ask={ask} canOpen={canOpen} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />
+            <CloudResults cloud={cloud} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />
+            {showLocal && !res.results.length && <NoResult cases={['A', 'B', 'D']} onPick={run} />}
+            {showLocal && <ValueChangeNote list={res.conflicts} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />}
+            {showLocal && res.results.map(({ d, hitTerms, overlap }, i) => (
               <button key={d.id} className="sr" onClick={() => { openEvidence(d.c, d.ref); onClose(); }} data-testid="palette-hit">
                 <span className="sr-top"><span className="sr-n">{i + 1}</span><Badge tone="neutral">{CODE[d.c]}</Badge><Badge tone="neutral">{d.kind}</Badge><span className="small muted sr-title">{d.title}</span><VersionTag d={d} status={res.status} /></span>
                 <span className="sr-text"><Marked text={d.text.length > 140 ? d.text.slice(0, 140) + '…' : d.text} terms={[...hitTerms, ...overlap]} /></span>
@@ -380,6 +510,11 @@ export function SearchTab({ c, follow }: { c: CaseId; follow: FollowItem[] }) {
   const [ran, setRan] = useState('');
   const res = useMemo(() => (ran ? semanticSearch(ran, docs) : null), [ran, docs]);
   const run = (v: string) => { setQ(v); setRan(v.trim()); };
+  const canOpen = (_: CaseId, ref: EvidenceRef) => (ref.kind === 'att' ? !!attById(ref.id) : ref.kind === 'mail' && !!mailById(ref.id, extra)) && (!sf || sf.has(ref));
+  const cloud = useCloudSearch(ran, c, canOpen, 5);
+  // 部門對話範圍無法對應到伺服器端的專案篩選，只在整體專案範圍提供 AI 回答
+  const ask = useCloudAsk(sf ? '' : ran, c);
+  const showLocal = cloud.status === 'off' || cloud.status === 'fallback';
   return (
     <div data-testid="search-tab">
       <h4>語意搜尋｜用描述找資訊</h4>
@@ -391,19 +526,27 @@ export function SearchTab({ c, follow }: { c: CaseId; follow: FollowItem[] }) {
         <span className="small muted">情境提示詞：</span>
         {SEARCH_EXAMPLES[c].map((p) => <button key={p} className="ex-chip" onClick={() => run(p)} data-testid="search-example">{p}</button>)}
       </div>
+      {CROSS_LANG_EXAMPLES[c] && (
+        <div className="search-ex">
+          <span className="small muted">跨語言實測：</span>
+          {CROSS_LANG_EXAMPLES[c]!.map(({ lang, q: p }) => <button key={p} className="ex-chip" onClick={() => run(p)} data-testid="search-xlang"><b>{lang}</b> {p}</button>)}
+        </div>
+      )}
       {res && (
         <div className="search-res" data-testid="search-results">
-          <p className="small muted">搜尋範圍：{sf ? `「${sf.group}」對話` : '本專案'} {docs.length} 段郵件、附件與跟進事項{res.concepts.length ? `・理解為「${res.concepts.join('、')}」` : ''}</p>
-          {!res.results.length && <NoResult cases={[c]} onPick={run} />}
-          <ValueChangeNote c={c} list={res.conflicts} onOpen={openEvidence} />
-          {res.results.map(({ d, hitTerms, overlap }, i) => (
+          <AiAnswer ask={ask} canOpen={canOpen} onOpen={openEvidence} />
+          <CloudResults cloud={cloud} c={c} onOpen={openEvidence} />
+          {showLocal && <p className="small muted">搜尋範圍：{sf ? `「${sf.group}」對話` : '本專案'} {docs.length} 段郵件、附件與跟進事項{res.concepts.length ? `・理解為「${res.concepts.join('、')}」` : ''}</p>}
+          {showLocal && !res.results.length && <NoResult cases={[c]} onPick={run} />}
+          {showLocal && <ValueChangeNote c={c} list={res.conflicts} onOpen={openEvidence} />}
+          {showLocal && res.results.map(({ d, hitTerms, overlap }, i) => (
             <button key={d.id} className="sr" onClick={() => openEvidence(c, d.ref)} data-testid="search-hit">
               <span className="sr-top"><span className="sr-n">{i + 1}</span><Badge tone="neutral">{d.kind}</Badge><span className="small muted sr-title">{d.title}</span>{d.follow && <StatusBadge s={d.follow.status} />}<VersionTag d={d} status={res.status} /></span>
               <span className="sr-text"><Marked text={d.text.length > 140 ? d.text.slice(0, 140) + '…' : d.text} terms={[...hitTerms, ...overlap]} /></span>
               <span className="small sr-go">開啟來源 ↗</span>
             </button>
           ))}
-          <p className="small muted">示範環境：以本機概念詞庫與字詞相似度比對，不呼叫外部模型；結果都可點回原文。</p>
+          <p className="small muted">{!showLocal ? '雲端語意搜尋以 Cloudflare Workers AI 向量比對資料庫中的信件與附件段落；結果都可點回原文或附件儲存格反白。' : '示範環境：以本機概念詞庫與字詞相似度比對，不呼叫外部模型；結果都可點回原文。'}</p>
         </div>
       )}
     </div>

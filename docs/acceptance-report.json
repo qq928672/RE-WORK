@@ -1,7 +1,7 @@
 {
-  "at": "2026-12-04T08:21:27.838Z",
+  "at": "2026-12-07T00:28:47.710Z",
   "base": "http://localhost:5174",
-  "browser": "Microsoft Edge (Chromium)",
+  "browser": "Playwright Chromium",
   "passed": 35,
   "failed": 0,
   "results": [

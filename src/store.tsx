@@ -67,7 +67,7 @@ export interface DState {
 
 export const initialA = (): AState => ({ briefReady: false, decision: { plan: '', reason: '', status: 'none' }, simFinal: false, seenDecision: false, seenPlans: false, notice: { created: false, text: '', edited: false }, check: null, sent: [], log: [], extraMails: [] });
 export const initialB = (): BState => ({
-  compareReady: false, versions: ['Q2', 'R2'], diffOnly: false, draftCreated: false, draft: '', draftEdited: false, check: null, sent: [], simSupplier: false, seenSource: false, log: [], extraMails: [],
+  compareReady: false, versions: ['Q2', 'R2'], diffOnly: true, draftCreated: false, draft: '', draftEdited: false, check: null, sent: [], simSupplier: false, seenSource: false, log: [], extraMails: [],
 });
 export const initialD = (): DState => ({
   lang: 'JP', draftsCreated: false, drafts: [], selectedDraft: '', repliesIn: false,

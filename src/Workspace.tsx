@@ -3,7 +3,8 @@ import { attById, attachments, CASES, mailById, mailsOf } from './data';
 import { useStore } from './store';
 import type { AiTab, CaseId, EvidenceRef, Mail } from './types';
 import { Badge, Highlighted, LogPanel, ScopeContext, useConfirm, useNav, type ScopeFilter } from './ui';
-import { A_TABS, AAiPanel, aFollow, aGuide, ANoticeEditor, MeetingBrief, useAActions } from './caseA';
+import { A_TABS, AAiPanel, aFollow, aGuide, aGuideView, ANoticeEditor, MeetingBrief, useAActions } from './caseA';
+import { GuidePanel } from './guidePanel';
 import { B_TABS, BAiPanel, BDraftEditor, bFollow, bGuide, useBActions, VersionCompare } from './caseB';
 import { D_TABS, DAiPanel, DDraftEditor, dFollow, dGuide } from './caseD';
 import { ImportantTab, SearchTab, StarButton, StarSelection } from './tools';
@@ -284,6 +285,9 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   const { nav, setCenter } = useNav();
   const { setA, stars, toggleStar, notify } = useStore();
   const [menu, setMenu] = useState(false);
+  // 使用者手動切換原文／翻譯時以其選擇為準，不再依反白引文自動切回；換信或換引文時重設
+  const [pickedLang, setPickedLang] = useState<'JP' | 'ZH' | null>(null);
+  useEffect(() => setPickedLang(null), [id, quote]);
   useEffect(() => {
     if (c === 'A' && id === 'D-12') setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
   }, [c, id, setA]);
@@ -293,14 +297,14 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   if (!m) return <p className="muted pad">找不到郵件 {id}</p>;
   const hasZh = !!m.bodyZh;
   let lang: 'JP' | 'ZH' = c === 'D' ? D.lang : 'ZH';
-  if (hasZh && quote) {
+  if (hasZh && quote && !pickedLang) {
     const inJp = m.body.includes(quote); const inZh = m.bodyZh!.includes(quote);
     if (lang === 'ZH' && !inZh && inJp) lang = 'JP';
     if (lang === 'JP' && !inJp && inZh) lang = 'ZH';
   }
   const body = hasZh && lang === 'ZH' ? m.bodyZh! : m.body;
   const subject = hasZh && lang === 'ZH' && m.subjectZh ? m.subjectZh : m.subject;
-  const setLang = (l: 'JP' | 'ZH') => setD((s) => ({ ...s, lang: l, seenZh: s.seenZh || l === 'ZH' }));
+  const setLang = (l: 'JP' | 'ZH') => { setPickedLang(l); setD((s) => ({ ...s, lang: l, seenZh: s.seenZh || l === 'ZH' })); };
   const fileUrl = m.source ? `${import.meta.env.BASE_URL}${m.source}#page=${m.page}` : '';
   // 寄件人：「姓名 <單位>」或「單位／姓名」兩種格式都拆成姓名＋單位
   const angle = (m.fromName || m.from).match(/^(.*?)\s*<(.+)>$/);
@@ -535,7 +539,7 @@ function GuideBar({ c }: { c: CaseId }) {
   const { setNav, setCenter, setTab, openEvidence } = useNav();
   const aAct = useAActions();
   const bAct = useBActions();
-  const { B } = useStore();
+  const { A, B } = useStore();
   const cur = steps.findIndex((st) => !st.done);
   const [demo, setDemo] = useState(false);
   const [slim, setSlimState] = useState(() => { try { return localStorage.getItem('rework.demo.v1.guideSlim') === '1'; } catch { return false; } });
@@ -602,6 +606,25 @@ function GuideBar({ c }: { c: CaseId }) {
     if (!demo && cur < 0) { replay(); setDemo(true); return; }
     setDemo(!demo);
   };
+  const controls = (
+    <>
+      <button className={`btn sm ${demo ? 'primary' : ''}`} onClick={toggleDemo} data-testid="demo-toggle" title="自動操作介面並逐步說明">{demo ? '■ 結束演示' : '▶ 自動演示'}</button>
+      <button className="btn ghost sm" onClick={reset} data-testid="reset-case">重置此情境</button>
+      <button className="guide-fold" onClick={() => setSlim(!slim)} aria-expanded={!slim} title={slim ? '展開步驟列' : '收合步驟列，讓下方工作區更高'} data-testid="guide-fold">{slim ? '▾' : '▴'}</button>
+    </>
+  );
+  // A 案：新版情境進度面板（三階段步驟卡、完成成果、關鍵指標、目前步驟深色卡）
+  if (c === 'A') {
+    return (
+      <>
+        {/* 自動演示時自動收合成一列，讓聚光燈操作的三欄有足夠高度；不改使用者的收合偏好 */}
+        <GuidePanel view={aGuideView(A)} steps={steps} actors={ACTORS.A} cur={cur} slim={slim || demo} controls={controls}
+          onGo={() => go(cur)} onStep={go}
+          doneAction={<button className="gp-go" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">回到工作總覽 →</button>} />
+        {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
+      </>
+    );
+  }
   return (
     <div className={`guide ${slim ? 'slim' : ''}`} data-testid="guide">
       <div className="guide-head">

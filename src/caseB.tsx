@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { attById } from './data';
 import { makeLog, useRole, useStore, type BState, type CheckResult, type Issue, type VersionId } from './store';
 import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
@@ -266,72 +267,95 @@ function ValueLink({ c }: { c: Cell }) {
 
 export function VersionCompare() {
   const { B, setB } = useStore();
+  const act = useBActions();
+  const [hist, setHist] = useState(false);
   const [va, vb] = B.versions;
-  const rows = B_ROWS.filter((r) => !B.diffOnly || r.get(va).v !== r.get(vb).v);
+  const diffRows = B_ROWS.filter((r) => r.get(va).v !== r.get(vb).v);
+  const sameRows = B_ROWS.filter((r) => r.get(va).v === r.get(vb).v);
+  const rows = B.diffOnly ? diffRows : [...diffRows, ...sameRows];
+  const cols = hist ? [...VIDS.filter((v) => v !== va && v !== vb), va, vb] : [va, vb].filter((v, i, a) => a.indexOf(v) === i);
   const { q2, cap, diff } = feeFacts();
   const setV = (i: 0 | 1, v: VersionId) => setB((s) => { const n = [...s.versions] as [VersionId, VersionId]; n[i] = v; return { ...s, versions: n }; });
+  const setDiffOnly = (on: boolean) => setB((s) => ({ ...s, diffOnly: on }));
+  const sameGroups = [...new Set(sameRows.map((r) => (r.group === '概況' ? r.label : r.group)))].join('、');
+  const row = (r: Row, differs: boolean) => {
+    const isConflict = r.conflict && differs && [va, vb].includes('Q2') && [va, vb].includes('R2');
+    return (
+      <tr key={r.key} className={`${differs ? 'vc-diff' : 'vc-same'} ${isConflict ? 'vc-conflict' : ''}`} data-testid={`vrow-${r.key}`}>
+        <td className="vc-lab">{r.group !== '概況' && !r.group.startsWith('費用') && <small>{r.group}</small>}{r.label}{differs && <span className="vc-mark">差異</span>}</td>
+        {cols.map((v) => {
+          const c = r.get(v); const cur = v === va || v === vb;
+          return <td key={v} className={`${cur ? 'vc-cur' : 'vc-hist'} ${v === vb && va !== vb ? 'vc-b' : ''} ${c.v.length > 11 ? 'vc-long' : ''}`}>{c.ev ? <ValueLink c={c} /> : c.v}</td>;
+        })}
+      </tr>
+    );
+  };
   return (
-    <div className="compare" data-testid="b-compare">
-      <div className="compare-head">
-        <div>
-          <div className="eyebrow">版本比對｜PO-261125-07 CF-72 工業濾芯</div>
-          <h2>R0・R1・Q2・R2 並列</h2>
+    <div className="compare vc" data-testid="b-compare">
+      <div className="eyebrow">版本比對｜PO-261125-07 CF-72 工業濾芯</div>
+      <h2 className="vc-title">能不能照 Q2 更新工單？</h2>
+
+      <div className="vc-verdict" data-testid="vc-verdict">
+        <span className="vc-x" aria-hidden="true">✕</span>
+        <div className="vc-v-t">不可直接照 Q2 更新工單 <em>2 項需處理</em></div>
+        <div className="vc-v-s">
+          Q2 須買方書面同意才會改排；建議依買方確認稿 R2 回覆：<b>第 1 批改送桃園二倉</b>
+          <Internal inline>；<b>加急費 NT${q2.toLocaleString()} 不同意</b>，比內部上限多 NT${diff.toLocaleString()}，且無財務特批</Internal>。
         </div>
-        <div className="compare-ctl">
-          <label>比較 <select value={va} onChange={(e) => setV(0, e.target.value as VersionId)} data-testid="ver-a">{VIDS.map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label>與 <select value={vb} onChange={(e) => setV(1, e.target.value as VersionId)} data-testid="ver-b">{VIDS.map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="chk"><input type="checkbox" checked={B.diffOnly} onChange={(e) => setB((s) => ({ ...s, diffOnly: e.target.checked }))} data-testid="diff-only" /> 只顯示差異</label>
-        </div>
+        <div className="vc-v-src">依據 <EvidenceChip c="B" ev={evM('B-06', '收到貴司書面同意才會改排')} /><EvidenceChip c="B" ev={evF('B-F09', '覆核結果')} /><EvidenceChip c="B" ev={evF('B-F11', '財務特批')} /></div>
+        <div className="vc-v-act"><button className="vc-go" onClick={act.draft}>產生回覆草稿 →</button></div>
       </div>
-      <div className="conflicts">
-        <div className="conflict" data-testid="conflict-wh">
-          <div className="cf-h"><span className="cf-n">1</span><b>第 1 批倉別不一致</b></div>
-          <div className="cf-vs"><span><i>Q2</i>桃園一倉</span><span className="cf-arrow">≠</span><span><i>R2</i>桃園二倉</span></div>
-          <div className="small">日期、數量、時段相同（12/10・600 件・09:00–12:00）；倉庫已確認 R2 可配合。</div>
-          <div className="cf-src">來源 <EvidenceChip c="B" ev={evA('B-F06', 'G6')} /><EvidenceChip c="B" ev={evA('B-F08', 'G6')} /><EvidenceChip c="B" ev={evF('B-F09', '覆核結果')} /></div>
+
+      <div className="vc-sec"><h3>要處理的事</h3><small>點來源可開啟原始文件</small></div>
+      <div className="vc-issues">
+        <div className="vc-issue" data-testid="conflict-wh">
+          <div className="vc-i-h"><span className="vc-n">1</span>第 1 批倉別不一致</div>
+          <div className="vc-vs"><span className="vc-val"><i>Q2</i>桃園一倉</span><span className="vc-op">→</span><span className="vc-val ok"><i>R2</i>桃園二倉</span></div>
+          <div className="vc-why">日期、數量、時段相同（12/10・600 件・09:00–12:00）；倉庫已確認 R2 可配合。</div>
+          <div className="vc-src">來源 <EvidenceChip c="B" ev={evA('B-F06', 'G6')} /><EvidenceChip c="B" ev={evA('B-F08', 'G6')} /><EvidenceChip c="B" ev={evF('B-F09', '覆核結果')} /></div>
         </div>
-        <div className="conflict" data-testid="conflict-fee">
-          <div className="cf-h"><span className="cf-n">2</span><b>加急費超過內部上限</b><Badge tone="internal">內部</Badge></div>
+        <div className="vc-issue" data-testid="conflict-fee">
+          <div className="vc-i-h"><span className="vc-n">2</span>加急費超過內部上限<Badge tone="internal">內部</Badge></div>
           <Internal>
-            <div className="cf-vs"><span><i>Q2</i>NT${q2.toLocaleString()}</span><span className="cf-arrow">&gt;</span><span><i>上限</i>NT${cap.toLocaleString()}</span><span className="cf-diff">差 <b data-testid="fee-diff">NT${diff.toLocaleString()}</b></span></div>
-            <div className="small">R2 運費欄空白＝依原單含運；新增費用須列明並書面核准，目前無特批。</div>
-            <div className="cf-src">來源 <EvidenceChip c="B" ev={evA('B-F06', 'C10')} /><EvidenceChip c="B" ev={evF('B-F07', '加急物流費')} /><EvidenceChip c="B" ev={evF('B-F11', '財務特批')} /></div>
+            <div className="vc-vs"><span className="vc-val bad"><i>Q2</i>NT${q2.toLocaleString()}</span><span className="vc-op">&gt;</span><span className="vc-val"><i>上限</i>NT${cap.toLocaleString()}</span><span className="vc-delta">超出 <b data-testid="fee-diff">NT${diff.toLocaleString()}</b></span></div>
+            <div className="vc-why">R2 運費欄空白＝依原單含運；新增費用須列明並書面核准，目前無特批。</div>
+            <div className="vc-src">來源 <EvidenceChip c="B" ev={evA('B-F06', 'C10')} /><EvidenceChip c="B" ev={evF('B-F07', '加急物流費')} /><EvidenceChip c="B" ev={evF('B-F11', '財務特批')} /></div>
           </Internal>
         </div>
       </div>
-      <table className="tbl vtable">
-        <thead>
-          <tr><th className="vlabel" />{VIDS.map((v) => (
-            <th key={v} className={v === va || v === vb ? 'vsel' : 'vdim'}>
-              <div className="vname">{v}</div>
-              <div className="vrole">{VERSIONS[v].role}</div>
-              <Badge tone={VERSIONS[v].tone}>{VERSIONS[v].tag}</Badge>
-            </th>
-          ))}</tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => {
-            const differs = r.get(va).v !== r.get(vb).v;
-            const isConflict = r.conflict && differs && ([va, vb].includes('Q2') && [va, vb].includes('R2'));
-            const newGroup = i === 0 || rows[i - 1].group !== r.group;
-            return [
-              newGroup && <tr key={r.group} className="vgroup"><td colSpan={5}>{r.group}</td></tr>,
-              <tr key={r.key} className={`${differs ? 'row-diff' : ''} ${isConflict ? 'row-conflict' : ''}`} data-testid={`vrow-${r.key}`}>
-                <td className="vlabel">{r.label}{differs && <span className="diff-tag">差異</span>}</td>
-                {VIDS.map((v) => {
-                  const c = r.get(v);
-                  return (
-                    <td key={v} className={v === va || v === vb ? 'vsel' : 'vdim'}>
-                      {c.ev ? <ValueLink c={c} /> : c.v}
-                    </td>
-                  );
-                })}
-              </tr>,
-            ];
-          })}
-          {rows.length === 0 && <tr><td colSpan={5} className="muted">兩個版本在比較欄位上沒有差異。</td></tr>}
-        </tbody>
-      </table>
+
+      <div className="vc-tbar">
+        <h3>逐項比較</h3>
+        <span className="vc-pick">
+          <select value={va} onChange={(e) => setV(0, e.target.value as VersionId)} data-testid="ver-a" aria-label="比較版本">{VIDS.map((v) => <option key={v}>{v}</option>)}</select>⇄
+          <select value={vb} onChange={(e) => setV(1, e.target.value as VersionId)} data-testid="ver-b" aria-label="對照版本">{VIDS.map((v) => <option key={v}>{v}</option>)}</select>
+        </span>
+        <span className="vc-sp" />
+        <label className={`vc-tog ${B.diffOnly ? 'on' : ''}`}><input type="checkbox" checked={B.diffOnly} onChange={(e) => setDiffOnly(e.target.checked)} data-testid="diff-only" />只看差異</label>
+        <button className={`vc-tog ${hist ? 'on' : ''}`} onClick={() => setHist(!hist)} aria-pressed={hist}>含 R0／R1 歷史</button>
+      </div>
+      <div className="vc-wrap">
+        <table className="vc-tbl">
+          <thead>
+            <tr><th className="vc-lab">項目</th>{cols.map((v) => (
+              <th key={v} className={v === va || v === vb ? 'vc-cur' : 'vc-hist'}>
+                <div className="vc-vh"><b>{v}</b><span>{VERSIONS[v].role}</span><Badge tone={VERSIONS[v].tone}>{VERSIONS[v].tag}</Badge></div>
+              </th>
+            ))}</tr>
+          </thead>
+          <tbody>
+            {diffRows.map((r) => row(r, true))}
+            {diffRows.length === 0 && <tr><td colSpan={cols.length + 1} className="muted">兩個版本在比較欄位上沒有差異。</td></tr>}
+            {!B.diffOnly && sameRows.length > 0 && <tr className="vc-grp"><td colSpan={cols.length + 1}>✓ 一致的項目</td></tr>}
+            {rows.slice(diffRows.length).map((r) => row(r, false))}
+          </tbody>
+        </table>
+      </div>
+      {sameRows.length > 0 && (
+        <button className="vc-fold" onClick={() => setDiffOnly(!B.diffOnly)}>
+          <b>✓</b> 其餘 <b>{sameRows.length}</b> 項一致（{sameGroups}）<span>{B.diffOnly ? '展開 ▾' : '收合 ▴'}</span>
+        </button>
+      )}
       <p className="small muted">點表格中的數值可開啟對應 Excel 儲存格。R0 是現行有效訂單；Q2 是供應商提案；R2 是買方內部確認稿（B-F12 的 _FINAL 只表示可請供應商逐項核對）。</p>
     </div>
   );

@@ -26,3 +26,8 @@ dist-ssr
 # 驗收失敗截圖與本機設定
 docs/screenshots/FAIL_*.png
 .claude/settings.local.json
+
+# Cloudflare Wrangler 本機狀態與密鑰
+.wrangler
+.dev.vars
+cloudflare/.admin-token

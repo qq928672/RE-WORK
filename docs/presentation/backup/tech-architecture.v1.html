@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RE:WORK｜03 技術架構</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0c0b; overflow: hidden; }
+  .rwt-root {
+    --lime: #C5FA78; --carbon: #141614; --paper: #F5F6F0; --graphite: #292E29; --muted: #AAB1A7; --red: #E53935;
+    position: fixed; inset: 0; display: grid; place-items: center;
+    font-family: Inter, 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+  }
+  .rwt-stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .rwt-slide { position: absolute; inset: 0; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity .35s ease; }
+  .rwt-slide.is-on { visibility: visible; opacity: 1; }
+  .rwt-dark { background: var(--carbon); color: var(--paper); }
+  .rwt-light { background: var(--paper); color: var(--carbon); }
+  .rwt-root.is-paused * { animation-play-state: paused !important; }
+
+  /* 共用標題區 */
+  .rwt-label { position: absolute; left: 120px; top: 64px; font-size: 22px; font-weight: 700; letter-spacing: .08em; display: flex; gap: 18px; align-items: center; }
+  .rwt-label b { font-family: Inter, sans-serif; font-weight: 900; color: var(--lime); }
+  .rwt-light .rwt-label b { color: var(--carbon); background: var(--lime); padding: 2px 10px; }
+  .rwt-mark { position: absolute; right: 120px; top: 64px; font-size: 20px; font-weight: 900; letter-spacing: .04em; display: flex; gap: 22px; align-items: center; }
+  .rwt-mark i { font-style: normal; color: var(--lime); }
+  .rwt-light .rwt-mark i { color: var(--carbon); background: var(--lime); padding: 0 2px; }
+  .rwt-mark span { font-weight: 600; color: var(--muted); }
+  .rwt-mark strong { font-weight: 900; }
+  .rwt-chip:last-child small { left: auto; right: 0; }
+  .rwt-h1 { position: absolute; left: 120px; top: 112px; margin: 0; font-family: Inter, sans-serif; font-weight: 900; font-size: 96px; line-height: 1; letter-spacing: -.035em; }
+  .rwt-h1 em { font-style: normal; color: var(--lime); }
+  .rwt-light .rwt-h1 em { color: var(--carbon); background: linear-gradient(transparent 58%, var(--lime) 58%); }
+  .rwt-h2 { position: absolute; left: 120px; top: 230px; margin: 0; font-size: 48px; font-weight: 900; line-height: 1.2; }
+  .rwt-lead { position: absolute; left: 120px; top: 300px; margin: 0; font-size: 28px; font-weight: 500; color: var(--muted); }
+  .rwt-light .rwt-lead { color: #5b6158; }
+
+  /* 進場動畫（僅在 is-on 時播放） */
+  .rwt-in { opacity: 0; }
+  .is-on .rwt-in { animation: rwtIn .6s cubic-bezier(.2,.7,.2,1) forwards; animation-delay: var(--d, 0s); }
+  @keyframes rwtIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+  /* ========== 第 1 頁：流程 ========== */
+  .rwt-s1 .rwt-example { position: absolute; right: 120px; top: 150px; width: 440px; border-left: 4px solid var(--lime); padding: 8px 0 8px 28px; }
+  .rwt-example .num { font-family: Inter, sans-serif; font-size: 120px; font-weight: 900; line-height: .9; color: var(--lime); }
+  .rwt-example .num small { font-size: 40px; font-family: 'Noto Sans TC', sans-serif; margin-left: 8px; }
+  .rwt-example p { margin: 10px 0 0; font-size: 22px; line-height: 1.45; color: var(--paper); }
+  .rwt-example p span { color: var(--muted); }
+
+  .rwt-lanes { position: absolute; left: 120px; top: 420px; width: 1680px; height: 400px; }
+  .rwt-lane { position: absolute; left: 0; width: 1680px; height: 166px; border-top: 1px solid #3a403a; border-bottom: 1px solid #3a403a; }
+  .rwt-lane.sys { top: 0; } .rwt-lane.hum { top: 234px; background: rgba(197,250,120,.04); }
+  .rwt-lane b { position: absolute; left: 0; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; font-size: 22px; letter-spacing: .3em; color: var(--muted); }
+  .rwt-lane.hum b { color: var(--lime); }
+  .rwt-flow { position: absolute; left: 80px; top: 0; width: 1600px; height: 400px; }
+  .rwt-flow svg { position: absolute; inset: 0; overflow: visible; }
+  .rwt-route { fill: none; stroke: #4a524a; stroke-width: 3; stroke-dasharray: 2200; stroke-dashoffset: 2200; }
+  .is-on .rwt-route { animation: rwtDraw 1.5s .3s ease forwards; }
+  @keyframes rwtDraw { to { stroke-dashoffset: 0; } }
+  .rwt-node { position: absolute; width: 208px; height: 166px; box-sizing: border-box; padding: 14px 16px; background: var(--graphite); border: 2px solid #4a524a; display: flex; flex-direction: column; gap: 6px; opacity: .25; }
+  .rwt-node .n { font-family: Inter, sans-serif; font-size: 18px; font-weight: 900; color: var(--muted); }
+  .rwt-node h3 { margin: 0; font-size: 28px; font-weight: 900; line-height: 1.1; }
+  .rwt-node p { margin: 0; font-size: 19px; line-height: 1.35; color: #cfd5cb; }
+  .rwt-node .ev { position: absolute; left: 0; bottom: -34px; font-size: 16px; font-weight: 700; color: var(--lime); border: 1px solid var(--lime); padding: 0 8px; }
+  .rwt-node.hum { background: var(--lime); border-color: var(--lime); color: var(--carbon); }
+  .rwt-node.hum .n, .rwt-node.hum p { color: #2e3a1c; }
+  .rwt-node.hum .who { margin-top: auto; align-self: flex-start; font-size: 16px; font-weight: 900; background: var(--carbon); color: var(--lime); padding: 0 8px; }
+  .is-on .rwt-node { animation: rwtLight .35s ease forwards; animation-delay: var(--d); }
+  .is-on .rwt-node.hum { animation: rwtLight .35s ease forwards, rwtPulse .9s ease-out; animation-delay: var(--d), var(--d); }
+  @keyframes rwtLight { to { opacity: 1; } }
+  @keyframes rwtPulse { 0% { box-shadow: 0 0 0 0 rgba(197,250,120,.7); } 100% { box-shadow: 0 0 0 28px rgba(197,250,120,0); } }
+  .rwt-env { position: absolute; left: 0; top: 0; width: 46px; height: 32px; offset-path: path('M114,83 L343,83 C457,83 457,317 571,317 C686,317 686,83 800,83 L1029,83 C1143,83 1143,317 1257,317 C1371,317 1371,83 1486,83'); offset-distance: 0%; opacity: 0; z-index: 3; }
+  .is-on .rwt-env { animation: rwtEnv 1.5s .3s cubic-bezier(.45,0,.55,1) forwards; }
+  @keyframes rwtEnv { 0% { offset-distance: 0%; opacity: 1; } 92% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+
+  .rwt-data { position: absolute; left: 120px; top: 880px; width: 1680px; height: 130px; }
+  .rwt-data > b { position: absolute; left: 0; top: 0; font-size: 20px; letter-spacing: .1em; color: var(--muted); }
+  .rwt-chips { position: absolute; left: 0; top: 40px; width: 1680px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .rwt-chips::before { content: ''; position: absolute; left: 0; right: 0; top: 27px; height: 2px; background: repeating-linear-gradient(90deg, #5a635a 0 10px, transparent 10px 20px); }
+  .is-on .rwt-chips::before { animation: rwtFlow 1.2s linear infinite; }
+  @keyframes rwtFlow { from { background-position: 0 0; } to { background-position: 20px 0; } }
+  .rwt-chip { position: relative; background: var(--carbon); border: 1px solid #4a524a; padding: 10px 20px; font-size: 22px; font-weight: 700; white-space: nowrap; }
+  .rwt-chip.ai { border-color: var(--lime); color: var(--lime); }
+  .rwt-chip small { display: block; position: absolute; left: 0; top: 58px; font-size: 17px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+  .rwt-chip.ai small { color: var(--lime); }
+  .rwt-dot { position: absolute; top: 22px; width: 12px; height: 12px; border-radius: 50%; background: var(--lime); left: 0; opacity: 0; }
+  .is-on .rwt-dot { animation: rwtDot 5s 1.8s linear infinite; }
+  @keyframes rwtDot { 0% { left: 0; opacity: 0; } 5% { opacity: 1; } 95% { opacity: 1; } 100% { left: 1668px; opacity: 0; } }
+
+  /* ========== 第 2 頁：目前架構 ========== */
+  .rwt-tag { position: absolute; right: 120px; top: 230px; border: 2px solid var(--carbon); padding: 10px 22px; font-size: 24px; font-weight: 900; }
+  .rwt-tag::before { content: '●'; color: #7aa43a; margin-right: 10px; }
+  .rwt-arch { position: absolute; left: 120px; top: 380px; width: 1000px; height: 560px; }
+  .rwt-arch svg { position: absolute; inset: 0; overflow: visible; }
+  .rwt-arch .ln { stroke: var(--carbon); stroke-width: 2.5; fill: none; marker-end: url(#rwtArrow); }
+  .rwt-box { position: absolute; box-sizing: border-box; border: 2px solid var(--carbon); background: #fff; padding: 14px 18px; }
+  .rwt-box h4 { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.15; }
+  .rwt-box h4 small { font-family: Inter, sans-serif; font-size: 16px; font-weight: 700; color: #6b7168; display: block; letter-spacing: .04em; margin-bottom: 4px; }
+  .rwt-box p { margin: 6px 0 0; font-size: 19px; line-height: 1.4; color: #3a3f39; }
+  .rwt-box.ai { background: var(--carbon); color: var(--paper); border-color: var(--carbon); }
+  .rwt-box.ai h4 small { color: var(--lime); }
+  .rwt-box.ai p { color: #cfd5cb; }
+  .rwt-box.rule { border-style: solid; background: var(--paper); }
+  .rwt-route-list { margin: 10px 0 0; padding: 0; list-style: none; font-size: 19px; line-height: 1.7; }
+  .rwt-route-list code { font-family: Consolas, monospace; font-size: 18px; background: var(--paper); padding: 0 6px; }
+  .rwt-guard { margin-top: 12px; border-top: 1px solid #ccd1c8; padding-top: 10px; font-size: 18px; line-height: 1.45; }
+  .rwt-guard b { background: var(--lime); padding: 0 4px; }
+  .rwt-ms { position: absolute; font-family: Inter, sans-serif; font-weight: 900; font-size: 18px; background: var(--lime); color: var(--carbon); padding: 4px 10px; white-space: nowrap; opacity: 0; transform: scale(.6); }
+  .is-on .rwt-ms { animation: rwtPop .35s cubic-bezier(.3,1.6,.5,1) forwards; animation-delay: var(--d); }
+  @keyframes rwtPop { to { opacity: 1; transform: none; } }
+  .rwt-probe { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--lime); border: 3px solid var(--carbon); offset-path: path('M260,115 H640 V318 H680 M640,318 V205 H680 M640,205 V92 H680'); offset-rotate: 0deg; opacity: 0; z-index: 4; }
+  .is-on .rwt-probe { animation: rwtProbe 1.6s 1s ease-in-out forwards; }
+  @keyframes rwtProbe { 0% { offset-distance: 0%; opacity: 1; } 95% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+
+  .rwt-stats { position: absolute; left: 1240px; top: 372px; width: 560px; }
+  .rwt-stat { display: grid; grid-template-columns: 230px 1fr; align-items: center; column-gap: 24px; padding: 14px 0; border-top: 2px solid var(--carbon); }
+  .rwt-stat:last-child { border-bottom: 2px solid var(--carbon); }
+  .rwt-stat .v { font-family: Inter, sans-serif; font-size: 72px; font-weight: 900; line-height: 1; letter-spacing: -.03em; white-space: nowrap; }
+  .rwt-stat .v small { font-size: 28px; font-family: Inter, 'Noto Sans TC', sans-serif; font-weight: 800; margin-left: 6px; letter-spacing: 0; }
+  .rwt-stat:first-child .v { background: linear-gradient(transparent 62%, var(--lime) 62%); justify-self: start; }
+  .rwt-stat p { margin: 0; font-size: 21px; line-height: 1.4; }
+  .rwt-stat p span { color: #6b7168; font-size: 18px; display: block; }
+  .rwt-foot { position: absolute; left: 120px; bottom: 44px; font-size: 19px; color: #6b7168; }
+
+  /* ========== 第 3 頁：未來規劃 ========== */
+  .rwt-s3 .rwt-h1 { font-size: 88px; }
+  .rwt-s3 .rwt-h2 { top: 214px; font-size: 44px; }
+  .rwt-legend { position: absolute; right: 120px; top: 232px; display: flex; gap: 26px; font-size: 20px; font-weight: 700; }
+  .rwt-legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .rwt-st { display: inline-block; font-size: 17px; font-weight: 900; padding: 2px 10px; white-space: nowrap; border: 2px solid var(--carbon); }
+  .rwt-st.ok { background: var(--lime); }
+  .rwt-st.part { background: linear-gradient(90deg, var(--lime) 50%, #fff 50%); }
+  .rwt-st.plan { border-style: dashed; border-color: #8a9187; color: #6b7168; background: transparent; }
+  .rwt-st.todo { border-color: var(--red); color: var(--red); background: #fff; }
+  .rwt-st.demo { border-style: dashed; border-color: var(--carbon); background: transparent; }
+
+  .rwt-stack { position: absolute; left: 120px; top: 300px; width: 940px; }
+  .rwt-layer { position: relative; display: grid; grid-template-columns: 330px 1fr auto; align-items: center; gap: 18px; height: 70px; box-sizing: border-box; padding: 0 20px; margin-bottom: 10px; border: 2px solid var(--carbon); background: #fff; }
+  .rwt-layer.plan { border-style: dashed; border-color: #8a9187; background: transparent; color: #5b6158; }
+  .rwt-layer.part { background: linear-gradient(90deg, rgba(197,250,120,.35), #fff 70%); }
+  .rwt-layer.top { background: var(--carbon); color: var(--paper); }
+  .rwt-layer.top .rwt-st.ok { color: var(--carbon); border-color: var(--lime); }
+  .rwt-layer b { font-family: Inter, sans-serif; font-size: 22px; font-weight: 900; }
+  .rwt-layer span.d { font-size: 20px; }
+  .rwt-deploy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .rwt-deploy div { height: 86px; box-sizing: border-box; padding: 10px 16px; border: 2px dashed #8a9187; color: #5b6158; display: flex; flex-direction: column; justify-content: space-between; }
+  .rwt-deploy div.ok { border: 2px solid var(--carbon); background: #fff; color: var(--carbon); }
+  .rwt-deploy b { font-size: 22px; font-weight: 900; }
+  .rwt-deploy small { font-size: 16px; }
+  .rwt-router { position: absolute; left: 120px; top: 0; width: 940px; height: 1080px; pointer-events: none; }
+  .rwt-renv { position: absolute; top: 570px; width: 44px; height: 30px; opacity: 0; }
+  .rwt-renv em { position: absolute; left: 50px; top: 2px; font-style: normal; font-size: 16px; font-weight: 900; white-space: nowrap; padding: 0 6px; }
+  .rwt-renv.pub { left: 480px; } .rwt-renv.pub em { background: var(--lime); }
+  .rwt-renv.sec { left: 480px; } .rwt-renv.sec em { background: var(--red); color: #fff; }
+  .is-on .rwt-renv.pub { animation: rwtRoutePub 4.4s 1.6s ease-in-out infinite; }
+  .is-on .rwt-renv.sec { animation: rwtRouteSec 4.4s 3.8s ease-in-out infinite; }
+  @keyframes rwtRoutePub { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 45% { opacity: 1; transform: translate(-260px, 80px); } 55%,100% { opacity: 0; transform: translate(-260px, 80px); } }
+  @keyframes rwtRouteSec { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 45% { opacity: 1; transform: translate(50px, 80px); } 55%,100% { opacity: 0; transform: translate(50px, 80px); } }
+  .rwt-demo-note { position: absolute; left: 120px; top: 806px; font-size: 18px; color: #5b6158; }
+  .rwt-demo-note b { color: var(--carbon); }
+
+  .rwt-poc { position: absolute; left: 1110px; top: 300px; width: 690px; border-collapse: collapse; font-size: 20px; }
+  .rwt-poc th { text-align: left; font-size: 17px; font-weight: 700; color: #6b7168; padding: 0 10px 8px; border-bottom: 2px solid var(--carbon); }
+  .rwt-poc td { padding: 0 10px; height: 47px; border-bottom: 1px solid #d3d8cf; vertical-align: middle; }
+  .rwt-poc td:first-child { font-weight: 800; }
+  .rwt-poc td:nth-child(2) { color: #5b6158; font-size: 18px; white-space: nowrap; }
+  .rwt-poc td small { display: inline; font-size: 16px; color: #5b6158; margin-left: 8px; white-space: nowrap; }
+  .rwt-poc tr.rwt-in { opacity: 0; }
+
+  .rwt-guards { position: absolute; left: 1110px; top: 786px; width: 690px; font-size: 18px; line-height: 1.5; color: #3a3f39; }
+  .rwt-guards b { font-size: 17px; color: var(--carbon); margin-right: 8px; }
+
+  .rwt-band { position: absolute; left: 0; right: 0; bottom: 0; height: 190px; background: var(--carbon); color: var(--paper); padding: 26px 120px 0; box-sizing: border-box; }
+  .rwt-band p { margin: 0; font-size: 21px; line-height: 1.5; color: #cfd5cb; max-width: 1680px; }
+  .rwt-band h5 { margin: 14px 0 0; font-size: 42px; font-weight: 900; line-height: 1.2; }
+  .rwt-band h5 em { font-style: normal; color: var(--lime); }
+  .rwt-band::before { content: ''; position: absolute; left: 120px; top: 0; width: 160px; height: 6px; background: var(--lime); }
+
+  /* 導覽 */
+  .rwt-nav { position: fixed; right: 18px; bottom: 14px; display: flex; gap: 6px; align-items: center; font: 600 13px Inter, sans-serif; color: #8a9187; z-index: 10; opacity: .35; transition: opacity .2s; }
+  .rwt-nav:hover { opacity: 1; }
+  .rwt-nav button { background: #222622; color: #e5e8e1; border: 0; padding: 6px 10px; cursor: pointer; font: inherit; }
+</style>
+</head>
+<body>
+<div class="rwt-root" id="rwtRoot">
+  <div class="rwt-stage" id="rwtStage">
+
+    <!-- ===================== 第 1 頁：系統流程 ===================== -->
+    <section class="rwt-slide rwt-dark rwt-s1" data-title="系統流程">
+      <div class="rwt-label rwt-in"><b>03</b>系統流程</div>
+      <div class="rwt-mark rwt-in"><span>03-1</span><strong>RE<i>:</i>WORK</strong></div>
+      <h1 class="rwt-h1 rwt-in" style="--d:.05s">From Inbox to <em>Decision</em></h1>
+      <h2 class="rwt-h2 rwt-in" style="--d:.15s">從一封信，到一個有根據的決定</h2>
+      <p class="rwt-lead rwt-in" style="--d:.25s">系統負責整理和核對，關鍵決定與寄出一律由人確認。</p>
+
+      <div class="rwt-example rwt-in" style="--d:.35s">
+        <div class="num">9<small>步</small></div>
+        <p>A 案實例：開啟 D-13 待簽報價 → 雙方用印<br><span>其中 4 步由人決定，1 步由系統檢查、人工寄出</span></p>
+      </div>
+
+      <div class="rwt-lanes">
+        <div class="rwt-lane sys"><b>系統</b></div>
+        <div class="rwt-lane hum"><b>人</b></div>
+        <div class="rwt-flow">
+          <svg viewBox="0 0 1600 400" width="1600" height="400"><path class="rwt-route" d="M114,83 L343,83 C457,83 457,317 571,317 C686,317 686,83 800,83 L1029,83 C1143,83 1143,317 1257,317 C1371,317 1371,83 1486,83"/></svg>
+          <div class="rwt-node" style="left:10px;top:0;--d:.3s"><span class="n">01</span><h3>收信歸組</h3><p>依單位、專案自動分組</p><span class="ev">附證據引用</span></div>
+          <div class="rwt-node" style="left:239px;top:0;--d:.5s"><span class="n">02</span><h3>核對</h3><p>版本比對、衝突偵測</p><span class="ev">附證據引用</span></div>
+          <div class="rwt-node hum" style="left:467px;top:234px;--d:.72s"><span class="n">03</span><h3>判斷決策</h3><p>選擇要簽回或採用的版本</p><span class="who">人工決定</span></div>
+          <div class="rwt-node" style="left:696px;top:0;--d:.92s"><span class="n">04</span><h3>起草回信</h3><p>帶入已確認的條件與待辦</p><span class="ev">附證據引用</span></div>
+          <div class="rwt-node" style="left:925px;top:0;--d:1.1s"><span class="n">05</span><h3>承諾檢查</h3><p>擋下未確認說法與內部資訊外洩</p><span class="ev">附證據引用</span></div>
+          <div class="rwt-node hum" style="left:1153px;top:234px;--d:1.32s"><span class="n">06</span><h3>確認寄出</h3><p>人按下才寄，系統不自行寄信</p><span class="who">人工決定</span></div>
+          <div class="rwt-node" style="left:1382px;top:0;--d:1.55s"><span class="n">07</span><h3>跟進追蹤</h3><p>只關閉有證據的事項</p><span class="ev">附證據引用</span></div>
+          <svg class="rwt-env" viewBox="0 0 46 32"><rect x="1" y="1" width="44" height="30" fill="#C5FA78" stroke="#141614" stroke-width="2"/><path d="M1 1 L23 18 L45 1" fill="none" stroke="#141614" stroke-width="2"/></svg>
+        </div>
+      </div>
+
+      <div class="rwt-data rwt-in" style="--d:1.7s">
+        <b>資料流｜搜尋與問答</b>
+        <div class="rwt-chips">
+          <span class="rwt-dot"></span>
+          <span class="rwt-chip">信件＋附件</span>
+          <span class="rwt-chip">切成段落<small>信件 62 段・附件 127 段</small></span>
+          <span class="rwt-chip ai">語意向量<small>AI 模型｜bge-m3</small></span>
+          <span class="rwt-chip">D1＋Vectorize<small>雲端資料庫與向量索引</small></span>
+          <span class="rwt-chip">語意搜尋</span>
+          <span class="rwt-chip ai">AI 問答<small>AI 模型｜gpt-oss-20b，只依引用段落</small></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 第 2 頁：目前架構 ===================== -->
+    <section class="rwt-slide rwt-light rwt-s2" data-title="目前架構">
+      <div class="rwt-label rwt-in"><b>03</b>技術架構・已實作</div>
+      <div class="rwt-mark rwt-in"><span>03-2</span><strong>RE<i>:</i>WORK</strong></div>
+      <h1 class="rwt-h1 rwt-in" style="--d:.05s">Built on the <em>Edge</em></h1>
+      <h2 class="rwt-h2 rwt-in" style="--d:.15s">資料在雲端資料庫，不是專案裡的檔案</h2>
+      <div class="rwt-tag rwt-in" style="--d:.25s">示範環境・資料為模擬</div>
+
+      <div class="rwt-arch">
+        <svg viewBox="0 0 1000 560" width="1000" height="560">
+          <defs><marker id="rwtArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141614"/></marker></defs>
+          <path class="ln" d="M260,115 H336"/>
+          <path class="ln" d="M130,210 V256"/>
+          <path class="ln" d="M600,92 H676"/>
+          <path class="ln" d="M600,205 H676"/>
+          <path class="ln" d="M600,318 H676"/>
+          <path class="ln" d="M600,431 H676"/>
+        </svg>
+        <div class="rwt-box rwt-in" style="left:0;top:40px;width:260px;height:170px;--d:.3s"><h4><small>FRONTEND</small>使用者介面</h4><p>React 工作站<br>雲端失敗時自動改用本機資料</p></div>
+        <div class="rwt-box rule rwt-in" style="left:0;top:260px;width:260px;height:224px;--d:.4s"><h4><small>RULE ENGINE</small>證據規則引擎</h4><p>版本比對・承諾檢查・跟進狀態<br>規則運算，每個結論附原文引用</p></div>
+        <div class="rwt-box rwt-in" style="left:340px;top:40px;width:260px;height:444px;--d:.5s">
+          <h4><small>CLOUDFLARE WORKER</small>網站＋API<br>同一服務</h4>
+          <ul class="rwt-route-list"><li><code>/api/mails</code> 讀信</li><li><code>/api/search</code> 語意搜尋</li><li><code>/api/ask</code> 搜尋問答</li></ul>
+          <div class="rwt-guard"><b>伺服器查核</b><br>引用編號與數字都要對得上原文，否則不顯示回答</div>
+        </div>
+        <div class="rwt-box rwt-in" style="left:680px;top:40px;width:320px;height:105px;--d:.6s"><h4><small>D1 DATABASE</small>雲端資料庫</h4><p>33 封信件・189 段內容</p></div>
+        <div class="rwt-box rwt-in" style="left:680px;top:153px;width:320px;height:105px;--d:.68s"><h4><small>VECTORIZE</small>語意向量索引</h4><p>189 個 1024 維向量</p></div>
+        <div class="rwt-box ai rwt-in" style="left:680px;top:266px;width:320px;height:105px;--d:.76s"><h4><small>WORKERS AI・bge-m3</small>語意向量模型</h4><p>跨中、英、日文比對意思</p></div>
+        <div class="rwt-box ai rwt-in" style="left:680px;top:379px;width:320px;height:105px;--d:.84s"><h4><small>WORKERS AI・gpt-oss-20b</small>搜尋問答模型</h4><p>只依取回段落回答，約 1–5 秒</p></div>
+        <span class="rwt-ms" style="left:1014px;top:302px;--d:1.4s">205 ms</span>
+        <span class="rwt-ms" style="left:1014px;top:189px;--d:1.9s">58 ms</span>
+        <span class="rwt-ms" style="left:1014px;top:76px;--d:2.4s">173 ms</span>
+        <span class="rwt-probe"></span>
+        <p style="position:absolute;left:0;top:510px;margin:0;font-size:19px;color:#5b6158">● 黃綠標籤＝一次語意搜尋各段的伺服器端耗時（中位數）</p>
+      </div>
+
+      <div class="rwt-stats">
+        <div class="rwt-stat rwt-in" style="--d:.5s"><div class="v"><span data-count="441">441</span><small>ms</small></div><p>一次語意搜尋<span>伺服器端中位數，5 題 × 2 次</span></p></div>
+        <div class="rwt-stat rwt-in" style="--d:.6s"><div class="v"><span data-count="189">189</span><small>段</small></div><p>可搜尋的內容段落<span>信件 62 段＋附件 127 段</span></p></div>
+        <div class="rwt-stat rwt-in" style="--d:.7s"><div class="v"><span data-count="33">33</span><small>封</small></div><p>模擬信件<span>存在 D1 雲端資料庫，開站即時讀取</span></p></div>
+        <div class="rwt-stat rwt-in" style="--d:.8s"><div class="v"><span data-count="248">248</span><small>筆</small></div><p>證據引用<span>程式自動確認都找得到原文</span></p></div>
+        <div class="rwt-stat rwt-in" style="--d:.9s"><div class="v"><span data-count="35">35</span><small>項</small></div><p>端對端自動驗收<span>三個案例從頭操作到尾</span></p></div>
+      </div>
+
+      <div class="rwt-foot rwt-in" style="--d:1s">技術組成：React 18・TypeScript・Vite・Cloudflare Workers・D1・Vectorize・Workers AI　｜　實測日期 2026/12/06</div>
+    </section>
+
+    <!-- ===================== 第 3 頁：未來規劃（含資安） ===================== -->
+    <section class="rwt-slide rwt-light rwt-s3" data-title="部署策略與資安">
+      <div class="rwt-label rwt-in"><b>03</b>部署策略與資安</div>
+      <div class="rwt-mark rwt-in"><span>03-3</span><strong>RE<i>:</i>WORK</strong></div>
+      <h1 class="rwt-h1 rwt-in" style="--d:.05s">Your Data, Your <em>Control</em></h1>
+      <h2 class="rwt-h2 rwt-in" style="--d:.15s">用 AI，不必交出資料控制權</h2>
+      <div class="rwt-legend rwt-in" style="--d:.25s"><span><i class="rwt-st ok">已實作</i></span><span><i class="rwt-st part">部分</i></span><span><i class="rwt-st plan">規劃中</i></span></div>
+
+      <div class="rwt-stack">
+        <div class="rwt-layer top rwt-in" style="--d:.3s"><b>RE:WORK Workspace</b><span class="d">使用者操作介面</span><i class="rwt-st ok">已實作</i></div>
+        <div class="rwt-layer rwt-in" style="--d:.42s"><b>Core Engine</b><span class="d">郵件理解・商務分析・決策追蹤（規則＋證據引用）</span><i class="rwt-st ok">已實作</i></div>
+        <div class="rwt-layer part rwt-in" style="--d:.54s"><b>Security &amp; Governance</b><span class="d">權限檢查・敏感資訊處理・資料分類</span><i class="rwt-st part">部分</i></div>
+        <div class="rwt-layer plan rwt-in" style="--d:.66s"><b>Model Gateway</b><span class="d">統一模型介接與路由</span><i class="rwt-st plan">規劃中</i></div>
+        <div class="rwt-deploy rwt-in" style="--d:.78s">
+          <div class="ok"><b>雲端 API</b><small>已用於語意搜尋與搜尋問答</small></div>
+          <div><b>私有雲</b><small>規劃中</small></div>
+          <div><b>地端模型</b><small>規劃中</small></div>
+        </div>
+      </div>
+      <div class="rwt-router">
+        <span class="rwt-renv pub"><svg viewBox="0 0 44 30" width="44" height="30"><rect x="1" y="1" width="42" height="28" fill="#fff" stroke="#141614" stroke-width="2"/><path d="M1 1 L22 17 L43 1" fill="none" stroke="#141614" stroke-width="2"/></svg><em>一般</em></span>
+        <span class="rwt-renv sec"><svg viewBox="0 0 44 30" width="44" height="30"><rect x="1" y="1" width="42" height="28" fill="#141614" stroke="#141614" stroke-width="2"/><path d="M1 1 L22 17 L43 1" fill="none" stroke="#E53935" stroke-width="2"/></svg><em>機密</em></span>
+      </div>
+      <p class="rwt-demo-note rwt-in" style="--d:1s"><b>機密等級自動路由（概念展示）：</b>一般信件走雲端 API，標示機密的信件改走私有雲或地端模型。</p>
+
+      <table class="rwt-poc">
+        <thead><tr class="rwt-in" style="--d:.3s"><th>建構項目</th><th>現階段 PoC</th><th>目前狀態</th></tr></thead>
+        <tbody>
+          <tr class="rwt-in" style="--d:.38s"><td>雲端 API 模型</td><td>可優先採用</td><td><i class="rwt-st ok">已採用</i><small>語意搜尋、搜尋問答</small></td></tr>
+          <tr class="rwt-in" style="--d:.44s"><td>API 金鑰後端管理</td><td>必須</td><td><i class="rwt-st ok">已做到</i><small>金鑰只存在伺服器端</small></td></tr>
+          <tr class="rwt-in" style="--d:.5s"><td>虛構測試資料</td><td>必須</td><td><i class="rwt-st ok">已做到</i></td></tr>
+          <tr class="rwt-in" style="--d:.56s"><td>模型供應商資料政策確認</td><td>必須</td><td><i class="rwt-st todo">待確認</i></td></tr>
+          <tr class="rwt-in" style="--d:.62s"><td>傳輸資料最小化</td><td>優先實作</td><td><i class="rwt-st part">部分</i><small>問答只送出取回的段落</small></td></tr>
+          <tr class="rwt-in" style="--d:.68s"><td>統一模型介接層</td><td>建議預留</td><td><i class="rwt-st plan">規劃中</i></td></tr>
+          <tr class="rwt-in" style="--d:.74s"><td>多模型切換</td><td>非必要</td><td><i class="rwt-st plan">規劃中</i></td></tr>
+          <tr class="rwt-in" style="--d:.8s"><td>地端模型部署</td><td>非必要</td><td><i class="rwt-st plan">規劃中</i></td></tr>
+          <tr class="rwt-in" style="--d:.86s"><td>機密等級自動路由</td><td>可做概念展示</td><td><i class="rwt-st demo">概念展示</i></td></tr>
+        </tbody>
+      </table>
+      <div class="rwt-guards rwt-in" style="--d:1s"><b>正式版補上的防護</b>公司帳號單一登入・由伺服器控管權限，看不到的資料不送出・API 每次請求驗證身分・信件內容只當資料、不當指令・送進模型前遮蔽個資・操作稽核紀錄</div>
+
+      <div class="rwt-band rwt-in" style="--d:1.1s">
+        <p>現階段 RE:WORK 採用雲端 LLM API 進行概念驗證，以加速產品開發及核心功能測試。考量企業郵件涉及商業機密，我們未來規劃將模型介接與核心商務邏輯分離，依照企業的資安政策及資料機密程度，評估雲端 API、私有雲或地端模型等不同部署方式。</p>
+        <h5>我們希望企業不需要為了使用 AI，而犧牲對<em>自身資料的控制權</em>。</h5>
+      </div>
+    </section>
+
+  </div>
+  <div class="rwt-nav"><button id="rwtPrev" aria-label="上一頁">‹</button><span id="rwtPage">1 / 3</span><button id="rwtNext" aria-label="下一頁">›</button><button id="rwtFull">全螢幕 F</button></div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('rwtRoot');
+  var stage = document.getElementById('rwtStage');
+  var slides = Array.prototype.slice.call(stage.querySelectorAll('.rwt-slide'));
+  var page = document.getElementById('rwtPage');
+  var idx = 0, timers = [];
+
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = 'scale(' + s + ') translate(-50%, -50%)';
+  }
+
+  function clearTimers() { timers.forEach(function (t) { cancelAnimationFrame(t); }); timers = []; }
+
+  function countUp(slide) {
+    slide.querySelectorAll('[data-count]').forEach(function (el) {
+      var to = +el.getAttribute('data-count'), t0 = performance.now(), dur = 800, delay = 400;
+      el.textContent = '0';
+      function tick(now) {
+        var p = Math.min(1, Math.max(0, (now - t0 - delay) / dur));
+        el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) timers.push(requestAnimationFrame(tick));
+      }
+      timers.push(requestAnimationFrame(tick));
+    });
+  }
+
+  function show(n) {
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    clearTimers();
+    slides.forEach(function (s, i) {
+      s.classList.remove('is-on');
+      if (i === idx) { void s.offsetWidth; s.classList.add('is-on'); countUp(s); }
+    });
+    page.textContent = (idx + 1) + ' / ' + slides.length;
+    if (location.hash !== '#' + (idx + 1)) history.replaceState(null, '', '#' + (idx + 1));
+  }
+
+  function full() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    else document.exitFullscreen && document.exitFullscreen();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { e.preventDefault(); show(idx + 1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { e.preventDefault(); show(idx - 1); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'f' || k === 'F') full();
+    else if (k === 'p' || k === 'P') root.classList.toggle('is-paused');
+    else if (k === 'r' || k === 'R') show(idx);
+  });
+  document.getElementById('rwtPrev').onclick = function () { show(idx - 1); };
+  document.getElementById('rwtNext').onclick = function () { show(idx + 1); };
+  document.getElementById('rwtFull').onclick = full;
+  window.addEventListener('resize', fit);
+  fit();
+  var h = parseInt(location.hash.slice(1), 10);
+  show(isNaN(h) ? 0 : h - 1);
+})();
+</script>
+</body>
+</html>

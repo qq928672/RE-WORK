@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { aLaterMails } from './data';
+import { aLaterMails, attachments, mailsOf } from './data';
+import type { GuideView } from './guidePanel';
 import { lit, SourceTrace, type Fact } from './tools';
 import { makeLog, useRole, useStore, type AState, type Issue, type Plan } from './store';
 import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
@@ -668,4 +669,61 @@ export function AAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
       <FollowList items={follow} c="A" />
     </div>
   );
+}
+
+// ---------------- 情境進度面板（新版） ----------------
+const A_CLOSED = ['已確認', '已完成', '有效'];
+/** 進度面板的階段、每步成果、關鍵指標與完成總結；數字皆由目前狀態與資料計算 */
+export function aGuideView(s: AState): GuideView {
+  const mails = mailsOf('A');
+  const groups = new Set(mails.map((m) => m.group)).size;
+  const atts = attachments.filter((a) => a.case === 'A' && a.mailId && mails.some((m) => m.id === a.mailId)).length;
+  const plan = s.decision.plan ? PLAN_LABEL[s.decision.plan].split(' ')[0] : '';
+  const follow = aFollow(s);
+  const open = follow.filter((f) => !A_CLOSED.includes(f.status)).length;
+  const issues = s.check?.issues.length;
+  const offPlan = s.decision.plan && s.decision.plan !== 'v3';
+  return {
+    title: 'A 防詐模組報價簽回',
+    phases: [{ name: '讀懂與核對', size: 4 }, { name: '決策與起草', size: 3 }, { name: '把關與寄出', size: 2 }],
+    shorts: ['開啟 D-13', '簽回前核對', '核對決議', '比對差異', '儲存簽回', '確認簽回', '產生簽回信', '檢查寄信', '回放 D-15'],
+    outcomes: [
+      `${mails.length} 封信依 ${groups} 個單位歸組`,
+      '一頁摘要・V3 對決議逐項核對',
+      '上限 NT$390,000 原文已核對',
+      'V1 不符驗收・V2 超限・V3 符合',
+      `草案：${plan || '—'}（未確認）`,
+      `已確認簽回 ${plan}`,
+      `列出 ${A_MAIL_ITEMS.length} 項待辦附負責人`,
+      '檢查通過・已寄出 D-14',
+      '雙方用印・其餘持續追蹤',
+    ],
+    detail: [
+      { ai: `把 ${mails.length} 封往來信依單位歸組，標出 D-13 是這次簽回的入口。`, you: '開啟 D-13，確認供應商送來的是 V3 正式報價。' },
+      { ai: `讀完 ${mails.length} 封信與附件，整理版本沿革，逐項比對 V3 與 12/3 決議。`, you: '按「簽回前核對」，看一頁摘要的結論。' },
+      { ai: '把摘要中的金額上限連回決議原文 D-F12，並反白該句。', you: '點證據，親自確認「NT$390,000 為上限」。' },
+      { ai: '並排 V1／V2／V3 的金額、範圍與資安驗收符合度。', you: '比較三版，判斷哪一版符合決議。' },
+      { ai: '帶入所選版本的金額與條件，保留尚未確認的事項。', you: '選擇要簽回的版本、填寫理由後儲存草案。' },
+      { ai: '標出與決議不一致之處；簽回後仍追蹤用印與正式導入。', you: '由你按下確認，才算核准簽回版本。' },
+      { ai: `依決議與報價單列出已確認條件與 ${A_MAIL_ITEMS.length} 項待辦（負責人／期限）。`, you: '檢查簽回信內容，必要時修改。' },
+      { ai: '擋下「滿足打詐專法」「1/8 正式上線」等未確認說法，也防止內部預算外洩。', you: '檢查通過後，由你確認模擬寄送。' },
+      { ai: '只關閉「回傳雙方簽章版」，演練、資料核准與上線繼續追蹤。', you: '看還有哪些事項未結、下一步找誰。' },
+    ],
+    kpis: [
+      (s.seenPlans || s.briefReady)
+        ? { label: '不符決議的報價', value: '2', unit: '版', tone: s.decision.status === 'confirmed' && !offPlan ? 'good' : 'warn' }
+        : { label: '不符決議的報價', idle: '核對後顯示' },
+      issues === undefined ? { label: '寄出前風險承諾', idle: '檢查後顯示' } : { label: '寄出前風險承諾', value: String(issues), unit: '項', tone: issues ? 'warn' : 'good' },
+      { label: '未結跟進事項', value: String(open), unit: '項', tone: s.simFinal ? 'good' : 'plain' },
+    ],
+    summary: {
+      headline: '雙方用印完成・其餘持續追蹤',
+      stats: [
+        { value: `${mails.length}＋${atts}`, label: '封往來' },
+        { value: '3', label: '版報價比對' },
+        { value: String(A_MAIL_ITEMS.length), label: '項待辦附註' },
+        { value: `${follow.length - open}/${follow.length}`, label: '跟進已結案' },
+      ],
+    },
+  };
 }

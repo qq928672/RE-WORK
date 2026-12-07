@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>情境進度列｜優化模擬版（B 濾芯採購變更）</title>
+<style>
+  /* 色彩與網站 src/styles.css 一致：萊姆綠強調、完成＝綠、AI／人工／模擬沿用 actor-tag 配色、深色面板＝AI 工作區色 */
+  :root {
+    --ink: #1b1d1a; --muted: #6b6f68; --faint: #a3a69e; --line: #dcdcd3; --line-soft: #ebebe4; --paper: #f6f6f1; --white: #fff; --chip: #f8f8f4;
+    --lime: #c9f26b; --lime-deep: #a8d93f; --lime-soft: #eef8d8; --dark: #161a16;
+    --green: #2f7a32; --green-soft: #def0d6; --red: #b4372b; --red-soft: #f7e0dc;
+    --ai: #234a7a; --ai-soft: #e3ecf7; --human: #7a4a08; --human-soft: #fbead2; --sim: #5b4ab0; --sim-soft: #ebe7fb;
+    --hair: rgba(27, 29, 26, .08); --shadow: 0 1px 2px rgba(27, 29, 26, .04), 0 6px 18px rgba(27, 29, 26, .05);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    color: var(--ink); font-size: 14px; line-height: 1.5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); padding: 28px; }
+  .note { max-width: 1280px; margin: 0 auto 14px; color: var(--muted); font-size: 13px; }
+  .note b { color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  .panel { max-width: 1280px; margin: 0 auto; background: var(--white); border: 1px solid var(--hair); border-radius: 16px; padding: 18px 20px 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 16px; }
+
+  /* ---------- 第一列：標題＋整體進度＋分工｜三個關鍵指標 ---------- */
+  .head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px; }
+  .who-what { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  @property --p { syntax: '<number>'; inherits: false; initial-value: 0; }
+  .ring { --p: 0; width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: conic-gradient(var(--lime-deep) calc(var(--p) * 1%), #ececE6 0); transition: --p .8s var(--ease); }
+  .ring b { width: 36px; height: 36px; border-radius: 50%; background: var(--white); display: grid; place-items: center; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ttl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ttl .k { font-size: 12px; color: var(--muted); }
+  .ttl .v { font-size: 17px; font-weight: 800; white-space: nowrap; }
+  .ttl .v small { font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .split { display: flex; gap: 6px; margin-left: 8px; }
+  .split span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--chip); border: 1px solid var(--hair); color: var(--muted); white-space: nowrap; }
+  .split span b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot.ai { background: #7fa3d1; } .dot.human { background: #dca45a; } .dot.sim { background: #a294e3; }
+
+  .kpis { display: grid; grid-template-columns: repeat(3, 132px); gap: 8px; }
+  .kpi { position: relative; border: 1px solid var(--hair); border-radius: 12px; padding: 8px 12px 8px 14px; background: var(--white); display: flex; flex-direction: column; gap: 1px; transition: background .5s, border-color .5s; overflow: hidden; }
+  .kpi::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--line); transition: background .5s; }
+  .kpi .k { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .kpi .v { font-size: 20px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kpi .v small { font-size: 12px; font-weight: 600; color: var(--faint); margin-left: 4px; }
+  .kpi.idle .v { color: #c4c6be; font-size: 13px; font-weight: 700; padding: 4px 0 2px; }
+  .kpi.warn { background: #fdf3f1; border-color: rgba(180, 55, 43, .2); } .kpi.warn::before { background: var(--red); } .kpi.warn .v { color: var(--red); }
+  .kpi.good { background: #f2f9ef; border-color: rgba(47, 122, 50, .2); } .kpi.good::before { background: var(--green); } .kpi.good .v { color: var(--green); }
+  .kpi.flash { animation: kflash .7s var(--ease); }
+  @keyframes kflash { 0% { transform: scale(1); } 35% { transform: scale(1.06); box-shadow: 0 0 0 4px rgba(168, 217, 63, .25); } 100% { transform: scale(1); } }
+
+  /* ---------- 第二列：三階段，每階段一組步驟 ---------- */
+  .phases { display: grid; grid-template-columns: 3fr 2fr 2fr; gap: 10px; }
+  .phase { border-radius: 14px; padding: 10px; background: var(--chip); border: 1px solid var(--hair); transition: background .4s, border-color .4s; }
+  .phase.on { background: #fbfdf5; border-color: rgba(168, 217, 63, .55); }
+  .phase.ok { background: #f6fbf3; }
+  .ph-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 0 4px 8px; }
+  .ph-name { font-size: 13px; font-weight: 800; white-space: nowrap; color: var(--muted); }
+  .phase.on .ph-name, .phase.ok .ph-name { color: var(--ink); }
+  .ph-bar { height: 4px; border-radius: 2px; background: #e8e8e1; overflow: hidden; }
+  .ph-bar i { display: block; height: 100%; width: 0; background: var(--lime-deep); border-radius: 2px; transition: width .7s var(--ease); }
+  .phase.ok .ph-bar i { background: var(--green); }
+  .ph-n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .phase.ok .ph-n { color: var(--green); font-weight: 700; }
+  .ph-steps { display: grid; gap: 8px; }
+
+  .step { position: relative; display: grid; grid-template-rows: auto auto 1fr; gap: 6px; min-height: 104px; padding: 10px 12px; border-radius: 10px; background: var(--white); border: 1px solid var(--hair); cursor: pointer; text-align: left; font: inherit; color: inherit;
+    transition: border-color .3s, box-shadow .3s, transform .3s var(--ease); }
+  .step:hover { border-color: var(--lime-deep); transform: translateY(-1px); }
+  .s-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .n { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #ecece6; color: var(--faint); transition: background .3s, color .3s; }
+  .s-name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tag { justify-self: start; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 4px; white-space: nowrap; }
+  .tag.ai { background: var(--ai-soft); color: var(--ai); } .tag.human { background: var(--human-soft); color: var(--human); } .tag.sim { background: var(--sim-soft); color: var(--sim); }
+  .s-out { align-self: stretch; font-size: 12px; line-height: 1.45; color: var(--faint); padding-top: 7px; border-top: 1px dashed var(--line-soft); }
+
+  .step.todo .s-name { color: var(--muted); }
+  .step.todo .tag { opacity: .7; }
+  .step.now { border-color: var(--lime-deep); box-shadow: 0 0 0 3px rgba(168, 217, 63, .22); background: #fbfdf5; }
+  .step.now .n { background: var(--ink); color: var(--lime); animation: ping 1.8s ease infinite; }
+  .step.now .s-out { color: var(--ink); border-top-color: rgba(168, 217, 63, .5); }
+  @keyframes ping { 0%, 100% { box-shadow: 0 0 0 0 rgba(168, 217, 63, .7); } 60% { box-shadow: 0 0 0 6px rgba(168, 217, 63, 0); } }
+  .dots::after { content: '…'; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; overflow: hidden; vertical-align: bottom; }
+  @keyframes dots { 0% { width: 0; } 100% { width: 1.2em; } }
+  .step.done .n { background: var(--green); color: #fff; }
+  .step.done .s-name { color: var(--green); }
+  .step.done .s-out { color: var(--ink); border-top-color: rgba(47, 122, 50, .18); }
+  .s-out b { color: var(--green); }
+  .s-out b.r { color: var(--red); }
+  .step.just .n { animation: pop .5s var(--ease); }
+  .step.just .s-out { animation: rise .5s var(--ease); }
+  @keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes rise { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+
+  /* ---------- 第三列：目前步驟（深色，聚光燈焦點） ---------- */
+  .now-card { display: grid; grid-template-columns: 240px 1fr 1fr 168px; border-radius: 14px; background: var(--dark); color: #f2f2ea; overflow: hidden; box-shadow: 0 8px 24px rgba(22, 26, 22, .18); min-height: 112px; }
+  .now-card > div { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 14px 18px; }
+  .now-card > div + div { border-left: 1px solid rgba(255, 255, 255, .08); }
+  .pill { background: var(--lime); color: var(--ink); font-size: 11.5px; font-weight: 800; padding: 1px 10px; border-radius: 999px; }
+  .now-card .big { font-size: 18px; font-weight: 800; color: #fff; line-height: 1.3; }
+  .now-card .lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #9ea39a; letter-spacing: .04em; }
+  .now-card .lbl svg { width: 14px; height: 14px; }
+  .now-card p { margin: 0; font-size: 14px; color: #e9ebe4; line-height: 1.55; max-width: 34ch; }
+  .now-card .tag.ai { background: rgba(127, 163, 209, .2); color: #bcd3f0; }
+  .now-card .tag.human { background: rgba(220, 164, 90, .2); color: #f2cb8f; }
+  .now-card .tag.sim { background: rgba(162, 148, 227, .22); color: #cdc4f6; }
+  .now-card .act { background: rgba(255, 255, 255, .03); }
+  .go { background: var(--lime); color: var(--ink); border: 1px solid var(--lime-deep); border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 0 var(--lime-deep); transition: background .2s, transform .1s; }
+  .go:hover { background: #d6f78a; }
+  .go:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--lime-deep); }
+  .act small { font-size: 11px; color: #8e9389; }
+  .swap { animation: swap .45s var(--ease); }
+  @keyframes swap { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: none; } }
+
+  /* 完成總結（取代目前步驟卡的位置） */
+  .done-card { display: grid; grid-template-columns: 240px repeat(5, 1fr); border-radius: 14px; background: var(--dark); color: #f2f2ea; overflow: hidden; min-height: 112px; box-shadow: 0 8px 24px rgba(22, 26, 22, .18); }
+  .done-card > div { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; padding: 14px 12px; }
+  .done-card > div + div { border-left: 1px solid rgba(255, 255, 255, .08); }
+  .done-card .big { font-size: 17px; font-weight: 800; color: #fff; }
+  .done-card b { font-size: 24px; color: var(--lime); font-variant-numeric: tabular-nums; }
+  .done-card span { font-size: 12px; color: #b9bdb4; }
+  .done-card .pill { color: var(--ink); font-size: 11.5px; }
+
+  /* 模擬操作（不屬於設計本身） */
+  .sim-ctl { max-width: 1280px; margin: 18px auto 0; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+  .sim-ctl button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--white); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+  .sim-ctl button.primary { background: var(--lime); border-color: var(--lime-deep); }
+  .sim-ctl label { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  /* 聚光燈預覽：之後接網站既有的自動演示引擎 */
+  .spot-on .panel > * { transition: opacity .4s, filter .4s; }
+  .spot-on .panel > :not(.spot) { opacity: .35; filter: saturate(.6); }
+  .spot-on .panel .spot { position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--lime), 0 10px 30px rgba(22, 26, 22, .3); }
+
+  @media (max-width: 1100px) {
+    .head { grid-template-columns: 1fr; } .split { display: none; }
+    .phases { grid-template-columns: 1fr; }
+    .now-card, .done-card { grid-template-columns: 1fr; } .now-card > div + div, .done-card > div + div { border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
+  }
+</style>
+</head>
+<body>
+<p class="note"><b>模擬版本</b>：只示範「情境進度」面板，以 B 濾芯採購變更為例。數字取自示範資料；用下方「模擬操作」推進步驟，或打開聚光燈預覽搭配效果。</p>
+
+<section class="panel" id="panel" aria-label="情境進度">
+  <div class="head" data-spot="head">
+    <div class="who-what">
+      <div class="ring" id="ring"><b id="pct">0%</b></div>
+      <div class="ttl"><span class="k">情境進度</span><span class="v">B 濾芯採購變更<small id="cnt">0 / 7 步</small></span></div>
+      <div class="split" id="split"></div>
+    </div>
+    <div class="kpis" data-spot="kpis">
+      <div class="kpi idle" id="k1"><span class="k">發現衝突</span><span class="v">版本比對後顯示</span></div>
+      <div class="kpi idle" id="k2"><span class="k">寄出前風險承諾</span><span class="v">檢查後顯示</span></div>
+      <div class="kpi" id="k3"><span class="k">未結跟進事項</span><span class="v">7<small>項</small></span></div>
+    </div>
+  </div>
+
+  <div class="phases" id="phases" data-spot="phases"></div>
+
+  <div id="stage"></div>
+</section>
+
+<div class="sim-ctl">模擬操作：
+  <button id="prev">← 上一步</button>
+  <button id="next" class="primary">下一步 →</button>
+  <button id="play">▶ 自動播放</button>
+  <button id="reset">重置</button>
+  <label><input type="checkbox" id="spot" /> 聚光燈預覽</label>
+</div>
+
+<script>
+  const PHASES = ['讀懂與核對', '回覆與把關', '寄出與追蹤'];
+  const STEPS = [
+    { name: '開啟 B-10 詢問', actor: 'human', phase: 0, out: '串起 <b>12 封信＋12 份附件</b>', ai: '依採購單號 PO-261125-07 關聯全部往來信件與附件。', you: '確認這封詢問：能否照 Q2 更新工單？' },
+    { name: '版本比對', actor: 'ai', phase: 0, out: '4 版並列・<b class="r">2 個衝突</b>', ai: '並列 R0／R1／Q2／R2，標出倉別與加急費的差異。', you: '看衝突卡，判斷哪一版才是協商依據。' },
+    { name: '回到附件來源', actor: 'human', phase: 0, out: '<b>G6 桃園二倉</b>・<b>C10 NT$3,600</b>', ai: '把衝突數字連回 Excel 原始儲存格。', you: '點證據開到 G6／C10，親自確認來源。' },
+    { name: '產生回覆草稿', actor: 'ai', phase: 1, out: '依 R2 起草・<b>內部上限未寫入</b>', ai: '依 R2 產生給何文珊的可編輯草稿。', you: '檢查語氣與內容，必要時修改。' },
+    { name: '承諾檢查', actor: 'ai', phase: 1, out: '違規承諾 <b>0</b>・資訊外洩 <b>0</b>', ai: '比對草稿與財務／主管證據，抓過度承諾與內部資訊外洩。', you: '看檢查結果；有紅燈就退回修改。' },
+    { name: '確認模擬寄送', actor: 'human', phase: 2, out: '已寄出・備份附 <b>10 份來源</b>', ai: '寄件前再列一次要點與來源清單。', you: '由人按下寄送（示範環境不會真的寄出）。' },
+    { name: '回放 B-SIM-01', actor: 'sim', phase: 2, out: '倉別 <b>已確認</b>・R0 仍有效', ai: '只更新供應商有回覆的項目，其他維持追蹤。', you: '看哪些事項還沒結案、下一步找誰。' },
+  ];
+  const LABEL = { ai: 'AI 自動', human: '人工決定', sim: '模擬回信' };
+  const ICON = {
+    ai: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5l1.6 4.2 4.4 1.3-4.4 1.3L8 12.5 6.4 8.3 2 7l4.4-1.3z"/></svg>',
+    you: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.5 14c.8-2.8 3-4.2 5.5-4.2s4.7 1.4 5.5 4.2"/></svg>',
+  };
+  const $ = (id) => document.getElementById(id);
+  let done = 0, timer = null;
+
+  function setKpi(id, html, cls) {
+    const el = $(id), v = el.querySelector('.v');
+    const same = v.innerHTML === html && el.classList.contains(cls || 'kpi');
+    el.className = 'kpi ' + cls;
+    if (same) return;
+    v.innerHTML = html; void el.offsetWidth; el.classList.add('flash');
+  }
+
+  function render(prev) {
+    const N = STEPS.length, pct = Math.round((done / N) * 100);
+    $('ring').style.setProperty('--p', pct); $('pct').textContent = pct + '%';
+    $('cnt').textContent = `${done} / ${N} 步`;
+
+    const tally = (a) => `${STEPS.filter((s, i) => s.actor === a && i < done).length}/${STEPS.filter((s) => s.actor === a).length}`;
+    $('split').innerHTML = ['ai', 'human', 'sim'].map((a) => `<span><i class="dot ${a}"></i>${LABEL[a]} <b>${tally(a)}</b></span>`).join('');
+
+    $('phases').innerHTML = PHASES.map((p, pi) => {
+      const idx = STEPS.map((s, i) => [s, i]).filter(([s]) => s.phase === pi);
+      const d = idx.filter(([, i]) => i < done).length, all = idx.length;
+      const st = d === all ? 'ok' : idx.some(([, i]) => i === done) ? 'on' : '';
+      return `<div class="phase ${st}">
+        <div class="ph-head"><span class="ph-name">${'①②③'[pi]} ${p}</span><span class="ph-bar"><i style="width:${(d / all) * 100}%"></i></span><span class="ph-n">${d === all ? '✓ 完成' : `${d} / ${all}`}</span></div>
+        <div class="ph-steps" style="grid-template-columns:repeat(${all}, minmax(0,1fr))">${idx.map(([s, i]) => {
+          const cls = i < done ? 'done' : i === done ? 'now' : 'todo';
+          const out = i < done ? s.out : i === done ? '<span class="dots">進行中</span>' : '等待前一步';
+          return `<button class="step ${cls} ${i === done - 1 && prev < done ? 'just' : ''}" data-i="${i}" title="${s.name}" data-spot="step-${i + 1}">
+            <span class="s-top"><span class="n">${i < done ? '✓' : i + 1}</span><span class="s-name">${s.name}</span></span>
+            <span class="tag ${s.actor}">${LABEL[s.actor]}</span>
+            <span class="s-out">${out}</span></button>`;
+        }).join('')}</div></div>`;
+    }).join('');
+    document.querySelectorAll('.step').forEach((el) => (el.onclick = () => { stop(); const p = done; done = Number(el.dataset.i); render(p); }));
+
+    const stage = $('stage');
+    if (done < N) {
+      const s = STEPS[done];
+      stage.className = 'now-card spot';
+      stage.innerHTML = `
+        <div><span class="pill">下一步・第 ${done + 1} 步</span><span class="big">${s.name}</span><span class="tag ${s.actor}">${LABEL[s.actor]}</span></div>
+        <div><span class="lbl">${ICON.ai}AI 會做什麼</span><p>${s.ai}</p></div>
+        <div><span class="lbl">${ICON.you}需要你做什麼</span><p>${s.you}</p></div>
+        <div class="act"><button class="go" id="go">帶我去 →</button><small>聚光燈會帶你到操作位置</small></div>`;
+      $('go').onclick = () => { stop(); next(); };
+    } else {
+      stage.className = 'done-card spot';
+      stage.innerHTML = `
+        <div><span class="pill">情境完成</span><span class="big">供應商只確認倉別<br>其餘持續追蹤</span></div>
+        <div><b>24</b><span>封信件與附件<br>自動串聯</span></div>
+        <div><b>2</b><span>個版本衝突<br>被找出</span></div>
+        <div><b>0</b><span>個錯誤承諾<br>寄出</span></div>
+        <div><b>10</b><span>份來源附在<br>寄件備份</span></div>
+        <div><b>1/7</b><span>跟進事項已確認<br>其餘自動追蹤</span></div>`;
+    }
+    if (prev !== done) { stage.classList.remove('swap'); void stage.offsetWidth; stage.classList.add('swap'); }
+
+    setKpi('k1', done >= 2 ? '2<small>個</small>' : '版本比對後顯示', done >= 2 ? (done >= 5 ? 'good' : 'warn') : 'idle');
+    setKpi('k2', done >= 5 ? '0<small>項</small>' : '檢查後顯示', done >= 5 ? 'good' : 'idle');
+    setKpi('k3', (done >= 7 ? 6 : 7) + '<small>項</small>', done >= 7 ? 'good' : '');
+  }
+
+  const next = () => { if (done < STEPS.length) { const p = done; done++; render(p); } };
+  const stop = () => { clearInterval(timer); timer = null; $('play').textContent = '▶ 自動播放'; };
+  $('next').onclick = () => { stop(); next(); };
+  $('prev').onclick = () => { stop(); if (done > 0) { const p = done; done--; render(p); } };
+  $('reset').onclick = () => { stop(); const p = done; done = 0; render(p); };
+  $('play').onclick = () => {
+    if (timer) return stop();
+    if (done >= STEPS.length) { done = 0; render(0); }
+    $('play').textContent = '❚❚ 暫停';
+    timer = setInterval(() => { next(); if (done >= STEPS.length) stop(); }, 1800);
+  };
+  $('spot').onchange = (e) => document.body.classList.toggle('spot-on', e.target.checked);
+  render(0);
+</script>
+</body>
+</html>
