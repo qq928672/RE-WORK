@@ -322,7 +322,7 @@ try {
     await shot('08_B_sent.png');
   });
   await step('回放 B-SIM-01：只更新第 1 批倉別，R0 仍有效；重複回放冪等', async () => {
-    await T('nav-projects').click(); await page.getByRole('button', { name: '進入工作區' }).nth(1).click();
+    await T('side-case-B').click();
     await openTab('跟進');
     await T('sim-supplier').click();
     await page.waitForFunction(() => document.querySelector('[data-testid="fs-B-WH"]')?.textContent?.includes('已確認'), null, { timeout: 10000 });
@@ -332,7 +332,7 @@ try {
     expect(await inboxCount('B-SIM-01') === 1, 'B-SIM-01 重複');
   });
   await step('檢查通過後仍逐項列出數值來源，且可點回原檔', async () => {
-    await T('nav-projects').click(); await page.getByRole('button', { name: '進入工作區' }).nth(1).click();
+    await T('side-case-B').click();
     await openTab('檢查');
     await T('source-trace').waitFor();
     const n = await T('trace-row').count();

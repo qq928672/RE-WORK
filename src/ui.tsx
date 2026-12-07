@@ -3,7 +3,7 @@ import { ROLE_INFO, useStore } from './store';
 import type { AiTab, CaseId, CenterView, Evidence, EvidenceRef, ItemStatus, LogEntry, Scope } from './types';
 
 // ---------------- 導覽 ----------------
-export type Page = 'overview' | 'work' | 'inbox' | 'drafts' | 'sent' | 'projects' | 'follow' | 'settings' | 'other' | 'closed';
+export type Page = 'overview' | 'work' | 'inbox' | 'drafts' | 'sent' | 'follow' | 'settings' | 'other' | 'closed';
 export interface Nav {
   page: Page;
   caseId: CaseId;

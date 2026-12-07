@@ -24,6 +24,8 @@ function NavProvider({ children }: { children: React.ReactNode }) {
       const s = localStorage.getItem(NAV_KEY);
       if (s) {
         const n: Nav = { ...initialNav(), ...JSON.parse(s) };
+        // 「專案」頁已移除：舊版存的位置改回工作總覽
+        if ((n.page as string) === 'projects') n.page = 'overview';
         // A 案已換成防詐資安加購情境：舊版存的 A-xx 位置改回新入口
         const a = n.center?.A as { id?: string } | undefined;
         if (a?.id?.startsWith('A-') && a.id !== 'A-NOTICE') { n.center = { ...n.center, A: initialNav().center.A }; n.group = { ...n.group, A: initialNav().group.A }; }
@@ -55,8 +57,8 @@ function NavProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------- 側欄 ----------------
-const NAV_ITEMS: [Page, string][] = [['overview', '工作總覽'], ['inbox', '收件匣'], ['drafts', '草稿'], ['sent', '寄件備份'], ['projects', '專案'], ['follow', '跟進事項'], ['settings', '設定']];
-const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', projects: 'projects', follow: 'follow', settings: 'settings', work: 'inbox', other: 'inbox', closed: 'inbox' };
+const NAV_ITEMS: [Page, string][] = [['overview', '工作總覽'], ['inbox', '收件匣'], ['drafts', '草稿'], ['sent', '寄件備份'], ['follow', '跟進事項'], ['settings', '設定']];
+const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', follow: 'follow', settings: 'settings', work: 'inbox', other: 'inbox', closed: 'inbox' };
 const SIDE_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
 function Sidebar({ onCompose }: { onCompose: () => void }) {
   const { nav, setNav } = useNav();
@@ -270,30 +272,6 @@ function Sent() {
   );
 }
 
-function Projects() {
-  const { openCase } = useNav();
-  const follow = useAllFollow();
-  return (
-    <div className="page"><h2>專案</h2>
-      <div className="proj-grid">
-        {(['A', 'B', 'D'] as CaseId[]).map((c) => {
-          const open = follow[c].filter(isOpen).length;
-          return (
-            <div key={c} className="card proj">
-              <div className="eyebrow">{CASES[c].code}・{CASES[c].project}</div>
-              <h3>{CASES[c].title}</h3>
-              <p className="small">角色：{CASES[c].persona}（{CASES[c].role}）・入口 {CASES[c].entry}</p>
-              <p>未結事項 <b>{open}</b> / {follow[c].length}</p>
-              <p className="small muted">{c === 'D' ? '資料來源：產品簡報 V1.7 DDR5 合成案例（介面與共用能力驗收）' : c === 'A' ? '資料來源：合成郵件資料集 D・防詐資安加購與報價簽回（15 封郵件、15 份附件）' : `資料來源：企業情境包 ${c}（12 封郵件、12 份附件）`}</p>
-              <button className="btn primary" onClick={() => openCase(c)}>進入工作區</button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function Follow() {
   const follow = useAllFollow();
   const [f, setF] = useState<'open' | 'all'>('open');
@@ -381,7 +359,6 @@ function Shell() {
           {nav.page === 'inbox' && <Inbox />}
           {nav.page === 'drafts' && <Drafts />}
           {nav.page === 'sent' && <Sent />}
-          {nav.page === 'projects' && <Projects />}
           {nav.page === 'follow' && <Follow />}
           {nav.page === 'settings' && <Settings />}
           {nav.page === 'other' && <OtherPage />}
