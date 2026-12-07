@@ -1246,3 +1246,28 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .xw-tag i { width: 7px; height: 7px; border-radius: 2px; background: var(--pc); }
 .xw-text { white-space: pre-wrap; line-height: 1.8; }
 @media (max-width: 900px) { .xw-body, .xw-cols { grid-template-columns: 1fr; } .xw-left { border-right: 0; border-bottom: 1px solid #3b4135; padding: 0 0 12px; } .xw-top { flex-wrap: wrap; } .xw-search { flex-basis: 100%; } }
+/* 進度軸：連接線放在圓點下層，避免蓋住數字 */
+.dash-steps .ds::before, .xw-step::before { z-index: 0; }
+.dash-steps .ddot, .xw-step span { z-index: 1; }
+/* 進度軸步數依專案情境進度（7～9 步） */
+@media (min-width: 1101px) { .dash-proj { grid-template-columns: minmax(180px, 1fr) minmax(320px, 2fr) minmax(190px, 1fr); } }
+.dash-steps { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); }
+.dash-steps .ds { padding: 0 2px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+/* 側欄：視窗較矮時可捲動，並依高度逐步縮小間距 */
+@media (min-width: 721px) {
+  .side { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .side > * { flex-shrink: 0; }
+}
+@media (min-width: 721px) and (max-height: 900px) {
+  .side .logo { height: 54px; }
+  .side .compose { margin: 6px 0 12px; padding: 10px; }
+  .side nav { gap: 2px; }
+  .side nav button { padding: 8px 12px; }
+  .side-cases { margin-top: 12px; padding-top: 8px; }
+  .side-cases .side-proj { padding: 6px 10px; }
+  .side-sep { margin: 6px 0; }
+}
+@media (min-width: 721px) and (max-height: 720px) {
+  .side nav button { padding: 6px 12px; font-size: 14px; }
+  .side-foot { display: none; }
+}

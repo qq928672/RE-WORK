@@ -1,11 +1,12 @@
 // 工作總覽（V15 新版）：郵件概況、待辦與協作、專案狀態、緊急處理、專案進度。
 // 所有數字皆由目前情境狀態與信件資料（開站時由 Cloudflare D1 載入，失敗時為本機備援）計算，不使用示意數值。
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { CASES, mailsOf } from './data';
 import { useStore, type AState, type BState, type DState } from './store';
 import type { CaseId, FollowItem } from './types';
 import { useNav } from './ui';
-import { aFollow, PLAN_LABEL } from './caseA';
+import { aFollow, aGuideView, PLAN_LABEL } from './caseA';
+import { useGuide } from './Workspace';
 import { bFollow } from './caseB';
 import { dFollow } from './caseD';
 import { dueKey, TODAY } from './insights';
@@ -19,11 +20,17 @@ const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes
 
 type Owner = 'mine' | 'others' | 'closed';
 interface Proj {
-  c: CaseId; label: string; name: string; steps: string[]; stage: number; owner: Owner; status: string; block: string;
+  c: CaseId; label: string; name: string; steps: string[]; stage: number; done: boolean[]; full: string[]; owner: Owner; status: string; block: string;
   headline: string; risk: string; follow: FollowItem[]; open: FollowItem[]; urgent: FollowItem[]; mails: number; groups: string[];
 }
 
 /** 依各案目前狀態推得專案階段、責任方與卡關點 */
+/** 專案進度軸沿用各案「情境進度」的步驟；B、C 另給短名稱（A 用 aGuideView 的 shorts） */
+const SHORTS: Record<'B' | 'D', string[]> = {
+  B: ['開啟 B-10', '版本比對', '附件來源', '回覆草稿', '承諾檢查', '模擬寄送', '回放 B-SIM'],
+  D: ['#142 原文', '歷史脈絡', '影響試算', '7 封草稿', '部門回信', '日文草稿', '承諾檢查', '客戶回信'],
+};
+
 function stateOf(c: CaseId, A: AState, B: BState, D: DState): Pick<Proj, 'steps' | 'stage' | 'owner' | 'block' | 'headline' | 'risk'> {
   if (c === 'A') {
     const steps = ['需求確認', '報價比較', '內部審核', '正式簽回', '結案'];
@@ -68,20 +75,25 @@ export function Dashboard() {
   const { openCase, setNav } = useNav();
   const [filter, setFilter] = useState<'all' | Owner | 'urgent'>('all');
 
-  const projects: Proj[] = useMemo(() => {
+  const guides: Record<CaseId, { label: string; done: boolean }[]> = { A: useGuide('A'), B: useGuide('B'), D: useGuide('D') };
+  const projects: Proj[] = (() => {
     const follows: Record<CaseId, FollowItem[]> = { A: aFollow(A), B: bFollow(B), D: dFollow(D) };
     const extra: Record<CaseId, typeof A.extraMails> = { A: A.extraMails, B: B.extraMails, D: D.extraMails };
     return IDS.map((c) => {
       const s = stateOf(c, A, B, D);
+      const g = guides[c];
+      const first = g.findIndex((x) => !x.done);
+      const steps = c === 'A' ? aGuideView(A).shorts : SHORTS[c];
+      Object.assign(s, { steps, stage: first < 0 ? g.length : first });
       const follow = follows[c];
       const open = follow.filter(isOpen);
       const urgent = open.filter((f) => { const k = dueKey(f.due).k; return f.priority === 'P1' && k !== null && k <= TODAY; });
       const mails = mailsOf(c, extra[c]);
       const groups = [...new Set(mails.map((m) => m.group))];
       const owner: Owner = open.length === 0 ? 'closed' : s.owner;
-      return { c, ...s, owner, status: STATUS_LABEL[owner], label: c === 'D' ? 'C' : CASES[c].code, name: c === 'D' ? CASES[c].project + ' 日本客戶' : CASES[c].short, follow, open, urgent, mails: mails.length, groups };
+      return { c, ...s, done: g.map((x) => x.done), full: g.map((x) => x.label), owner, status: STATUS_LABEL[owner], label: c === 'D' ? 'C' : CASES[c].code, name: c === 'D' ? CASES[c].project + ' 日本客戶' : CASES[c].short, follow, open, urgent, mails: mails.length, groups };
     });
-  }, [A, B, D]);
+  })();
 
   const active = projects.filter((p) => p.owner !== 'closed');
   const closed = projects.filter((p) => p.owner === 'closed');
@@ -152,7 +164,7 @@ export function Dashboard() {
         ))}
       </div>
       {rows.map((p) => (
-        <article key={p.c} className="dash-card dash-proj" style={{ '--pc': PROJECT_COLOR[p.c], '--sc': PHASE_COLOR[p.stage] } as React.CSSProperties} data-testid={`dash-proj-${p.c}`}>
+        <article key={p.c} className="dash-card dash-proj" style={{ '--pc': PROJECT_COLOR[p.c], '--sc': PHASE_COLOR[Math.min(4, Math.floor((p.stage / p.steps.length) * 5))], '--n': p.steps.length } as React.CSSProperties} data-testid={`dash-proj-${p.c}`}>
           <div>
             <div className="small muted">專案 {p.label}・{p.mails} 封・未結 {p.open.length} 項</div>
             <h3>{p.name}</h3>
@@ -161,11 +173,11 @@ export function Dashboard() {
           </div>
           <div className="dash-steps">
             {p.steps.map((t, j) => (
-              <div key={t} className={`ds ${j < p.stage ? 'done' : j === p.stage ? 'current' : ''}`}><span className="ddot">{j < p.stage ? '✓' : j + 1}</span>{t}</div>
+              <div key={t} title={p.full[j]} className={`ds ${p.done[j] ? 'done' : ''} ${j === p.stage ? 'current' : ''}`}><span className="ddot">{p.done[j] ? '✓' : j + 1}</span>{t}</div>
             ))}
           </div>
           <div className="dash-block">
-            <small>目前階段・{p.steps[p.stage]}</small>
+            <small>{p.stage < p.steps.length ? `下一步・${p.full[p.stage]}` : '主線已完成'}（{p.done.filter(Boolean).length}/{p.steps.length} 步）</small>
             <b>{p.block}</b>
             <small>協作：{p.groups.slice(0, 3).join('／')}{p.groups.length > 3 ? ` 等 ${p.groups.length} 個單位` : ''}</small>
             <button className="btn primary" onClick={() => go(p)} data-testid={`go-${p.c}`}>進入專案 →</button>
