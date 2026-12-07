@@ -1271,3 +1271,10 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
   .side nav button { padding: 6px 12px; font-size: 14px; }
   .side-foot { display: none; }
 }
+/* 進度軸：目前步驟用分類色（與篩選按鈕一致：緊急／待我方處理／待他方處理）；已完成深墨、未開始淺灰 */
+.dash-steps .ds.done .ddot { background: #2c2c2a; color: #fff; }
+.dash-steps .ds.done::before, .dash-steps .ds.current::before { background: #2c2c2a; }
+.dash-steps .ds.current .ddot { background: var(--cat); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--cat) 22%, transparent); animation: none; }
+.dash-steps .ds.current { color: var(--cat-t); }
+.dash-proj .dash-status { color: var(--cat-t); }
+.dash-filters .fdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }

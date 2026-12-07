@@ -15,7 +15,6 @@ import { CLOSED_CASES } from './archive';
 
 const IDS: CaseId[] = ['A', 'B', 'D'];
 const PROJECT_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
-const PHASE_COLOR = ['#93B9E9', '#61C6C1', '#BDA2EB', '#E2B86E', '#C5F36B'];
 const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
 type Owner = 'mine' | 'others' | 'closed';
@@ -25,6 +24,15 @@ interface Proj {
 }
 
 /** 依各案目前狀態推得專案階段、責任方與卡關點 */
+
+/** 分類色：與篩選按鈕「待我方處理／待他方處理／緊急」一致；緊急優先 */
+type Cat = 'mine' | 'others' | 'urgent';
+const CAT_COLOR: Record<Cat, { c: string; t: string }> = {
+  urgent: { c: '#D64F3F', t: '#A8321F' },
+  mine: { c: '#E09A2D', t: '#8A5A0B' },
+  others: { c: '#6F8BA8', t: '#44607E' },
+};
+
 /** 專案進度軸沿用各案「情境進度」的步驟；B、C 另給短名稱（A 用 aGuideView 的 shorts） */
 const SHORTS: Record<'B' | 'D', string[]> = {
   B: ['開啟 B-10', '版本比對', '附件來源', '回覆草稿', '承諾檢查', '模擬寄送', '回放 B-SIM'],
@@ -105,6 +113,7 @@ export function Dashboard() {
   const urgent = active.filter((p) => p.urgent.length > 0);
   const rows = active.filter((p) => filter === 'all' || (filter === 'urgent' ? p.urgent.length > 0 : p.owner === filter));
   const src = dataSource.mode === 'remote' ? `Cloudflare D1・${dataSource.count} 封` : '本機備援資料';
+  const catOf = (p: Proj): Cat => (p.urgent.length > 0 ? 'urgent' : p.owner === 'others' ? 'others' : 'mine');
   const go = (p: Proj) => openCase(p.c, { kind: 'mail', id: CASES[p.c].entry });
 
   return (
@@ -157,18 +166,18 @@ export function Dashboard() {
         ))}
       </>}
 
-      <div className="dash-sec"><h2>專案進度</h2><span className="small muted">依處理優先順序</span></div>
+      <div className="dash-sec"><h2>專案進度</h2><span className="small muted">目前步驟以分類色標示・緊急優先</span></div>
       <div className="dash-filters">
         {([['all', '全部'], ['mine', '待我方處理'], ['others', '待他方處理'], ['urgent', '緊急']] as const).map(([k, t]) => (
-          <button key={k} className={`btn ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)} data-testid={`dash-filter-${k}`}>{t}</button>
+          <button key={k} className={`btn ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)} data-testid={`dash-filter-${k}`}>{k !== 'all' && <i className="fdot" style={{ background: CAT_COLOR[k].c }} />}{t}</button>
         ))}
       </div>
       {rows.map((p) => (
-        <article key={p.c} className="dash-card dash-proj" style={{ '--pc': PROJECT_COLOR[p.c], '--sc': PHASE_COLOR[Math.min(4, Math.floor((p.stage / p.steps.length) * 5))], '--n': p.steps.length } as React.CSSProperties} data-testid={`dash-proj-${p.c}`}>
+        <article key={p.c} className="dash-card dash-proj" style={{ '--pc': PROJECT_COLOR[p.c], '--n': p.steps.length, '--cat': CAT_COLOR[catOf(p)].c, '--cat-t': CAT_COLOR[catOf(p)].t } as React.CSSProperties} data-testid={`dash-proj-${p.c}`}>
           <div>
             <div className="small muted">專案 {p.label}・{p.mails} 封・未結 {p.open.length} 項</div>
             <h3>{p.name}</h3>
-            <div className={`dash-status ${p.owner}`}>{p.status}</div>
+            <div className="dash-status">{p.urgent.length > 0 ? `緊急・${p.status}` : p.status}</div>
             <div className="small muted dash-risk">⚠ {p.risk}</div>
           </div>
           <div className="dash-steps">
