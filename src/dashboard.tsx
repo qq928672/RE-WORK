@@ -14,11 +14,11 @@ import { dataSource } from './remote';
 import { CLOSED_CASES } from './archive';
 
 const IDS: CaseId[] = ['A', 'B', 'D'];
-const PROJECT_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
-const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
+export const PROJECT_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
+export const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
-type Owner = 'mine' | 'others' | 'closed';
-interface Proj {
+export type Owner = 'mine' | 'others' | 'closed';
+export interface Proj {
   c: CaseId; label: string; name: string; steps: string[]; stage: number; done: boolean[]; full: string[]; owner: Owner; status: string; block: string;
   headline: string; risk: string; follow: FollowItem[]; open: FollowItem[]; urgent: FollowItem[]; mails: number; groups: string[];
 }
@@ -26,8 +26,8 @@ interface Proj {
 /** 依各案目前狀態推得專案階段、責任方與卡關點 */
 
 /** 分類色：與篩選按鈕「待我方處理／待他方處理／緊急」一致；緊急優先 */
-type Cat = 'mine' | 'others' | 'urgent';
-const CAT_COLOR: Record<Cat, { c: string; t: string }> = {
+export type Cat = 'mine' | 'others' | 'urgent';
+export const CAT_COLOR: Record<Cat, { c: string; t: string }> = {
   urgent: { c: '#D64F3F', t: '#A8321F' },
   mine: { c: '#E09A2D', t: '#8A5A0B' },
   others: { c: '#6F8BA8', t: '#44607E' },
@@ -78,13 +78,11 @@ function Ring({ parts, n, label }: { parts: { v: number; color: string }[]; n: n
   );
 }
 
-export function Dashboard() {
+/** 三個專案的狀態、進度（沿用情境進度步驟）與跟進事項；總覽與收件匣共用 */
+export function useProjects(): Proj[] {
   const { A, B, D } = useStore();
-  const { openCase, setNav } = useNav();
-  const [filter, setFilter] = useState<'all' | Owner | 'urgent'>('all');
-
   const guides: Record<CaseId, { label: string; done: boolean }[]> = { A: useGuide('A'), B: useGuide('B'), D: useGuide('D') };
-  const projects: Proj[] = (() => {
+  return (() => {
     const follows: Record<CaseId, FollowItem[]> = { A: aFollow(A), B: bFollow(B), D: dFollow(D) };
     const extra: Record<CaseId, typeof A.extraMails> = { A: A.extraMails, B: B.extraMails, D: D.extraMails };
     return IDS.map((c) => {
@@ -102,6 +100,15 @@ export function Dashboard() {
       return { c, ...s, done: g.map((x) => x.done), full: g.map((x) => x.label), owner, status: STATUS_LABEL[owner], label: c === 'D' ? 'C' : CASES[c].code, name: c === 'D' ? CASES[c].project + ' 日本客戶' : CASES[c].short, follow, open, urgent, mails: mails.length, groups };
     });
   })();
+}
+
+export const catOf = (p: Proj): Cat => (p.urgent.length > 0 ? 'urgent' : p.owner === 'others' ? 'others' : 'mine');
+
+export function Dashboard() {
+  const { openCase, setNav } = useNav();
+  const [filter, setFilter] = useState<'all' | Owner | 'urgent'>('all');
+
+  const projects = useProjects();
 
   const active = projects.filter((p) => p.owner !== 'closed');
   const closed = projects.filter((p) => p.owner === 'closed');
@@ -113,7 +120,6 @@ export function Dashboard() {
   const urgent = active.filter((p) => p.urgent.length > 0);
   const rows = active.filter((p) => filter === 'all' || (filter === 'urgent' ? p.urgent.length > 0 : p.owner === filter));
   const src = dataSource.mode === 'remote' ? `Cloudflare D1・${dataSource.count} 封` : '本機備援資料';
-  const catOf = (p: Proj): Cat => (p.urgent.length > 0 ? 'urgent' : p.owner === 'others' ? 'others' : 'mine');
   const go = (p: Proj) => openCase(p.c, { kind: 'mail', id: CASES[p.c].entry });
 
   return (

@@ -68,7 +68,12 @@ const inboxCount = async (id) => {
   return n;
 };
 const toOverview = async () => { await T('nav-overview').click(); await T('overview').waitFor(); };
-const openTab = async (t) => { await T(`tab-${t}`).click(); };
+// 收件匣 AI 工作區：郵件解析（摘要／脈絡／影響／協作）、決策與回覆（起草／承諾檢查）、進度追蹤（跟進）
+// 精簡版：郵件解析只有「查看完整摘要」「影響」按鈕；決策與回覆、進度追蹤點分頁即開啟對應工作內容
+const openTab = async (t) => {
+  if (t === '摘要' || t === '影響') { await T('inbox-tab-0').click(); await T(`tab-${t}`).click(); }
+  else await T(t === '跟進' ? 'inbox-tab-2' : 'inbox-tab-1').click();
+};
 
 try {
   console.log(`驗收目標：${BASE}（獨立設定 ${profile}）`);
@@ -98,6 +103,9 @@ try {
   await step('D-13 → 簽回前核對 → 一頁核對摘要', async () => {
     await T('go-A').click();
     await T('mailview-D-13').waitFor();
+    // 固定高度的 AI 工作區：切換分頁不改變面板高度
+    const h0 = await page.locator('.xw.iw .xw-body').evaluate((e) => e.offsetHeight);
+    for (const i of [1, 2, 0]) { await T(`inbox-tab-${i}`).click(); expect(await page.locator('.xw.iw .xw-body').evaluate((e) => e.offsetHeight) === h0, 'AI 工作區高度應固定'); }
     await T('prepare-meeting').click();
     await T('a-brief').waitFor({ timeout: 10000 });
     const t = await text('a-brief');
@@ -112,60 +120,39 @@ try {
     expect(hl.includes('NT$390,000'), '反白欄位不含 NT$390,000：' + hl);
     await shot('03_A_D-F12_highlight.png');
   });
-  await step('收件匣專案卡片 → 部門對話窗', async () => {
+  await step('收件匣 → 部門對話窗', async () => {
     await T('nav-inbox').click();
-    await T('inbox-grp-A-財務').click();
+    await T('inbox-mail-D-11').click(); await T('inbox-thread').click();
     await T('thread-財務').waitFor();
     await T('bubble-D-11').waitFor();
     await T('thread-summary').waitFor();
     expect(await T('thread-unreplied').count() === 1, '對話窗應標示待回覆');
-    expect(await page.locator('.actor-tag').count() >= 9, '步驟條應標示 AI／人工');
     await shot('03a_A_thread.png');
-    // 情境進度可收合成一列，讓下方三欄更高
-    await T('guide-fold').click();
-    expect(await T('step-1').count() === 0 && await T('guide-go').count() === 1, '收合後應只剩一列（保留下一步）');
-    await T('guide-fold').click();
-    expect(await T('step-1').count() === 1, '展開後應恢復步驟列');
     await T('bubble-open-D-11').click();
     await T('mailview-D-11').waitFor();
   });
-  await step('段落標註＋備註：反白 D-11 一段文字 → 「重要」分頁可開回', async () => {
-    await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="mail-body"]');
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let node; while ((node = walker.nextNode())) { const i = node.textContent.indexOf('請廠商重拆一次'); if (i >= 0) { const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 7); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return; } }
-    });
-    await T('star-selection').click();
-    await openTab('重要');
-    await page.getByTestId('important-tab').getByText('段落').first().waitFor();
-    await T('imp-note').first().fill('簽回前確認 V3 已拆項');
-    await page.reload(); await openTab('重要');
-    expect((await T('imp-note').first().inputValue()).includes('拆項'), '備註重整後應保留');
-    await page.getByTestId('important-tab').locator('.imp-main').first().click();
-    expect((await text('highlight')).includes('請廠商重拆一次'), '開回時應反白標註段落');
-    await openTab('摘要');
+  await step('重要標註：信件加星 → 「★ 重要」篩選可開回，重整後保留', async () => {
+    await T('star-mail:D-11').first().click();
+    await T('inbox-filter-star').click();
+    await T('inbox-mail-D-11').waitFor();
+    await page.reload();
+    await T('inbox-filter-star').click();
+    await T('inbox-mail-D-11').click();
+    await T('mailview-D-11').waitFor();
+    await T('star-mail:D-11').first().click();
   });
-  await step('切換分析範圍「部門對話」，點證據跳轉後仍保留範圍', async () => {
-    await T('grp-資安').locator('button').first().click();
-    await T('scope-group').click();
-    await T('scope-group-summary').waitFor();
-    await T('scope-group-summary').locator('.ev').first().click();
-    expect(await T('scope-group').evaluate((e) => e.classList.contains('on')), '跳轉後分析範圍未保留');
-    await T('scope-group-summary').waitFor();
-    // 其他分頁也要依部門對話篩選；作業型分頁則標示以整體專案分析
-    await openTab('脈絡');
-    await T('scope-filter-note').waitFor();
-    const ctx = await text('a-context');
-    expect(ctx.includes('驗收範圍') && !ctx.includes('報價版本') && !ctx.includes('目前簽回'), '部門對話範圍的脈絡應只列資安相關列：' + ctx.slice(0, 80));
-    await openTab('跟進');
-    const fl = await text('follow-A');
-    expect(fl.includes('真實案件資料') && !fl.includes('回傳雙方簽章版'), '部門對話範圍的跟進應只列資安相關事項');
-    await openTab('影響');
-    await T('scope-project-only').waitFor();
-    expect(await T('scope-group').isDisabled(), '作業型分頁應停用部門對話範圍');
-    await openTab('摘要');
-    await T('scope-group-summary').waitFor();
-    await T('scope-project').click();
+  await step('側欄專案以收件匣樣式開啟，信件依部門分組，可收合', async () => {
+    await T('side-case-A').click();
+    expect((await text('inbox-list')).includes('防詐'), '側欄 A 應只列 A 專案');
+    expect(await T('inbox-mail-B-10').count() === 0, '側欄 A 不應列出 B 的信件');
+    await T('grp-資安').waitFor(); await T('grp-財務').waitFor(); await T('grp-法務').waitFor();
+    await T('grp-資安').locator('.grp-head').click();
+    expect((await text('inbox-ai')).includes('D-06') || (await text('inbox-ai')).includes('D-05'), '點部門應開啟該部門最新一封');
+    const n0 = await T('grp-財務').locator('.xw-mail').count();
+    await T('grp-財務').locator('.iw-caret').click();
+    expect(n0 >= 2 && await T('grp-財務').locator('.xw-mail').count() === 0, '收合部門後應隱藏該部門信件');
+    await T('grp-財務').locator('.iw-caret').click();
+    await T('inbox-mail-D-13').click();
   });
   await step('影響：比較 V1／V2／V3 與 12/3 決議', async () => {
     await openTab('影響');
@@ -180,7 +167,7 @@ try {
     await T('decision-reason').fill('V3 首年 NT$390,000 符合 12/3 決議；客製項目另議。');
     await T('save-decision').click();
     expect((await text('a-decision-status')).includes('簽回草案'), '未顯示簽回草案');
-    await page.reload(); await T('tab-草稿').click();
+    await page.reload(); await openTab('草稿');
     expect((await text('a-decision-status')).includes('簽回草案'), '重整後簽回草案遺失');
     expect((await T('decision-reason').inputValue()).includes('12/3 決議'), '重整後理由遺失');
     await T('confirm-decision-btn').click(); await confirmOk();
@@ -206,7 +193,7 @@ try {
     await T('nav-sent').click();
     expect((await text('sent-page')).includes('已簽回'), '寄件備份缺簽回信');
     await page.getByText('V3已簽回', { exact: false }).first().waitFor();
-    await T('nav-inbox').click(); await T('inbox-card-A').waitFor(); await shot('00_inbox_cards.png'); await T('inbox-mail-D-14').click();
+    await T('nav-inbox').click(); await T('inbox-list').waitFor(); await shot('00_inbox_cards.png'); await T('inbox-mail-D-14').click();
   });
   await step('回放 D-15：雙方用印完成，其他事項與簽回決定保留', async () => {
     await openTab('跟進');
@@ -217,26 +204,23 @@ try {
     expect((await text('fs-A-DATA')) === '待確認', '真實資料核准應維持待確認');
     expect((await text('fs-A-GO')) === '等待前置', '正式上線應維持等待前置');
     expect((await text('fs-A-DEC')) === '已確認', '簽回決定應保留');
-    await T('log-panel').locator('.logpanel-head').click();
-    expect((await text('log-panel')).includes('D-15'), '處理紀錄缺 D-15');
     await shot('04_A_follow_after_sim.png');
   });
   await step('重複回放 D-15 具冪等性', async () => {
     await T('sim-qa').click();
     await page.waitForTimeout(300);
-    const logs = await page.locator('.log-entry .log-title b', { hasText: '回放模擬事件 D-15' }).count();
-    expect(logs === 1, `處理紀錄重複 ${logs} 筆`);
+    expect((await text('fs-A-SIGN')).includes('已完成') && (await text('fs-A-DRILL')) === '等待前置', '重複回放不應改變狀態');
     expect(await inboxCount('D-15') === 1, 'D-15 在收件匣重複');
-    await T('side-case-A').click().catch(() => {});
-    await page.getByText('D-13', { exact: true }).first().click().catch(() => {});
+    await T('side-case-A').click(); await T('inbox-mail-D-13').click();
   });
-  await step('摘要／脈絡同步反映簽回與用印', async () => {
+  await step('摘要與 AI 工作區同步反映簽回與用印', async () => {
     await openTab('摘要');
     const s = await text('a-summary');
     expect(s.includes('雙方用印') && s.includes('簽回版本已確認'), '摘要未同步');
-    await openTab('脈絡');
-    const c = await text('a-context');
-    expect(c.includes('簽回版本已確認') && c.includes('FINAL'), '脈絡未同步');
+    await T('inbox-tab-0').click();
+    expect((await text('inbox-ai')).includes('雙方用印'), 'AI 工作區結論未同步');
+    await T('inbox-tab-2').click();
+    expect((await T('inbox-sim').innerText()).includes('已回放'), '模擬回信按鈕應標示已回放');
   });
 
   // ---------------- B ----------------
@@ -257,11 +241,13 @@ try {
     await T('conflict-wh').getByTestId('ev-B-F06 G6').click();
     expect((await text('cell-hit')).includes('桃園一倉'), 'B-F06 G6 應為桃園一倉');
     await T('nav-inbox').click(); await T('inbox-mail-B-10').click();
-    await T('tab-影響').click();
+    await openTab('影響');
     await T('b-impact').getByTestId('ev-B-F06 C10').click();
     expect((await text('cell-hit')).includes('3,600'), 'B-F06 C10 應為 3,600');
+    await openTab('影響');
     await T('b-impact').getByTestId('ev-B-F08 G6').click();
     expect((await text('cell-hit')).includes('桃園二倉'), 'B-F08 G6 應為桃園二倉');
+    await openTab('影響');
     await T('b-impact').getByTestId('ev-B-F07・加急物流費').click();
     expect((await text('field-hit')).includes('NT$2,500'), 'B-F07 第 1 頁應含 NT$2,500');
     await shot('06_B_F07_page1.png');
@@ -270,14 +256,13 @@ try {
     await T('open-att-B-F07').waitFor();
   });
   await step('B-F08 C10 空白（依原單含運）', async () => {
-    await T('att-B-F08').click();
+    // 收件匣信件內容列出附件，點附件開啟檔案檢視；「← 回到信件」回到原信
+    await T('inbox-mail-B-08').click();
+    await T('inbox-att-B-F08').click();
     await T('attview-B-F08').waitFor();
-    // 附件清單可收起：收起後只保留目前開啟的附件，展開恢復全部
-    await T('att-toggle').click();
-    expect(await T('att-B-F01').count() === 0 && await T('att-B-F08').count() === 1, '收起附件後應只保留目前附件');
-    await T('att-toggle').click();
-    expect(await T('att-B-F01').count() === 1, '展開附件後應恢復全部');
-    await T('tab-影響').click();
+    await T('inbox-back').click();
+    await T('mailview-B-08').waitFor();
+    await openTab('影響');
     await page.locator('[data-testid="b-impact"]').waitFor();
     await T('nav-inbox').click(); await T('inbox-mail-B-10').click();
     await T('compare-versions').click(); await T('b-compare').waitFor({ timeout: 10000 });
@@ -286,7 +271,7 @@ try {
   });
   const BAD = '同意依 Q2 更新工單，接受 NT$3,600，內部上限 NT$2,500';
   await step('產生回覆草稿 → 改成過度承諾＋內部上限 → 重整後保留', async () => {
-    await T('mail-B-10').click({ timeout: 2000 }).catch(async () => { await T('grp-供應商｜何文珊').locator('button').first().click(); });
+    await T('inbox-mail-B-10').click();
     await T('draft-reply').click();
     await T('b-draft-text').waitFor({ timeout: 10000 });
     const tpl = await T('b-draft-text').inputValue();
@@ -297,6 +282,7 @@ try {
     expect((await T('b-draft-text').inputValue()) === BAD, '重整後草稿編輯遺失');
   });
   await step('承諾檢查顯示兩種警示，且無法模擬寄送', async () => {
+    await openTab('檢查');
     await T('run-check').click();
     await T('issue-未核准承諾').first().waitFor({ timeout: 10000 });
     await T('issue-內部資訊外洩').waitFor();
@@ -344,25 +330,27 @@ try {
     await T('attview-B-F06').waitFor();
     await T('cell-hit').waitFor();
   });
-  await step('重要標註：附件加星 → 「重要」分頁可隨時開回', async () => {
-    await T('star-att:B-F06').click();
-    await openTab('重要');
-    await T('imp-B-F06').waitFor();
-    await T('mail-B-10').click({ timeout: 2000 }).catch(async () => { await T('grp-供應商｜何文珊').locator('button').first().click(); await T('bubble-open-B-10').click(); });
-    await T('imp-B-F06').locator('button').first().click();
+  await step('重要標註：附件加星 → 「★ 重要」篩選可隨時開回', async () => {
+    await T('star-att:B-F06').first().click();
+    await T('nav-inbox').click(); await T('inbox-filter-star').click();
+    await page.locator('[data-testid^="inbox-mail-B-"]').first().click();
+    await T('inbox-att-B-F06').click();
     await T('attview-B-F06').waitFor();
+    await T('inbox-filter-B').click();
   });
-  await step('語意搜尋：用描述找到資訊（情境提示詞）', async () => {
-    await openTab('搜尋');
-    await page.getByTestId('search-example').filter({ hasText: '供應商要多收多少運費' }).click();
-    await T('search-hit').first().waitFor();
-    const top = await T('search-results').innerText();
+  await step('AI 智能搜尋：常用查詢與自由輸入都能找到資訊', async () => {
+    expect(await T('inbox-suggest').count() === 0, '未點搜尋框前不應顯示常用查詢');
+    await T('inbox-search').click();
+    await page.getByTestId('inbox-hint').filter({ hasText: '供應商要多收多少運費' }).click();
+    await T('palette-hit').first().waitFor();
+    const top = await T('palette-results').innerText();
     expect(/3,?600|運費|加急/.test(top), '搜尋結果應含加急運費資訊');
     await shot('09b_B_search.png');
-    await T('search-input').fill('第一批要送到哪個倉庫');
-    await T('search-run').click();
-    await page.waitForFunction(() => document.querySelector('[data-testid="search-results"]')?.textContent?.includes('倉'), null, { timeout: 5000 });
-    await T('search-hit').first().click();
+    await page.keyboard.press('Escape');
+    await T('inbox-search').fill('第一批要送到哪個倉庫');
+    await T('inbox-search').press('Enter');
+    await page.waitForFunction(() => document.querySelector('[data-testid="palette-results"]')?.textContent?.includes('倉'), null, { timeout: 5000 });
+    await T('palette-hit').first().click();
   });
   await step('Ctrl+K 跨專案搜尋 → 直接開到 DDR5 原文', async () => {
     await page.keyboard.press('Control+k');
@@ -381,26 +369,21 @@ try {
   await step('#142 日文原信／中文翻譯切換與 4 項要求摘要', async () => {
     await toOverview(); await T('go-D').click();
     await T('mailview-#142').waitFor();
-    expect((await text('mail-body')).includes('いつも大変お世話'), '預設應為日文原信');
+    await T('lang-orig').click();
+    expect((await text('mail-body')).includes('いつも大変お世話'), '原文應為日文原信');
     await shot('10_D_142_JP_p6.png');
     await T('lang-zh').click();
     expect((await text('mail-body')).includes('一直以來承蒙照顧'), '中文翻譯未顯示');
+    await openTab('摘要');
     const s = await text('d-summary');
     for (const k of ['8%', '64GB / 6400', '盡量降低', '12/23 → 12/18']) expect(s.includes(k), `摘要缺 ${k}`);
     // 新版面：商務摘要的歷史脈絡與協作進度卡、郵件列表依優先程度篩選
     for (const k of ['#065', '#038', '#112', '#137']) expect(s.includes(k), `摘要歷史脈絡缺 ${k}`);
     expect((await text('d-collab-card')).includes('/ 6'), '協作進度卡應顯示 N / 6');
-    // 篩選有離場動畫，等卡片數穩定再判斷
-    await T('ml-filter-特急').click();
-    await page.waitForFunction(() => document.querySelectorAll('.mcard').length === 1, null, { timeout: 4000 }).catch(() => {});
-    expect(await page.locator('.mcard').count() === 1, '篩選「特急」應只剩入口來信');
-    await T('ml-filter-全部').click();
-    await page.waitForFunction(() => document.querySelectorAll('.mcard').length >= 5, null, { timeout: 4000 }).catch(() => {});
-    expect(await page.locator('.mcard').count() >= 5, '切回「全部」應恢復全部卡片');
   });
-  await step('歷史脈絡：點證據回到 #065', async () => {
-    await openTab('脈絡');
-    await T('d-context').getByTestId('ev-#065').first().click();
+  await step('歷史脈絡（併入完整摘要）：點證據回到 #065', async () => {
+    await openTab('摘要');
+    await T('d-summary').getByTestId('ev-#065').first().click();
     await T('mailview-#065').waitFor();
     expect((await text('highlight')).includes('JPY 20,000'), '#065 未反白');
   });
@@ -412,21 +395,26 @@ try {
     expect((await text('fx-total')).includes('236 萬'), '3% 時應為 −NT$236 萬');
     await T('fx-disc').fill('8');
   });
-  await step('協作：6 部門缺口 → 7 封草稿 → 部門回信 4／6', async () => {
-    await openTab('協作');
-    await T('d-create-drafts').click();
+  await step('決策與回覆：7 封內外部草稿 → 部門回信 4／6', async () => {
+    await openTab('草稿');
+    expect((await text('inbox-act')).includes('7 封'), '第一步應為準備 7 封草稿');
+    await T('inbox-act').click();
     await T('d-draft').waitFor({ timeout: 10000 });
     expect(await page.locator('[data-testid^="d-draft-D-"]').count() === 7, '應有 7 封草稿');
     await T('d-draft-text').fill((await T('d-draft-text').inputValue()) + '\n（人工補充：請一併提供 MOQ）');
     await shot('11_D_drafts_p11.png');
-    await openTab('協作');
-    await T('d-sim-replies').click(); await confirmOk();
-    await page.waitForFunction(() => document.querySelector('[data-testid="d-collab"]')?.textContent?.includes('4 / 6'), null, { timeout: 10000 });
-    expect((await text('d-dept-qa')).includes('待回覆') && (await text('d-dept-rd')).includes('等待客戶'), '部門狀態錯誤');
+    await openTab('草稿');
+    await T('inbox-act').click(); await confirmOk();
+    await T('inbox-mail-R-pur').waitFor({ timeout: 10000 });
+    await openTab('草稿');
+    expect((await text('inbox-act')).includes('日文草稿'), '部門回覆後下一步應為開啟日文草稿');
+    await openTab('摘要');
+    expect((await text('d-collab-card')).includes('4 / 6') || (await text('d-collab-card')).includes('4/6'), '摘要協作卡應顯示 4 / 6：' + await text('d-collab-card'));
     await shot('12_D_replies_p12.png');
   });
   await step('決策：中文決策對應日文草稿；人工改寫 8%／1,000 本／12/18 觸發 3 項衝突', async () => {
     await openTab('草稿');
+    await T('inbox-act').click();
     expect((await text('d-zh-meaning')).includes('原規格 3%'), '中文決策錯誤');
     await T('d-open-formal').click();
     expect((await T('d-formal-text').inputValue()).includes('3％のお値引き'), '日文草稿未同步');
@@ -446,12 +434,12 @@ try {
     await shot('14_D_follow_p15.png');
   });
   await step('語意搜尋：客戶改口後標示最新數值與已取代，並提示折扣有新舊兩個數值', async () => {
-    await openTab('搜尋');
-    await page.getByTestId('search-example').filter({ hasText: '客戶想要多少折扣' }).click();
+    await T('inbox-search').fill('客戶想要多少折扣');
+    await T('inbox-search').press('Enter');
     await T('value-conflict').waitFor({ timeout: 5000 });
     const vc = await text('value-conflict');
     expect(vc.includes('8%') && vc.includes('3%') && vc.includes('#151・最新'), '衝突提示應列出 8% → 3%（#151 最新）：' + vc);
-    const hits = await T('search-hit').allInnerTexts();
+    const hits = await T('palette-hit').allInnerTexts();
     const iNew = hits.findIndex((h) => h.includes('#151'));
     const iOld = hits.findIndex((h) => h.includes('已被 #151 取代'));
     expect(iNew >= 0 && iOld >= 0 && iNew < iOld, `最新 #151 應排在已取代的 #142 前（${iNew} / ${iOld}）`);
@@ -462,15 +450,15 @@ try {
 
   // ---------------- 重置、小視窗 ----------------
   console.log('\n[共用] 重置與小視窗');
-  await step('單案重置（B）不影響 A', async () => {
-    await T('side-case-B').click();
-    await T('reset-case').click(); await confirmOk();
-    await T('mailview-B-10').waitFor();
-    expect(await inboxCount('B-SIM-01') === 0, 'B 重置後仍有 B-SIM-01');
-    expect(await inboxCount('D-15') === 1, 'A 的 D-15 不應被清除');
-    await T('inbox-mail-D-15').click();
-    await openTab('跟進');
-    expect((await text('fs-A-SIGN')) === '已完成', 'A 不應被 B 重置影響');
+  await step('AI 工作區精簡版：5 階段進度、目前階段、每分頁最多三顆按鈕', async () => {
+    for (const c of ['A', 'B', 'D']) {
+      await T(`side-case-${c}`).click();
+      expect(await T('inbox-stages').locator('.iw-step').count() === 5, `${c} 應顯示 5 個階段`);
+      expect(await T('inbox-stages').locator('.iw-step.done').count() === 5, `${c} 主線完成後 5 階段皆應完成`);
+      for (const i of [0, 1, 2]) { await T(`inbox-tab-${i}`).click(); const n = await page.locator('.xw.iw .xw-actions .btn').count(); expect(n >= 1 && n <= 3, `${c} 分頁 ${i} 按鈕數 ${n}`); }
+    }
+    expect(await T('guide-go').count() === 0 && await T('reset-case').count() === 0 && await T('log-panel').count() === 0, '已捨棄的功能不應出現');
+    await shot('15a_inbox_minimal.png');
   });
   await step('設定頁「重置全部情境」可重演兩案', async () => {
     await T('nav-settings').click();
@@ -484,7 +472,7 @@ try {
     expect((await text('fs-A-SIGN')) === '等待前置', '重置後 A 簽章狀態應回到等待前置');
   });
   await step('自動演示：聚光燈、虛擬游標、說明卡、暫停／繼續／上一步／下一步／退出', async () => {
-    await T('side-case-B').click().catch(async () => { await toOverview(); await T('go-B').click(); });
+    await T('side-case-B').click(); await T('inbox-mail-B-10').click();
     await T('demo-toggle').click();
     await T('demo-bar').waitFor();
     // 聚光燈先捲動並框住「版本比對」，虛擬游標移到按鈕上，說明卡含目前動作／目的／預期
@@ -554,12 +542,11 @@ try {
     const left = await page.locator('[data-testid="spotlight"], .spot-mask, [data-testid="v-cursor"], [data-testid="spot-callout"], [data-testid="demo-bar"], .click-ripple').count();
     expect(left === 0, `退出後不應殘留演示元素（剩 ${left}）`);
   });
-  await step('小視窗欄位切換', async () => {
+  await step('小視窗：AI 工作區、信件列表與內容改為上下排列', async () => {
     await page.setViewportSize({ width: 900, height: 820 });
-    await T('pane-ai').click();
-    expect(await T('ai-panel').isVisible() && !(await T('mail-list').isVisible()), 'AI 欄未切換');
-    await T('pane-list').click();
-    expect(await T('mail-list').isVisible(), '列表欄未切換');
+    await T('nav-inbox').click();
+    const a = await T('inbox-ai').boundingBox(); const l = await T('inbox-list').boundingBox(); const b = await T('inbox-body').boundingBox();
+    expect(a && l && b && l.y >= a.y + a.height - 1 && b.y >= l.y + l.height - 1, '小視窗應改為上下排列');
     await shot('15_small_window.png');
     await page.setViewportSize({ width: 1536, height: 864 });
   });

@@ -3,7 +3,7 @@ import { ROLE_INFO, useStore } from './store';
 import type { AiTab, CaseId, CenterView, Evidence, EvidenceRef, ItemStatus, LogEntry, Scope } from './types';
 
 // ---------------- 導覽 ----------------
-export type Page = 'overview' | 'work' | 'inbox' | 'drafts' | 'sent' | 'follow' | 'settings' | 'other' | 'closed';
+export type Page = 'overview' | 'inbox' | 'drafts' | 'sent' | 'follow' | 'settings' | 'other' | 'closed';
 export interface Nav {
   page: Page;
   caseId: CaseId;
@@ -15,6 +15,12 @@ export interface Nav {
   focus?: number; // 每次跳轉遞增，用來觸發反白動畫
   /** 已結案頁目前選取的案例 */
   closedId?: string;
+  /** 收件匣目前選取的信件 */
+  inboxSel?: string;
+  /** 收件匣篩選：全部、單一專案（側欄 A／B／C）或重要標註 */
+  inboxCase?: CaseId | 'all' | 'star';
+  /** 點證據跳轉的次數（收件匣據此切到證據畫面） */
+  jump?: number;
 }
 export const initialNav = (): Nav => ({
   page: 'overview',

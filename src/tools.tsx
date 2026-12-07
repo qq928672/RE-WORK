@@ -452,15 +452,15 @@ function Marked({ text, terms }: { text: string; terms: string[] }) {
 }
 
 /** 跨專案搜尋（Ctrl+K） */
-export function SearchPalette({ onClose, follow }: { onClose: () => void; follow: Record<CaseId, FollowItem[]> }) {
+export function SearchPalette({ onClose, follow, initial }: { onClose: () => void; follow: Record<CaseId, FollowItem[]>; initial?: string }) {
   const { A, B, D } = useStore();
   const { openEvidence, nav } = useNav();
   // 在專案工作區時，提示詞只列目前專案的；在總覽等頁面則每個專案各列 2 個
-  const here = nav.page === 'work' ? nav.caseId : null;
+  const here = nav.page === 'inbox' && nav.inboxCase && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' ? nav.inboxCase : null;
   const examples = here ? SEARCH_EXAMPLES[here].map((p) => ({ c: here, p })) : (['A', 'B', 'D'] as CaseId[]).flatMap((c) => SEARCH_EXAMPLES[c].slice(0, 2).map((p) => ({ c, p })));
   const docs = useMemo(() => [...buildDocs('A', A.extraMails, follow.A), ...buildDocs('B', B.extraMails, follow.B), ...buildDocs('D', D.extraMails, follow.D)], [A.extraMails, B.extraMails, D.extraMails, follow]);
-  const [q, setQ] = useState('');
-  const [ran, setRan] = useState('');
+  const [q, setQ] = useState(initial ?? '');
+  const [ran, setRan] = useState((initial ?? '').trim());
   const res = useMemo(() => (ran ? semanticSearch(ran, docs, 8) : null), [ran, docs]);
   const run = (v: string) => { setQ(v); setRan(v.trim()); };
   const CODE: Record<CaseId, string> = { A: 'A', B: 'B', D: 'DDR5' };

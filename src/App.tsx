@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { baseMails, CASES, dataProblems, mailsOf } from './data';
+import { CASES, dataProblems, mailById, mailsOf } from './data';
 import { StoreProvider, useStore } from './store';
 import { describeRef, SearchPalette, traceText } from './tools';
-import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem, Mail } from './types';
+import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem } from './types';
 import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, useConfirm, useNav, type Nav, type Page } from './ui';
-import { Workspace } from './Workspace';
 import { motion, MotionConfig } from 'motion/react';
 import { Icon } from './icons';
 import { Dashboard } from './dashboard';
+import { InboxPage } from './inbox';
+import { GuideBar } from './Workspace';
 import { ClosedPage, CLOSED_COLOR, OtherPage, OTHER_COLOR } from './archive';
 import { aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
@@ -26,6 +27,8 @@ function NavProvider({ children }: { children: React.ReactNode }) {
         const n: Nav = { ...initialNav(), ...JSON.parse(s) };
         // 「專案」頁已移除：舊版存的位置改回工作總覽
         if ((n.page as string) === 'projects') n.page = 'overview';
+        // 舊版三欄工作區已整合進收件匣
+        if ((n.page as string) === 'work') { n.page = 'inbox'; n.inboxCase = n.caseId; }
         // A 案已換成防詐資安加購情境：舊版存的 A-xx 位置改回新入口
         const a = n.center?.A as { id?: string } | undefined;
         if (a?.id?.startsWith('A-') && a.id !== 'A-NOTICE') { n.center = { ...n.center, A: initialNav().center.A }; n.group = { ...n.group, A: initialNav().group.A }; }
@@ -39,8 +42,14 @@ function NavProvider({ children }: { children: React.ReactNode }) {
   const setCenter = useCallback((c: CaseId, v: CenterView) => setNavState((n) => ({ ...n, center: { ...n.center, [c]: v }, pane: 'center', focus: (n.focus ?? 0) + 1 })), []);
   const setTab = useCallback((c: CaseId, t: AiTab) => setNavState((n) => ({ ...n, tab: { ...n.tab, [c]: t }, pane: n.pane === 'list' ? 'ai' : n.pane === 'center' && window.innerWidth < 1180 ? 'ai' : n.pane })), []);
   const setScope = useCallback((c: CaseId, s: 'project' | 'group') => setNavState((n) => ({ ...n, scope: { ...n.scope, [c]: s } })), []);
+  // 工作區已整合進收件匣：開啟專案或證據都回到收件匣，篩選不含該專案時改為該專案
+  const inboxOf = (n: Nav, c: CaseId, v?: CenterView): Partial<Nav> => ({
+    page: 'inbox', caseId: c,
+    inboxCase: n.inboxCase === 'all' || n.inboxCase === c || !n.inboxCase ? (n.inboxCase ?? 'all') : c,
+    ...(v?.kind === 'mail' ? { inboxSel: v.id } : {}),
+  });
   const openCase = useCallback((c: CaseId, center?: CenterView, tab?: AiTab) => setNavState((n) => ({
-    ...n, page: 'work', caseId: c,
+    ...n, ...inboxOf(n, c, center),
     center: center ? { ...n.center, [c]: center } : n.center,
     tab: tab ? { ...n.tab, [c]: tab } : n.tab,
     focus: (n.focus ?? 0) + 1,
@@ -48,7 +57,7 @@ function NavProvider({ children }: { children: React.ReactNode }) {
   const openEvidence = useCallback((c: CaseId, ref: EvidenceRef) => {
     // 跳到證據時保留目前分析範圍（scope）與分頁，只換中欄
     const v: CenterView = ref.kind === 'mail' ? { kind: 'mail', id: ref.id, quote: ref.quote } : { kind: 'att', id: ref.id, cell: ref.cell, field: ref.field };
-    setNavState((n) => ({ ...n, page: 'work', caseId: c, center: { ...n.center, [c]: v }, pane: 'center', focus: (n.focus ?? 0) + 1 }));
+    setNavState((n) => ({ ...n, ...inboxOf(n, c, v), center: { ...n.center, [c]: v }, pane: 'center', focus: (n.focus ?? 0) + 1, jump: (n.jump ?? 0) + 1 }));
     if (c === 'A' && ((ref.kind === 'att' && ref.id === 'D-F12') || (ref.kind === 'mail' && ref.id === 'D-12'))) setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
     if (c === 'B' && ref.kind === 'att') setB((s) => (s.seenSource ? s : { ...s, seenSource: true }));
   }, [setA, setB]);
@@ -58,7 +67,7 @@ function NavProvider({ children }: { children: React.ReactNode }) {
 
 // ---------------- 側欄 ----------------
 const NAV_ITEMS: [Page, string][] = [['overview', '工作總覽'], ['inbox', '收件匣'], ['drafts', '草稿'], ['sent', '寄件備份'], ['follow', '跟進事項'], ['settings', '設定']];
-const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', follow: 'follow', settings: 'settings', work: 'inbox', other: 'inbox', closed: 'inbox' };
+const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', follow: 'follow', settings: 'settings', other: 'inbox', closed: 'inbox' };
 const SIDE_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
 function Sidebar({ onCompose }: { onCompose: () => void }) {
   const { nav, setNav } = useNav();
@@ -75,10 +84,10 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
       <motion.button className="compose" onClick={onCompose} data-testid="compose" whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>＋ 撰寫</motion.button>
       <nav>
         {NAV_ITEMS.map(([p, l]) => {
-          const on = nav.page === p || (p === 'inbox' && nav.page === 'work');
+          const on = nav.page === p && !(p === 'inbox' && nav.inboxCase && nav.inboxCase !== 'all' && nav.inboxCase !== 'star');
           const n = counts[p];
           return (
-            <button key={p} className={on ? 'on' : ''} onClick={() => setNav((x) => ({ ...x, page: p }))} data-testid={`nav-${p}`}>
+            <button key={p} className={on ? 'on' : ''} onClick={() => setNav((x) => ({ ...x, page: p, ...(p === 'inbox' ? { inboxCase: 'all' as const } : {}) }))} data-testid={`nav-${p}`}>
               {on && <motion.span className="nav-pill" layoutId="nav-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
               <span className="nav-l"><Icon name={NAV_ICON[p]} />{l}</span>
               {n ? <span className="count">{n}</span> : null}
@@ -89,7 +98,7 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
       <div className="side-cases">
         <div className="side-h">專案</div>
         {(['A', 'B', 'D'] as CaseId[]).map((c) => (
-          <button key={c} style={{ '--pc': SIDE_COLOR[c] } as React.CSSProperties} className={`side-proj ${nav.page === 'work' && nav.caseId === c ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'work', caseId: c }))} data-testid={`side-case-${c}`}><i className="side-dot" />{c === 'D' ? `C｜${CASES[c].project} 日本客戶` : `${CASES[c].code}｜${CASES[c].short}`}</button>
+          <button key={c} style={{ '--pc': SIDE_COLOR[c] } as React.CSSProperties} className={`side-proj ${nav.page === 'inbox' && nav.inboxCase === c ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'inbox', caseId: c, inboxCase: c }))} data-testid={`side-case-${c}`}><i className="side-dot" />{c === 'D' ? `C｜${CASES[c].project} 日本客戶` : `${CASES[c].code}｜${CASES[c].short}`}</button>
         ))}
         <div className="side-sep" />
         <button style={{ '--pc': OTHER_COLOR } as React.CSSProperties} className={`side-proj ${nav.page === 'other' ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'other' }))} data-testid="side-other"><i className="side-dot" />其他</button>
@@ -113,20 +122,24 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
   const { nav, setNav } = useNav();
   const { A, B, D } = useStore();
   const c = nav.caseId;
-  const v = nav.center[c];
   const label = NAV_ITEMS.find(([p]) => p === nav.page)?.[1] ?? '收件匣';
-  const crumb = nav.page === 'work'
-    ? `${v.kind === 'draft' || v.kind === 'compare' ? '草稿' : '收件匣'} / ${CASES[c].project} / ${CASES[c].entry} 關聯工作`
+  const extra = [...A.extraMails, ...B.extraMails, ...D.extraMails];
+  const picked = mailById(nav.inboxSel ?? '', extra);
+  const sel = nav.page === 'inbox' ? (picked && picked.case === c ? picked : mailById(CASES[c].entry, extra)) : undefined;
+  const inboxCrumb = sel ? `收件匣 / 所有信件 / ${sel.case === 'D' ? 'JP-DDR5 日本客戶' : CASES[sel.case].short} / ${sel.id}` : '收件匣 / 所有信件';
+  const crumb = nav.page === 'inbox' ? inboxCrumb
     : nav.page === 'other' ? '收件匣 / 其他 / 非專案郵件' : nav.page === 'closed' ? '收件匣 / 已結案 / 歷史紀錄'
     : `${label} / 2026.12.03 / 示範專案`;
-  const who = nav.page === 'work' ? CASES[c].persona : '示範工作帳號';
-  const role = nav.page === 'work' ? CASES[c].role : '3 個專案';
+  const inCase = nav.page === 'inbox' && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' && !!nav.inboxCase;
+  const who = inCase ? CASES[c].persona : '示範工作帳號';
+  const role = inCase ? CASES[c].role : '3 個專案';
   const urgent = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter((f) => isOpen(f) && f.priority === 'P1').length;
   return (
     <header className="top">
       <div className="crumb" data-testid="crumb">{crumb}</div>
       <button className="top-search" onClick={onSearch} data-testid="open-palette"><Icon name="search" size={17} /><span>搜尋全域專案、郵件或關鍵字</span><kbd>Ctrl K</kbd></button>
       <DataSourceTag />
+      {nav.page === 'inbox' && <GuideBar key={c} c={c} inline />}
       <span className="demo-tag">示範環境</span>
       <button className="top-bell" onClick={() => setNav((n) => ({ ...n, page: 'follow' }))} title={`${urgent} 項 P1 未結事項`} aria-label={`通知：${urgent} 項 P1 未結事項`} data-testid="top-bell">
         <Icon name="bell" size={20} />{urgent > 0 && <motion.i className="bell-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} />}
@@ -144,79 +157,6 @@ function useAllFollow() {
 const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
 // ---------------- 其他頁面 ----------------
-function Inbox() {
-  const { A, B, D } = useStore();
-  const { openCase, setNav } = useNav();
-  const key = (m: Mail) => `${m.date} ${m.time}`;
-  const extra = { A: A.extraMails, B: B.extraMails, D: D.extraMails };
-  const projects = (['A', 'B', 'D'] as CaseId[]).map((c) => {
-    const mails = [...baseMails.filter((m) => m.case === c), ...extra[c]];
-    const g = new Map<string, Mail[]>();
-    for (const m of mails) { if (!g.has(m.group)) g.set(m.group, []); g.get(m.group)!.push(m); }
-    const groups = [...g.entries()]
-      .map(([name, list]) => ({ name, list: list.sort((a, b) => key(b).localeCompare(key(a))) }))
-      .sort((a, b) => key(b.list[0]).localeCompare(key(a.list[0])));
-    return { c, mails, groups };
-  });
-  const total = projects.reduce((n, p) => n + p.mails.length, 0);
-  const SHOW = 4;
-  const [more, setMore] = useState<Record<string, boolean>>({});
-  const open = (c: CaseId, m: Mail) => {
-    openCase(c, { kind: 'mail', id: m.id });
-    setNav((n) => ({ ...n, group: { ...n.group, [c]: m.group } }));
-  };
-  const openThread = (c: CaseId, group: string) => {
-    openCase(c, { kind: 'thread', group });
-    setNav((n) => ({ ...n, group: { ...n.group, [c]: group } }));
-  };
-  return (
-    <div className="page"><h2>收件匣｜{total} 封（{projects.length} 個專案）</h2>
-      <p className="small muted">每張卡片是一個專案，只列各部門最新動態；點部門進入該部門完整對話窗，點信件編號直接開該封。</p>
-      <div className="inbox-cards">
-        {projects.map(({ c, mails, groups }) => (
-          <section key={c} className="pcard" data-testid={`inbox-card-${c}`}>
-            <header className="pcard-h">
-              <div>
-                <div className="pcard-code">{CASES[c].code}｜{CASES[c].short}</div>
-                <div className="small muted">{CASES[c].project}・扮演 {CASES[c].persona}</div>
-              </div>
-              <div className="pcard-n"><b>{mails.length}</b><span>封</span></div>
-            </header>
-            <div className="pcard-meta small muted">{groups.length} 個部門・最新 {groups[0] && `${groups[0].list[0].date.slice(5)} ${groups[0].list[0].time}`}</div>
-            <div className="pcard-body">
-              {(more[c] ? groups : groups.slice(0, SHOW)).map((gr) => {
-                const last = gr.list[0];
-                return (
-                  <div key={gr.name} className={`dgrp ${last.simulated ? 'is-new' : ''}`}>
-                    <button className="dgrp-main" onClick={() => openThread(c, gr.name)} data-testid={`inbox-grp-${c}-${gr.name}`} title="開啟部門對話窗">
-                      <b className="dgrp-name">{gr.name}</b>
-                      <span className="dgrp-sub">{last.subjectZh ?? last.subject}</span>
-                      {last.simulated && <Badge tone="sim">新</Badge>}
-                      <span className="dgrp-time">{last.date.slice(5)}</span>
-                    </button>
-                    <div className="dgrp-ids">
-                      {gr.list.map((m) => (
-                        <button key={m.id} className="id-chip" onClick={() => open(c, m)} data-testid={`inbox-mail-${m.id}`} title={m.subjectZh ?? m.subject}>{m.id}</button>
-                      ))}
-                      <span className="dgrp-n">{gr.list.length} 封</span>
-                    </div>
-                  </div>
-                );
-              })}
-              {groups.length > SHOW && (
-                <button className="pcard-more" onClick={() => setMore((s) => ({ ...s, [c]: !s[c] }))} data-testid={`inbox-more-${c}`}>
-                  {more[c] ? '收合 ▲' : `展開其餘 ${groups.length - SHOW} 個部門 ▼`}
-                </button>
-              )}
-            </div>
-            <button className="btn primary pcard-go" onClick={() => openCase(c)}>進入專案工作區 →</button>
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Drafts() {
   const { A, B, D } = useStore();
   const { openCase } = useNav();
@@ -355,8 +295,7 @@ function Shell() {
         {palette && <SearchPalette onClose={() => setPalette(false)} follow={follow} />}
         <div className="content">
           {nav.page === 'overview' && <Dashboard />}
-          {nav.page === 'work' && <Workspace key={nav.caseId} c={nav.caseId} />}
-          {nav.page === 'inbox' && <Inbox />}
+          {nav.page === 'inbox' && <InboxPage />}
           {nav.page === 'drafts' && <Drafts />}
           {nav.page === 'sent' && <Sent />}
           {nav.page === 'follow' && <Follow />}

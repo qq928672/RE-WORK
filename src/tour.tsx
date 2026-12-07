@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { CASES } from './data';
 import { useStore } from './store';
-import type { CaseId } from './types';
+import type { AiTab, CaseId } from './types';
 import { useNav } from './ui';
 import { useAActions } from './caseA';
 import { useBActions } from './caseB';
@@ -307,7 +307,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       { ops: [{ sel: ['[data-testid="a-brief"] [data-testid="ev-D-F12・核准上限"]', '[data-testid="ev-D-F12・核准上限"]'], note: '點 12/3 決議證據 D-F12，回到附件核對', run: () => openEvidence('A', { kind: 'att', id: 'D-F12', field: '核准上限' }) }], result: ['[data-testid="field-hit"]', '[data-testid="pdf-page"]'] },
       { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁比較三版報價' }], result: ['.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-草稿"]'], note: '開啟「草稿」分頁的簽回表單' },
+        { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」開啟簽回表單' },
         { sel: ['[data-testid="pick-plan-v3"]'], note: '選擇簽回版本：V3 拆項 NT$390,000' },
         { sel: ['[data-testid="decision-reason"]'], do: 'type', text: 'V3 首年 NT$390,000 符合 12/3 決議，保留自動進件、通知與標準稽核匯出；客製項目另議。', note: '輸入簽回理由' },
         { sel: ['[data-testid="save-decision"]'], note: '儲存簽回草案（尚未確認）' },
@@ -317,7 +317,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認視窗：說明簽回後仍待雙方用印與介面測試，由人按確認' },
       ], result: ['[data-testid="a-decision-status"]', '.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-草稿"]'], note: '回到「草稿」分頁' },
+        { sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' },
         { sel: ['[data-testid="a-create-notice"]'], note: '產生簽回信：AI 列出已確認條件與待辦', run: () => live.current.aAct.createNotice() },
       ], result: ['[data-testid="a-notice"]'] },
       { ops: [
@@ -326,7 +326,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認收件人與內容' },
       ], result: ['.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-跟進"]'], note: '切到「跟進」分頁' },
+        { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
         { sel: ['[data-testid="sim-qa"]'], note: '回放供應商用印回信 D-15（模擬）' },
       ], result: ['[data-testid="fi-A-SIGN"]', '.ai-body'] },
     ];
@@ -335,7 +335,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       { ops: [{ sel: ['[data-testid="compare-versions"]'], note: '按「版本比對」，AI 並列四個版本', run: () => live.current.bAct.compare() }], result: ['[data-testid="b-compare"]'] },
       { ops: [{ sel: ['[data-testid="conflict-wh"] [data-testid="ev-B-F08 G6"]', '[data-testid="ev-B-F08 G6"]'], note: '點倉別證據，直接打開 Excel 儲存格', run: () => openEvidence('B', { kind: 'att', id: 'B-F08', cell: 'G6' }) }], result: ['[data-testid="cell-hit"]'] },
       { ops: [
-        { sel: ['[data-testid="tab-草稿"]'], note: '切到「草稿」分頁' },
+        { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' },
         { sel: ['[data-testid="open-draft"]'], note: '依 R2 產生對外回覆草稿', run: () => live.current.bAct.draft() },
       ], result: ['[data-testid="b-draft"]'] },
       { ops: [{ sel: ['[data-testid="run-check"]'], note: '寄出前執行承諾檢查', run: () => live.current.bAct.runCheck() }], result: ['[data-testid="draft-check-state"]', '[data-testid="b-check"]'] },
@@ -344,25 +344,25 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認' },
       ], result: ['.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-跟進"]'], note: '切到「跟進」分頁' },
+        { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
         { sel: ['[data-testid="sim-supplier"]'], note: '回放供應商回信 B-SIM-01（模擬）' },
       ], result: ['[data-testid="fi-B-WH"]', '.ai-body'] },
     ];
     return [
       { ops: [{ sel: ['[data-testid="lang-zh"]'], note: '切換為中文翻譯', run: () => { setCenter('D', { kind: 'mail', id: '#142' }); s.setD((d) => ({ ...d, lang: 'ZH', seenZh: true })); } }], result: ['[data-testid="mail-body"]'] },
-      { ops: [{ sel: ['[data-testid="tab-脈絡"]'], note: '切到「脈絡」分頁對照歷史共識' }], result: ['[data-testid="d-context"]', '.ai-body'] },
+      { ops: [{ sel: ['[data-testid="tab-摘要"]'], note: '查看完整摘要：歷史共識與最新要求' }], result: ['[data-testid="d-summary"]', '.ai-body'] },
       { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁做商務試算' }], result: ['[data-testid="d-fx"]', '.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-協作"]'], note: '切到「協作」分頁' },
-        { sel: ['[data-testid="d-create-drafts"]'], note: '準備 7 封內外部草稿', run: () => live.current.dAct.createDrafts() },
+        { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' },
+        { sel: ['[data-testid="inbox-act"]'], note: '準備 7 封內外部草稿', run: () => live.current.dAct.createDrafts() },
       ], result: ['[data-testid="d-drafts"]', '.ai-body'] },
       { ops: [
-        { sel: ['[data-testid="tab-協作"]'], note: '回到「協作」分頁' },
-        { sel: ['[data-testid="d-sim-replies"]'], note: '模擬寄出草稿並收到部門回信' },
+        { sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' },
+        { sel: ['[data-testid="inbox-act"]'], note: '模擬寄出草稿並收到部門回信' },
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認模擬寄出' },
-      ], result: ['[data-testid="d-collab"]', '.ai-body'] },
+      ], result: ['[data-testid="inbox-body"]'] },
       { ops: [
-        { sel: ['[data-testid="tab-草稿"]'], note: '切到「草稿」分頁的 AM 決策' },
+        { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' }, { sel: ['[data-testid="inbox-act"]'], note: '確認條件並開啟 AM 決策' },
         { sel: ['[data-testid="d-dec-discount"]'], do: 'select', value: '3', note: '折扣選「原規格 3%（財務核准）」' },
         { sel: ['[data-testid="d-open-formal"]'], note: '開啟正式日文草稿' },
       ], result: ['[data-testid="d-formal"]'] },
@@ -370,7 +370,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       { ops: [
         { sel: ['[data-testid="d-send"]:not(:disabled)'], note: '檢查通過，人工按「確認模擬寄送」', skipIf: () => live.current.store.D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL')) },
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認', skipIf: () => !modalOpen() },
-        { sel: ['[data-testid="tab-跟進"]'], note: '切到「跟進」分頁' },
+        { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
         { sel: ['[data-testid="d-sim-customer"]'], note: '回放客戶回信 #151（模擬）' },
       ], result: ['.ai-body'] },
     ];
@@ -387,6 +387,9 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     } else {
       setPhase('act');
     }
+    // 收件匣 AI 工作區：分頁按鈕分屬「郵件解析／決策與回覆／進度追蹤」，不在畫面上時先切到所屬分頁
+    const tabOf = op.sel[0]?.match(/data-testid="tab-([^"]+)"/)?.[1];
+    if (tabOf && !visibleEl(op.sel)) { live.current.nav.setTab(c, tabOf as AiTab); await waitUntil(() => !!visibleEl(op.sel), 1500); }
     const el = (await reveal(op.sel)) ?? (await waitUntil(() => !!visibleEl(op.sel), op.run ? 1500 : 3500) ? await reveal(op.sel) : null);
     if (!el) {
       if (op.run) { op.run(); await sleep(400); return; }
