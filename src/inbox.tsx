@@ -247,7 +247,7 @@ export function InboxPage() {
           <div className="xw-sep" />
           {list.length === 0 && <p className="muted small">{filter === 'star' ? '尚無重要標註；在信件或附件上按「☆ 標註重要」。' : '沒有信件。'}</p>}
           {filter === 'star' ? list.map((x) => mailItem(x, true)) : groups.map((g) => (
-            <div key={g.k} className="iw-group" style={{ '--pc': PROJECT_COLOR[g.c] } as React.CSSProperties} data-testid={filter === 'all' ? `inbox-group-${g.k}` : `grp-${g.name}`}>
+            <div key={g.k} className="iw-group" style={{ '--pc': PROJECT_COLOR[g.c] } as React.CSSProperties} data-testid={`grp-${g.name}`}>
               <div className="iw-ghead">
                 <button className="iw-caret" onClick={() => setFold((f) => ({ ...f, [g.k]: !f[g.k] }))} aria-expanded={!fold[g.k]} aria-label={fold[g.k] ? '展開' : '收合'}>{fold[g.k] ? '▸' : '▾'}</button>
                 <button className="grp-head" onClick={() => { setFold((f) => ({ ...f, [g.k]: false })); pick(g.mails[0]); }} title="開啟此部門最新一封">

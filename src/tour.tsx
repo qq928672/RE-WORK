@@ -299,13 +299,13 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
   // ---- 每案的演示腳本（操作真實介面元件） ----
   const script = useCallback((): TourStep[] => {
     const L = live.current;
-    const { setCenter, openEvidence } = L.nav;
+    const { openEvidence } = L.nav;
     const s = L.store;
     if (c === 'A') return [
-      { ops: [{ sel: ['[data-testid="grp-供應商｜維岸資安"] .grp-head'], note: '從左欄「供應商」開啟 D-13 V3 正式報價', run: () => setCenter('A', { kind: 'mail', id: 'D-13' }), prefer: true }], result: ['[data-testid="mailview-D-13"]'] },
+      { ops: [{ sel: ['[data-testid="grp-供應商｜維岸資安"] .grp-head'], note: '從左欄「供應商」開啟 D-13 V3 正式報價', run: () => openEvidence('A', { kind: 'mail', id: 'D-13' }) }], result: ['[data-testid="mailview-D-13"]'] },
       { ops: [{ sel: ['[data-testid="prepare-meeting"]'], note: '按「簽回前核對」，交給 AI 讀完 13 封信與附件', run: () => live.current.aAct.prepare() }], result: ['[data-testid="a-brief"]'] },
       { ops: [{ sel: ['[data-testid="a-brief"] [data-testid="ev-D-F12・核准上限"]', '[data-testid="ev-D-F12・核准上限"]'], note: '點 12/3 決議證據 D-F12，回到附件核對', run: () => openEvidence('A', { kind: 'att', id: 'D-F12', field: '核准上限' }) }], result: ['[data-testid="field-hit"]', '[data-testid="pdf-page"]'] },
-      { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁比較三版報價' }], result: ['.ai-body'] },
+      { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁比較三版報價' }], result: ['[data-testid="plan-v3"]', '.ai-body'] },
       { ops: [
         { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」開啟簽回表單' },
         { sel: ['[data-testid="pick-plan-v3"]'], note: '選擇簽回版本：V3 拆項 NT$390,000' },
@@ -324,14 +324,14 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         { sel: ['[data-testid="a-run-check"]'], note: '寄出前執行承諾檢查', skipIf: () => { const A = live.current.store.A; return !!A.check && A.check.text === A.notice.text && !A.check.issues.length; } },
         { sel: ['[data-testid="a-send"]:not(:disabled)'], note: '檢查通過，人工按「確認模擬寄送」' },
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認收件人與內容' },
-      ], result: ['.ai-body'] },
+      ], result: ['[data-testid="fi-A-SIGN"]', '.ai-body'] },
       { ops: [
         { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
         { sel: ['[data-testid="sim-qa"]'], note: '回放供應商用印回信 D-15（模擬）' },
       ], result: ['[data-testid="fi-A-SIGN"]', '.ai-body'] },
     ];
     if (c === 'B') return [
-      { ops: [{ sel: ['[data-testid="grp-供應商｜何文珊"] .grp-head'], note: '從左欄「供應商」開啟 B-10 詢問', run: () => setCenter('B', { kind: 'mail', id: 'B-10' }), prefer: true }], result: ['[data-testid="mailview-B-10"]'] },
+      { ops: [{ sel: ['[data-testid="grp-供應商｜何文珊"] .grp-head'], note: '從左欄「供應商」開啟 B-10 詢問', run: () => openEvidence('B', { kind: 'mail', id: 'B-10' }) }], result: ['[data-testid="mailview-B-10"]'] },
       { ops: [{ sel: ['[data-testid="compare-versions"]'], note: '按「版本比對」，AI 並列四個版本', run: () => live.current.bAct.compare() }], result: ['[data-testid="b-compare"]'] },
       { ops: [{ sel: ['[data-testid="conflict-wh"] [data-testid="ev-B-F08 G6"]', '[data-testid="ev-B-F08 G6"]'], note: '點倉別證據，直接打開 Excel 儲存格', run: () => openEvidence('B', { kind: 'att', id: 'B-F08', cell: 'G6' }) }], result: ['[data-testid="cell-hit"]'] },
       { ops: [
@@ -342,14 +342,18 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
       { ops: [
         { sel: ['[data-testid="sim-send"]:not(:disabled)'], note: '檢查通過，人工按「確認模擬寄送」' },
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認' },
-      ], result: ['.ai-body'] },
+      ], result: ['[data-testid="fi-B-WH"]', '.ai-body'] },
       { ops: [
         { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
         { sel: ['[data-testid="sim-supplier"]'], note: '回放供應商回信 B-SIM-01（模擬）' },
       ], result: ['[data-testid="fi-B-WH"]', '.ai-body'] },
     ];
     return [
-      { ops: [{ sel: ['[data-testid="lang-zh"]'], note: '切換為中文翻譯', run: () => { setCenter('D', { kind: 'mail', id: '#142' }); s.setD((d) => ({ ...d, lang: 'ZH', seenZh: true })); } }], result: ['[data-testid="mail-body"]'] },
+      { ops: [
+        { sel: ['[data-testid="inbox-mail-#142"]'], note: '開啟日本客戶來信 #142', run: () => openEvidence('D', { kind: 'mail', id: '#142' }) },
+        { sel: ['[data-testid="lang-orig"]'], note: '先看日文原文', skipIf: () => !document.querySelector('[data-testid="lang-orig"]') },
+        { sel: ['[data-testid="lang-zh"]'], note: '切換為中文翻譯', run: () => s.setD((d) => ({ ...d, lang: 'ZH', seenZh: true })) },
+      ], result: ['[data-testid="mail-body"]'] },
       { ops: [{ sel: ['[data-testid="tab-摘要"]'], note: '查看完整摘要：歷史共識與最新要求' }], result: ['[data-testid="d-summary"]', '.ai-body'] },
       { ops: [{ sel: ['[data-testid="tab-影響"]'], note: '切到「影響」分頁做商務試算' }], result: ['[data-testid="d-fx"]', '.ai-body'] },
       { ops: [
@@ -360,7 +364,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         { sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' },
         { sel: ['[data-testid="inbox-act"]'], note: '模擬寄出草稿並收到部門回信' },
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認模擬寄出' },
-      ], result: ['[data-testid="inbox-body"]'] },
+      ], result: ['[data-testid="mailview-R-pur"]', '[data-testid="inbox-body"]'] },
       { ops: [
         { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' }, { sel: ['[data-testid="inbox-act"]'], note: '確認條件並開啟 AM 決策' },
         { sel: ['[data-testid="d-dec-discount"]'], do: 'select', value: '3', note: '折扣選「原規格 3%（財務核准）」' },
@@ -372,7 +376,7 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
         { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認', skipIf: () => !modalOpen() },
         { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
         { sel: ['[data-testid="d-sim-customer"]'], note: '回放客戶回信 #151（模擬）' },
-      ], result: ['.ai-body'] },
+      ], result: ['[data-testid="fi-D-DISC"]', '.ai-body'] },
     ];
   }, [c]);
 
@@ -484,8 +488,9 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
   }, [runStep, waitUntil]);
 
   useEffect(() => {
-    loop();
-    return () => { token.current.cancelled = true; };
+    // 延後一拍再開始：StrictMode 重新掛載時，第一次的計時器會被清掉，不會同時跑兩輪
+    const id = window.setTimeout(() => loop(), 0);
+    return () => { window.clearTimeout(id); token.current.cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
