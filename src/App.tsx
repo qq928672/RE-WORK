@@ -8,6 +8,7 @@ import { Workspace } from './Workspace';
 import { motion, MotionConfig } from 'motion/react';
 import { Icon } from './icons';
 import { Dashboard } from './dashboard';
+import { ClosedPage, CLOSED_COLOR, OtherPage, OTHER_COLOR } from './archive';
 import { aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
 import { dFacts, dFollow, D_FORMAL } from './caseD';
@@ -55,7 +56,8 @@ function NavProvider({ children }: { children: React.ReactNode }) {
 
 // ---------------- 側欄 ----------------
 const NAV_ITEMS: [Page, string][] = [['overview', '工作總覽'], ['inbox', '收件匣'], ['drafts', '草稿'], ['sent', '寄件備份'], ['projects', '專案'], ['follow', '跟進事項'], ['settings', '設定']];
-const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', projects: 'projects', follow: 'follow', settings: 'settings', work: 'inbox' };
+const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', projects: 'projects', follow: 'follow', settings: 'settings', work: 'inbox', other: 'inbox', closed: 'inbox' };
+const SIDE_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
 function Sidebar({ onCompose }: { onCompose: () => void }) {
   const { nav, setNav } = useNav();
   const { A, B, D } = useStore();
@@ -85,8 +87,12 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
       <div className="side-cases">
         <div className="side-h">專案</div>
         {(['A', 'B', 'D'] as CaseId[]).map((c) => (
-          <button key={c} className={nav.page === 'work' && nav.caseId === c ? 'on' : ''} onClick={() => setNav((n) => ({ ...n, page: 'work', caseId: c }))} data-testid={`side-case-${c}`}>{c === 'D' ? `C｜${CASES[c].project}` : `${CASES[c].code}｜${CASES[c].short}`}</button>
+          <button key={c} style={{ '--pc': SIDE_COLOR[c] } as React.CSSProperties} className={`side-proj ${nav.page === 'work' && nav.caseId === c ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'work', caseId: c }))} data-testid={`side-case-${c}`}><i className="side-dot" />{c === 'D' ? `C｜${CASES[c].project} 日本客戶` : `${CASES[c].code}｜${CASES[c].short}`}</button>
         ))}
+        <div className="side-sep" />
+        <button style={{ '--pc': OTHER_COLOR } as React.CSSProperties} className={`side-proj ${nav.page === 'other' ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'other' }))} data-testid="side-other"><i className="side-dot" />其他</button>
+        <div className="side-sep" />
+        <button style={{ '--pc': CLOSED_COLOR } as React.CSSProperties} className={`side-proj ${nav.page === 'closed' ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'closed' }))} data-testid="side-closed"><i className="side-dot" />✓ 已結案</button>
       </div>
       <div className="side-foot">RE:WORK 示範工作站<br />示範環境・資料為模擬</div>
     </aside>
@@ -109,6 +115,7 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
   const label = NAV_ITEMS.find(([p]) => p === nav.page)?.[1] ?? '收件匣';
   const crumb = nav.page === 'work'
     ? `${v.kind === 'draft' || v.kind === 'compare' ? '草稿' : '收件匣'} / ${CASES[c].project} / ${CASES[c].entry} 關聯工作`
+    : nav.page === 'other' ? '收件匣 / 其他 / 非專案郵件' : nav.page === 'closed' ? '收件匣 / 已結案 / 歷史紀錄'
     : `${label} / 2026.12.03 / 示範專案`;
   const who = nav.page === 'work' ? CASES[c].persona : '示範工作帳號';
   const role = nav.page === 'work' ? CASES[c].role : '3 個專案';
@@ -377,6 +384,8 @@ function Shell() {
           {nav.page === 'projects' && <Projects />}
           {nav.page === 'follow' && <Follow />}
           {nav.page === 'settings' && <Settings />}
+          {nav.page === 'other' && <OtherPage />}
+          {nav.page === 'closed' && <ClosedPage />}
         </div>
       </main>
       {compose && <ComposeDialog onClose={() => setCompose(false)} />}

@@ -10,6 +10,7 @@ import { bFollow } from './caseB';
 import { dFollow } from './caseD';
 import { dueKey, TODAY } from './insights';
 import { dataSource } from './remote';
+import { CLOSED_CASES } from './archive';
 
 const IDS: CaseId[] = ['A', 'B', 'D'];
 const PROJECT_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
@@ -84,6 +85,8 @@ export function Dashboard() {
 
   const active = projects.filter((p) => p.owner !== 'closed');
   const closed = projects.filter((p) => p.owner === 'closed');
+  const closedN = closed.length + CLOSED_CASES.length;
+  const openClosed = (id: string) => setNav((n) => ({ ...n, page: 'closed', closedId: id }));
   const totalMail = projects.reduce((n, p) => n + p.mails, 0);
   const mine = active.filter((p) => p.owner === 'mine').length;
   const others = active.filter((p) => p.owner === 'others').length;
@@ -119,10 +122,10 @@ export function Dashboard() {
         <section className="dash-card" data-testid="dash-projects">
           <h3>專案狀態</h3>
           <div className="dash-flex">
-            <Ring n={projects.length} label="專案總數" parts={[{ v: active.length, color: '#c5f36b' }, { v: closed.length, color: '#dfe3d9' }]} />
+            <Ring n={projects.length + CLOSED_CASES.length} label="專案總數" parts={[{ v: active.length, color: '#c5f36b' }, { v: closedN, color: '#dfe3d9' }]} />
             <div className="dash-legend">
               <span><i style={{ background: '#c5f36b' }} />進行中 {active.length}</span>
-              <span><i style={{ background: '#dfe3d9' }} />已結案 {closed.length}</span>
+              <span><i style={{ background: '#dfe3d9' }} />已結案 {closedN}</span>
               <span className="dash-red">緊急處理 {urgent.length}（含於進行中）</span>
             </div>
           </div>
@@ -170,10 +173,11 @@ export function Dashboard() {
         </article>
       ))}
       {rows.length === 0 && <div className="dash-card muted">沒有符合的專案</div>}
-      {closed.length > 0 && (
+      {closedN > 0 && (
         <details className="dash-card dash-archive">
-          <summary>✓ 已結案專案（{closed.length}）</summary>
+          <summary>✓ 已結案專案（{closedN}）</summary>
           {closed.map((p) => <p key={p.c}>{p.label}｜{p.name}　<span className="muted small">跟進事項皆已完成</span> <button className="btn" onClick={() => go(p)} data-testid={`go-${p.c}`}>查看歷史紀錄 →</button></p>)}
+          {CLOSED_CASES.map((k) => <p key={k.id}>{k.name}　<span className="muted small">{k.closedAt.slice(5).replace('-', '/')} 結案・{k.summary}</span> <button className="btn" onClick={() => openClosed(k.id)} data-testid={`dash-closed-${k.id}`}>查看歷史紀錄 →</button></p>)}
         </details>
       )}
     </div>

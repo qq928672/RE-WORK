@@ -3,7 +3,7 @@ import { ROLE_INFO, useStore } from './store';
 import type { AiTab, CaseId, CenterView, Evidence, EvidenceRef, ItemStatus, LogEntry, Scope } from './types';
 
 // ---------------- 導覽 ----------------
-export type Page = 'overview' | 'work' | 'inbox' | 'drafts' | 'sent' | 'projects' | 'follow' | 'settings';
+export type Page = 'overview' | 'work' | 'inbox' | 'drafts' | 'sent' | 'projects' | 'follow' | 'settings' | 'other' | 'closed';
 export interface Nav {
   page: Page;
   caseId: CaseId;
@@ -13,6 +13,8 @@ export interface Nav {
   group: Record<CaseId, string>;
   pane: 'list' | 'center' | 'ai';
   focus?: number; // 每次跳轉遞增，用來觸發反白動畫
+  /** 已結案頁目前選取的案例 */
+  closedId?: string;
 }
 export const initialNav = (): Nav => ({
   page: 'overview',
