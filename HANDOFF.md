@@ -27,7 +27,7 @@ npm run dev            # http://localhost:5173（strictPort，被占用會直接
 - Node 20 以上。原電腦的 Node 在 `C:\Program Files\nodejs`，PowerShell 有執行原則限制，所以都用 `npm.cmd` 而不是 `npm`。
 - 驗收前第一次要 `npx playwright install chromium`（腳本也會退回用系統 Edge）。
 - A 案資料由 `node scripts/build_case_a.mjs` 從 `新案例/` 的郵件串與附件 PDF 寫入 `src/source-data.json`（A 郵件 D-01～D-13、`aLater` 的 D-14／D-15、附件 D-F01～D-F15），並複製 PDF 到 `public/sources/`；`npm run data` 結尾也會呼叫它。
-- 部署到線上（Cloudflare）：先 `npx wrangler login` 登入同一個 Cloudflare 帳號，再 `npm.cmd run deploy:cf`。補 AI 回答快取需要 `ADMIN_TOKEN`（存在 Cloudflare 上的 Worker secret，看不到原值，請自行保管）。
+- 部署到線上（Cloudflare）：**推送到 `main` 會由 GitHub Actions 自動部署**（`.github/workflows/deploy-cloudflare.yml`，需 GitHub secret `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）；也可在 Actions 分頁手動執行。多台電腦開發時請只走這條路，避免各自 `deploy:cf` 互相覆蓋。本機手動部署：先 `npx wrangler login` 登入同一個 Cloudflare 帳號，再 `npm.cmd run deploy:cf`。補 AI 回答快取需要 `ADMIN_TOKEN`（存在 Cloudflare 上的 Worker secret，看不到原值，請自行保管）。
 - `src/source-data.json` 與 `public/sources/*` 已產生好並納入版控；**不需要**上一層的原始 PDF／Excel 就能跑。只有要重跑 `npm run data` 才需要 `../企業情境/` 與 `../REWORK_Public_Product_Brief_V1.7.pdf`（未放進 repo）。
 
 ## 3. 驗證指令（每次改完都跑）

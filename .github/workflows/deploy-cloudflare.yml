@@ -1,0 +1,35 @@
+# 推送到 main 時自動建置並部署到 Cloudflare Workers（https://rework-demo.qq928076.workers.dev）
+# 首次使用：在 GitHub 專案 Settings → Secrets and variables → Actions 新增兩個 secret：
+#   CLOUDFLARE_API_TOKEN   Cloudflare 後台建立的 API token（可部署 Workers，並可讀取 D1／Vectorize／Workers AI）
+#   CLOUDFLARE_ACCOUNT_ID  Cloudflare 帳號 ID
+# 也可在 GitHub 的 Actions 分頁手動執行（Run workflow）。
+name: 部署到 Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # tsc 型別檢查＋Worker 型別檢查＋vite 建置（與本機 npm run deploy:cf 相同）
+      - run: npm run build:cf
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
