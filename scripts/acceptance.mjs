@@ -76,17 +76,20 @@ try {
   await T('overview').waitFor();
 
   console.log('\n[共用] 總覽與重置');
-  await step('總覽：四格指標、AI 匯報、優先收件匣、待確認事項', async () => {
+  await step('總覽（V15）：郵件概況、待辦與協作、專案狀態、緊急處理、專案進度', async () => {
     await T('nav-settings').click(); await T('reset-all').click(); await confirmOk();
     await T('overview').waitFor();
-    for (const id of ['daily-brief', 'priority-inbox', 'metric-待回覆郵件']) await T(id).waitFor();
+    for (const id of ['dash-mail', 'dash-todo', 'dash-projects', 'dash-source', 'dash-proj-A', 'dash-proj-B', 'dash-proj-D']) await T(id).waitFor();
     expect(await T('scenario-progress').count() === 0, '總覽不應再顯示情境進度卡');
-    await T('due-list').waitFor();
     expect(await T('impact-summary').count() === 0 && await T('impact-card').count() === 0, '總覽不應再顯示導入成效');
     expect(await T('role-select').count() === 0, '頂列不應再顯示檢視身分');
-    expect((await text('due-list')).includes('今天到期'), '今日到期清單缺少「今天到期」');
+    expect((await text('dash-mail')).includes('所有信件'), '郵件概況缺少信件總數');
+    expect((await text('dash-mine')).startsWith('03') && (await text('dash-others')).startsWith('00'), '重置後應為待我方 03、待他方 00');
+    await T('dash-urgent-A').waitFor();
+    await T('dash-filter-others').click();
+    expect(await T('dash-proj-A').count() === 0, '篩選「待他方處理」時不應顯示 A');
+    await T('dash-filter-all').click();
     await page.evaluate(() => window.scrollTo(0, 0)); await T('overview').evaluate((e) => e.closest('.content')?.scrollTo(0, 0));
-    expect((await text('metric-待回覆郵件')).startsWith('02'), '待回覆郵件應為 02');
     await shot('01_overview_p4.png');
   });
 

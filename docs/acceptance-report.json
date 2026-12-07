@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-07T00:28:47.710Z",
+  "at": "2026-12-07T12:29:48.065Z",
   "base": "http://localhost:5174",
   "browser": "Playwright Chromium",
   "passed": 35,
   "failed": 0,
   "results": [
     {
-      "name": "總覽：四格指標、AI 匯報、優先收件匣、待確認事項",
+      "name": "總覽（V15）：郵件概況、待辦與協作、專案狀態、緊急處理、專案進度",
       "ok": true
     },
     {

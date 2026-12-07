@@ -7,8 +7,8 @@ import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, use
 import { Workspace } from './Workspace';
 import { motion, MotionConfig } from 'motion/react';
 import { Icon } from './icons';
-import { DueList } from './insights';
-import { aDepts, aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
+import { Dashboard } from './dashboard';
+import { aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
 import { dFacts, dFollow, D_FORMAL } from './caseD';
 import { ddr5 } from './data';
@@ -133,62 +133,6 @@ function useAllFollow() {
   return { A: aFollow(A), B: bFollow(B), D: dFollow(D) };
 }
 const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
-
-/** 匯報項目上方的來信資訊（原「優先收件匣」併入此處） */
-function MailMeta({ c, id }: { c: CaseId; id: string }) {
-  const { openCase } = useNav();
-  const m = baseMails.find((x) => x.id === id)!;
-  return <button className="brief-meta small" onClick={() => openCase(c, { kind: 'mail', id })} data-testid={`pi-${id}`}>{m.date.slice(5)} {m.time}・{m.fromName}・{id} →</button>;
-}
-
-function Overview() {
-  const { A, B, D } = useStore();
-  const { openCase, setNav } = useNav();
-  const dFormalSent = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
-  const metrics = [
-    { n: (B.sent.length ? 0 : 1) + (dFormalSent ? 0 : 1), l: '待回覆郵件', go: () => setNav((n) => ({ ...n, page: 'inbox' })) },
-    { n: (A.decision.status === 'confirmed' ? 0 : 1) + (D.customerReply ? 0 : 1) + (B.simSupplier ? 0 : 1), l: '待裁決／變更要求', go: () => setNav((n) => ({ ...n, page: 'projects' })) },
-    { n: aDepts(A).filter((d) => !['已確認', '已完成'].includes(d.status)).length + (D.repliesIn ? 2 : 6) + 1, l: '待協作部門', go: () => setNav((n) => ({ ...n, page: 'follow' })) },
-    { n: (A.decision.status === 'draft' ? 1 : 0) + (A.notice.created && !A.sent.length ? 1 : 0) + (B.draftCreated && !B.sent.length ? 1 : 0) + D.drafts.filter((d) => d.status === '草稿').length + (D.formal.text && !dFormalSent ? 1 : 0), l: '已建立草稿', go: () => setNav((n) => ({ ...n, page: 'drafts' })) },
-  ];
-  return (
-    <div className="overview" data-testid="overview">
-      <div className="metrics">
-        {metrics.map((m) => (
-          <button key={m.l} className="metric" onClick={m.go} data-testid={`metric-${m.l}`}><b key={m.n} className="flash">{String(m.n).padStart(2, '0')}</b><span>{m.l}</span></button>
-        ))}
-      </div>
-      <div className="ov-grid">
-        <section className="brief-box" data-testid="daily-brief">
-          <div className="row between" data-testid="priority-inbox"><h3>AI 工作匯報 / DAILY BRIEF</h3><span className="small muted">依優先順序・3 封待處理</span></div>
-          <div className="brief-item">
-            <MailMeta c="A" id="D-13" />
-            <h4>優先處理｜D-13 防詐事件模組 V3 正式報價待簽回（有效至 12/11）</h4>
-            <p>{A.decision.status === 'confirmed' && A.decision.plan ? `已確認簽回 ${PLAN_LABEL[A.decision.plan]}；${A.simFinal ? '雙方用印 FINAL 已回傳' : A.sent.length ? '簽回信已模擬寄出，待供應商回傳雙方簽章版' : '待產生並檢查簽回信'}。` : 'V3 首年未稅 NT$390,000，需核對是否符合 12/3 審核決議後再簽回。'}</p>
-            <p className="risk-line">風險提示：{A.simFinal ? '雙方已用印；12/11 前置準備、12/18 演練與正式上線條件仍待追蹤。' : '廠商稱「滿足打詐專法」未獲法務採用；正式環境最早 2027/1/8，須通過介面測試，不可寫成已確定上線。'}</p>
-            <div className="row gap"><button className="btn primary" onClick={() => openCase('A', { kind: 'mail', id: 'D-13' })} data-testid="go-A">處理 D-13 →</button><button className="btn" onClick={() => openCase('A', { kind: A.briefReady ? 'brief' : 'mail', id: 'D-13' } as CenterView, '影響')}>查看三版報價比較 →</button></div>
-          </div>
-          <div className="brief-item">
-            <MailMeta c="B" id="B-10" />
-            <h4>供應商詢問｜B-10 PO-261125-07 能否照 Q2 更新工單</h4>
-            <p>{B.sent.length ? `回信已模擬寄出${B.simSupplier ? '；供應商已確認第 1 批桃園二倉，其餘條件仍待回覆' : '，等待供應商逐項確認'}。` : 'Q2 與 R2 第 1 批倉別不一致；Q2 加急費超過內部上限。R0 仍為現行有效訂單。'}</p>
-            <div className="row gap"><button className="btn primary" onClick={() => openCase('B', { kind: 'mail', id: 'B-10' })} data-testid="go-B">處理 B-10 →</button><button className="btn" onClick={() => openCase('B', { kind: 'compare' }, '影響')}>查看版本差異 →</button></div>
-          </div>
-          <div className="brief-item">
-            <MailMeta c="D" id="#142" />
-            <h4>共用能力驗收｜日本客戶 #142（DDR5）</h4>
-            <p>客戶要求 8% 折扣、1K 規格升級、降低升級價差，並將入庫提前至 12/18。{D.customerReply ? '客戶已接受 3%，其餘 5 項仍追蹤。' : ''}</p>
-            <div className="row gap"><button className="btn primary" onClick={() => openCase('D', { kind: 'mail', id: '#142' })} data-testid="go-D">處理 #142 →</button><button className="btn" onClick={() => openCase('D', { kind: 'mail', id: '#142' }, '影響')}>查看商務影響 →</button></div>
-          </div>
-          <p className="small muted brief-foot">建議下一步｜先核對歷史與證據，再詢問相關部門；所有寄送皆由人工確認。</p>
-        </section>
-        <div className="ov-right">
-          <DueList />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ---------------- 其他頁面 ----------------
 function Inbox() {
@@ -425,7 +369,7 @@ function Shell() {
         <Topbar onSearch={() => setPalette(true)} />
         {palette && <SearchPalette onClose={() => setPalette(false)} follow={follow} />}
         <div className="content">
-          {nav.page === 'overview' && <Overview />}
+          {nav.page === 'overview' && <Dashboard />}
           {nav.page === 'work' && <Workspace key={nav.caseId} c={nav.caseId} />}
           {nav.page === 'inbox' && <Inbox />}
           {nav.page === 'drafts' && <Drafts />}

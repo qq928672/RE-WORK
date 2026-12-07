@@ -11,8 +11,8 @@ import { Prio, StatusBadge, useNav } from './ui';
 const OPEN = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
 // ---------------- 今日到期／逾期 ----------------
-const TODAY = 1204; // 示範日 12/4
-function dueKey(due: string): { k: number | null; time: string } {
+export const TODAY = 1204; // 示範日 12/4
+export function dueKey(due: string): { k: number | null; time: string } {
   const m = due.match(/(\d{1,2})\/(\d{1,2})(?:\D*?(\d{1,2}:\d{2}))?/);
   if (!m) return { k: null, time: '' };
   return { k: Number(m[1]) * 100 + Number(m[2]), time: m[3] ?? '' };
