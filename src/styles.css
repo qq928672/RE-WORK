@@ -1398,3 +1398,78 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .top.has-ai .top-ai > button { width: 36px; height: 30px; }
 .top-ai kbd { font: inherit; font-size: 11px; color: #8f9787; border: 1px solid #454b3e; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
 .top.has-ai .who { padding-left: 16px; border-left: 1px solid var(--line-soft); }
+
+/* ---------- Demo v2：三個新案例 ---------- */
+/* 示範預置內容標示：預先撰寫的翻譯、摘要與草稿，與即時 AI 運算區隔 */
+.preset-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #6a5a1e; background: #f6efcf; border: 1px dashed #d9c77a; border-radius: 999px; padding: 0 8px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+.preset-tag::before { content: '◇'; font-size: 10px; }
+.vc-verdict.ok .vc-x.ok, .vc-x.ok { background: #d6ecc9; color: var(--green); }
+.vc-val.wait { color: var(--orange); }
+.vlink.vl-ok { color: var(--green); font-weight: 700; }
+.vlink.vl-bad { color: var(--red); text-decoration: line-through; text-decoration-thickness: 1px; }
+.vlink.vl-wait { color: var(--orange); font-weight: 700; }
+.vc-tbl.wrap td, .vc-tbl.wrap th { white-space: normal; line-height: 1.5; vertical-align: top; }
+.vc-tbl td.vc-src-cell { white-space: normal; min-width: 140px; }
+.vc-tbl td.vc-src-cell .ev { margin: 1px 2px 1px 0; }
+.zh-note { border: 1px solid var(--line-soft); background: #fbfbf7; border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.zh-note ul { margin: 6px 0 0; padding-left: 18px; }
+.dept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.pt-line { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.pt-line li { position: relative; background: #fff; border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.pt-line li::before { content: ''; position: absolute; left: -21px; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--line); border: 2px solid #fff; }
+.pt-line li.pt-bad::before { background: var(--red); } .pt-line li.pt-ok::before { background: var(--green); } .pt-line li.pt-wait::before { background: var(--orange); }
+.pt-line li.pt-bad { border-left: 3px solid var(--red); }
+.pt-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; }
+.doc-sec { margin-top: 10px; padding: 4px 6px; border-radius: 6px; }
+.doc-sec.field-hit { background: #fffbd6; }
+.doc-sec p { margin: 2px 0; font-size: 13.5px; line-height: 1.65; }
+.doc-h { display: block; background: none; border: 0; padding: 0; font: inherit; font-weight: 800; font-size: 13.5px; text-align: left; cursor: pointer; }
+.doc-h:hover { text-decoration: underline; }
+.pdf-page.doc-docx { border-top: 4px solid #2b579a; }
+.pdf-page.doc-pdf { border-top: 4px solid #b4372b; }
+.iw-att-type { margin-left: 6px; font-size: 10.5px; font-weight: 800; color: var(--muted); background: #f1f1ec; border-radius: 4px; padding: 0 5px; }
+
+/* 緊急處理標題：紅字 */
+.dash-urgent h3.dash-urgent-t { color: #c0392b; }
+
+/* 通知：懸浮面板（未讀黃點、已讀灰色） */
+.bell-wrap { position: relative; }
+.top.has-ai .bell-wrap { margin-left: auto; }
+@media (max-width: 1360px) { .top.has-ai .bell-wrap { margin-left: 0; } }
+.top-bell.on { background: #f0f0eb; }
+.noti-pop { position: absolute; right: -8px; top: calc(100% + 8px); width: 360px; max-height: 70vh; display: flex; flex-direction: column; background: var(--white, #fff); border: 1px solid #e4e6df; border-radius: 12px; box-shadow: 0 12px 32px rgba(30, 34, 28, 0.18); z-index: 60; overflow: hidden; }
+.noti-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; border-bottom: 1px solid #eef0ea; }
+.noti-head b { font-size: 16px; }
+.noti-all { margin-left: auto; background: none; border: 0; color: #3a6ea5; font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.noti-all:disabled { color: #a9ada4; cursor: default; }
+.noti-empty { padding: 16px 14px; margin: 0; }
+.noti-list { list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
+.noti-item { width: 100%; display: flex; align-items: flex-start; gap: 10px; text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px; cursor: pointer; color: #22251f; }
+.noti-item:hover { background: #f4f5f0; }
+.noti-item.unread { background: #fffaf0; }
+.noti-item.unread:hover { background: #fff3da; }
+.noti-item.read { color: #9a9e95; }
+.noti-item.read .noti-kind { background: #eceee8; color: #9a9e95; }
+.noti-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.noti-t b { font-weight: 600; font-size: 13px; line-height: 1.4; }
+.noti-item.read .noti-t b { font-weight: 400; }
+.noti-t small { font-size: 11.5px; color: inherit; opacity: 0.85; }
+.noti-kind { flex: none; font-size: 11px; padding: 2px 6px; border-radius: 6px; margin-top: 1px; }
+.noti-kind.nk-mail { background: #e6eef8; color: #3a6ea5; }
+.noti-kind.nk-todo { background: #fbe9e6; color: #b23a2b; }
+.noti-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f2b400; margin-top: 6px; }
+.noti-foot { border: 0; border-top: 1px solid #eef0ea; background: none; padding: 10px; color: #3a6ea5; cursor: pointer; font-size: 13px; }
+.noti-foot:hover { background: #f7f8f4; }
+
+/* 自動演示：可拖曳的浮動圖示按鈕 */
+.demo-fab { position: fixed; z-index: 70; width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 18px; line-height: 1; cursor: grab; touch-action: none; user-select: none; background: var(--ink, #1f2320); color: var(--lime, #d4f36a); box-shadow: 0 8px 22px rgba(20, 24, 18, 0.28); transition: transform 0.15s, box-shadow 0.15s; }
+.demo-fab:hover { transform: scale(1.06); box-shadow: 0 10px 26px rgba(20, 24, 18, 0.34); }
+.demo-fab:active { cursor: grabbing; }
+.demo-fab:focus-visible { outline: 3px solid var(--lime-deep, #9bc22a); outline-offset: 3px; }
+.demo-fab.on { background: #d64f3f; color: #fff; }
+.demo-fab span { margin-left: 2px; }
+.demo-fab.on span { margin-left: 0; }
+
+/* 信件證據標籤：寄件人｜主旨，過長時省略 */
+.ev.ev-mail { max-width: 100%; }
+.ev.ev-mail .ev-id { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

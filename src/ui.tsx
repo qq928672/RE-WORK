@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROLE_INFO, useStore } from './store';
+import { mailById } from './data';
 import type { AiTab, CaseId, CenterView, Evidence, EvidenceRef, ItemStatus, LogEntry, Scope } from './types';
 
 // ---------------- 導覽 ----------------
@@ -17,18 +18,18 @@ export interface Nav {
   closedId?: string;
   /** 收件匣目前選取的信件 */
   inboxSel?: string;
-  /** 收件匣篩選：全部、單一專案（側欄 A／B／C）或重要標註 */
+  /** 收件匣篩選：全部、單一專案（側欄專案）或重要標註 */
   inboxCase?: CaseId | 'all' | 'star';
   /** 點證據跳轉的次數（收件匣據此切到證據畫面） */
   jump?: number;
 }
 export const initialNav = (): Nav => ({
   page: 'overview',
-  caseId: 'A',
-  center: { A: { kind: 'mail', id: 'D-13' }, B: { kind: 'mail', id: 'B-10' }, D: { kind: 'mail', id: '#142' } },
+  caseId: 'B',
+  center: { A: { kind: 'mail', id: 'EC-07' }, B: { kind: 'mail', id: 'HR-08' }, D: { kind: 'mail', id: 'SG-08' } },
   tab: { A: '摘要', B: '摘要', D: '摘要' },
   scope: { A: 'project', B: 'project', D: 'project' },
-  group: { A: '供應商｜維岸資安', B: '供應商｜何文珊', D: '田中 健一' },
+  group: { A: '客戶｜黃志偉', B: '客戶｜陳怡君', D: '客戶｜Daniel Tan' },
   pane: 'center',
   focus: 0,
 });
@@ -139,10 +140,15 @@ export const Prio = ({ p }: { p: 'P1' | 'P2' | 'P3' }) => <span className={`prio
 
 export function EvidenceChip({ c, ev }: { c: CaseId; ev: Evidence }) {
   const { openEvidence } = useNav();
+  const { A, B, D } = useStore();
   const loc = ev.ref.kind === 'att' ? `${ev.ref.id}${ev.ref.cell ? ' ' + ev.ref.cell : ''}${ev.ref.field ? '・' + ev.ref.field : ''}` : ev.ref.id;
+  // 信件來源顯示「寄件人｜主旨」，不顯示內部編號（data-testid 仍用編號）
+  const m = ev.ref.kind === 'mail' ? mailById(ev.ref.id, [...A.extraMails, ...B.extraMails, ...D.extraMails]) : undefined;
+  const shown = m ? `${m.fromName}｜${m.subjectZh ?? m.subject}` : loc;
+  const tip = m ? `回到來源：${shown}（${m.date.slice(5)} ${m.time}）` : `回到來源：${loc}`;
   return (
-    <button className="ev" onClick={() => openEvidence(c, ev.ref)} title={`回到來源：${loc}`} data-testid={`ev-${loc}`}>
-      <span className="ev-id">{loc}</span>{ev.label && <span className="ev-label">{ev.label}</span>}
+    <button className={`ev ${m ? 'ev-mail' : ''}`} onClick={() => openEvidence(c, ev.ref)} title={tip} data-testid={`ev-${loc}`}>
+      <span className="ev-id">{shown}</span>{ev.label && <span className="ev-label">{ev.label}</span>}
     </button>
   );
 }

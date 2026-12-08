@@ -1,0 +1,304 @@
+// 三個專案共用的回覆流程：AI 分析 → 產生回覆草稿 → 寄送前檢查 → 人工確認模擬寄送 → 回放對方模擬回信。
+// 各案只提供自己的資料（CaseSpec）：分析畫面、草稿範本、檢查規則、跟進事項與模擬回信。
+// 「AI 處理中」動畫與草稿內容皆為示範預置，不是即時 AI 運算；畫面上以「示範預置內容」標示。
+import type { ReactNode } from 'react';
+import { makeLog, useRole, useStore, type CheckResult, type Issue, type ReplyState } from './store';
+import type { AiTab, CaseId, CenterView, Evidence, FollowItem, Mail, SentItem } from './types';
+import { Badge, EvidenceChip, Flash, inScope, Prio, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
+import { SourceTrace, type Fact } from './tools';
+
+export const evM = (id: string, quote?: string, label = ''): Evidence => ({ label, ref: { kind: 'mail', id, quote } });
+export const evA = (id: string, cell?: string, label = ''): Evidence => ({ label, ref: { kind: 'att', id, cell } });
+export const evF = (id: string, field: string, label = ''): Evidence => ({ label, ref: { kind: 'att', id, field } });
+
+/** 示範預置內容標示：預先撰寫的翻譯、摘要與草稿，避免被誤認為即時 AI 運算 */
+export function Preset({ what = '示範預置內容' }: { what?: string }) {
+  return <span className="preset-tag" title="此內容為示範用的預先撰寫結果，不是即時 AI 運算" data-testid="preset-tag">{what}</span>;
+}
+
+/** 檢查規則：逐行比對，命中且未含排除語句即列為警示 */
+export interface Rule {
+  type: Issue['type'];
+  title: string;
+  /** 命中條件 */
+  hit: RegExp;
+  /** 同一行含有這些字詞時不算（例如「尚未確定」「待審查」） */
+  unless?: RegExp;
+  /** 只檢查含這些字詞的行 */
+  when?: RegExp;
+  detail: string;
+  fix: string;
+  evidence: Evidence[];
+}
+export function runRules(text: string, rules: Rule[]): Issue[] {
+  const lines = text.split(/\n|(?<=[。！？；])|(?<=[.!?;])\s+/).map((l) => l.trim()).filter(Boolean);
+  const out: Issue[] = [];
+  for (const r of rules) {
+    for (const l of lines) {
+      if (r.when && !r.when.test(l)) continue;
+      const m = l.match(r.hit);
+      if (!m || (r.unless && r.unless.test(l))) continue;
+      out.push({ type: r.type, title: r.title, detail: r.detail, match: l.length > 70 ? l.slice(0, 70) + '…' : l, fix: r.fix, evidence: r.evidence });
+      break;
+    }
+  }
+  return out;
+}
+
+export interface CaseSpec {
+  c: CaseId;
+  draftId: string;
+  /** 對外回覆的寄件人、收件人與主旨（顯示與寄件備份用） */
+  from: string; to: string; subject: string;
+  lang: 'ZH' | 'EN';
+  what: string;
+  template: () => string;
+  rules: Rule[];
+  required: { k: string; re: RegExp }[];
+  facts: Fact[];
+  analyze: { title: string; steps: string[]; view: CenterView; tab: AiTab; input: string; basis: string[]; changes: string[]; toast: [string, string] };
+  draftRun: { steps: string[]; input: string; basis: string[]; changes: string[] };
+  checkBasis: string[];
+  sendChanges: string[];
+  sim: { mail: () => Mail; title: string; steps: string[]; changes: string[]; toast: [string, string]; button: string };
+  testIds: { editor: string; text: string; check: string; send: string; panel: string; issue: string };
+  /** 草稿下方的中文重點（英文草稿用） */
+  note?: () => ReactNode;
+}
+
+type Setter = (f: (s: ReplyState) => ReplyState) => void;
+export function useCaseState(c: CaseId): [ReplyState, Setter] {
+  const st = useStore();
+  const set = (c === 'A' ? st.setA : c === 'B' ? st.setB : st.setD) as unknown as Setter;
+  return [st[c], set];
+}
+
+/** 草稿是否已通過最新內容的檢查 */
+export const passed = (s: ReplyState) => !!s.check && s.check.text === s.draft.text && !s.check.issues.length;
+
+export function useReplyActions(spec: CaseSpec) {
+  const { c } = spec;
+  const [S, set] = useCaseState(c);
+  const { notify } = useStore();
+  const { setCenter, setTab } = useNav();
+  const run = useAiRun();
+  const confirm = useConfirm();
+
+  const analyze = () => {
+    if (S.ready) { setCenter(c, spec.analyze.view); return; }
+    run({
+      title: spec.analyze.title, steps: spec.analyze.steps,
+      onDone: () => {
+        const log = makeLog(spec.analyze.title, spec.analyze.input, spec.analyze.basis, spec.analyze.changes);
+        set((s) => ({ ...s, ready: true, log: s.ready ? s.log : [...s.log, log] }));
+        setCenter(c, spec.analyze.view);
+        notify({ tone: 'warn', title: spec.analyze.toast[0], body: spec.analyze.toast[1], caseId: c, log });
+      },
+    });
+  };
+
+  const draft = () => {
+    if (S.draft.created) { setCenter(c, { kind: 'draft', id: spec.draftId }); setTab(c, '檢查'); return; }
+    run({
+      title: `產生${spec.what}`, steps: spec.draftRun.steps,
+      onDone: () => {
+        const log = makeLog(`產生${spec.what}`, spec.draftRun.input, spec.draftRun.basis, spec.draftRun.changes);
+        set((s) => ({ ...s, draft: { created: true, text: s.draft.text || spec.template(), edited: s.draft.edited }, check: null, log: [...s.log, log] }));
+        setCenter(c, { kind: 'draft', id: spec.draftId });
+        setTab(c, '檢查');
+        notify({ tone: 'ok', title: `已建立${spec.what}`, body: '草稿為示範預置內容；請審閱後執行寄送前檢查，未通過前不可寄送。', caseId: c, log });
+      },
+    });
+  };
+
+  /** 還原為示範預置草稿（清除人工修改與檢查結果） */
+  const restore = () => set((s) => ({ ...s, draft: { created: true, text: spec.template(), edited: false }, check: null }));
+
+  const runCheck = () => {
+    const text = S.draft.text;
+    run({
+      title: '寄送前檢查',
+      steps: ['逐句比對草稿與已核准的來源', '檢查是否承諾未核准的條件', '檢查是否帶出內部資訊或自行補造資訊'],
+      onDone: () => {
+        const issues = runRules(text, spec.rules);
+        const res: CheckResult = { text, at: makeLog('', '', [], []).at, issues };
+        const log = makeLog('寄送前檢查', `草稿 ${text.length} 字`, spec.checkBasis, issues.length ? issues.map((i) => `${i.type}：${i.title}（「${i.match}」）`) : ['無警示，可由人員確認模擬寄送']);
+        set((s) => ({ ...s, check: res, log: [...s.log, log] }));
+        setTab(c, '檢查');
+        if (issues.length) notify({ tone: 'block', title: `寄送前檢查：${issues.length} 項警示`, body: '已停用模擬寄送；請修正草稿後重新檢查。', caseId: c, log });
+        else notify({ tone: 'ok', title: '寄送前檢查通過', body: '可由人員確認模擬寄送。', caseId: c, log });
+      },
+    });
+  };
+
+  const send = async () => {
+    if (!passed(S)) { notify({ tone: 'warn', title: '尚未通過寄送前檢查', body: '請先執行檢查並修正警示。' }); return; }
+    const ok = await confirm({
+      title: '確認模擬寄送',
+      body: (<><p>收件人：{spec.to}</p><p>主旨：{spec.subject}</p><pre className="pre-preview">{S.draft.text}</pre><p className="muted">示範環境：不會真的寄出，只寫入本機寄件備份。</p></>),
+      ok: '確認模擬寄送', testId: 'confirm-send',
+    });
+    if (!ok) return;
+    const item: SentItem = { id: `SENT-${c}-${Date.now()}`, case: c, at: makeLog('', '', [], []).at, to: spec.to, subject: spec.subject, body: S.draft.text, note: '已通過寄送前檢查，由人員確認模擬寄送' };
+    const log = makeLog('模擬寄送', '人工按下「確認模擬寄送」', ['寄送前檢查通過'], spec.sendChanges);
+    set((s) => ({ ...s, sent: [...s.sent, item], log: [...s.log, log] }));
+    setTab(c, '跟進');
+    notify({ tone: 'ok', title: '已模擬寄送並寫入寄件備份', body: '下一步可在「進度追蹤」回放對方的模擬回信。', caseId: c, log });
+  };
+
+  const simReply = () => {
+    if (!S.sent.length) { notify({ tone: 'warn', title: '請先完成模擬寄送', body: '模擬回信是對方對已寄出回覆的回應。' }); return; }
+    if (S.simReply) { notify({ tone: 'info', title: '模擬回信已回放過', body: '重複回放同一封回信，狀態維持原狀。', caseId: c }); return; }
+    run({
+      title: spec.sim.title, steps: spec.sim.steps,
+      onDone: () => {
+        const mail = spec.sim.mail();
+        const log = makeLog(spec.sim.title, `${mail.id}（模擬追加）`, [mail.id], spec.sim.changes);
+        set((s) => (s.simReply ? s : { ...s, simReply: true, extraMails: [...s.extraMails, mail], log: [...s.log, log] }));
+        setTab(c, '跟進');
+        notify({ tone: 'ok', title: spec.sim.toast[0], body: spec.sim.toast[1], caseId: c, log });
+      },
+    });
+  };
+
+  return { analyze, draft, restore, runCheck, send, simReply };
+}
+
+// ---------------- 畫面 ----------------
+export function CheckBadge({ s }: { s: ReplyState }) {
+  const stale = !!s.check && s.check.text !== s.draft.text;
+  if (!s.check) return <Badge tone="wait">尚未檢查</Badge>;
+  if (stale) return <Badge tone="wait">內容已修改，需重新檢查</Badge>;
+  return s.check.issues.length ? <Badge tone="bad">{s.check.issues.length} 項警示</Badge> : <Badge tone="ok">檢查通過</Badge>;
+}
+
+export function DraftEditor({ spec }: { spec: CaseSpec }) {
+  const [S, set] = useCaseState(spec.c);
+  const act = useReplyActions(spec);
+  const sent = S.sent.length > 0;
+  const stale = !!S.check && S.check.text !== S.draft.text;
+  const { edit } = useRole();
+  const canSend = passed(S) && !sent && edit;
+  const req = spec.required.map((r) => ({ ...r, ok: r.re.test(S.draft.text) }));
+  if (!S.draft.created) return <div className="pad"><p className="muted">尚未產生{spec.what}。</p><button className="btn primary" onClick={act.draft}>產生{spec.what} →</button></div>;
+  return (
+    <div className="draft-editor" data-testid={spec.testIds.editor}>
+      <RoleLock />
+      <div className="eyebrow">草稿｜{spec.what}・{sent ? '已模擬寄出' : '尚未寄出'}</div>
+      <h2>{spec.subject}</h2>
+      <div className="mail-meta"><b>{spec.from} → {spec.to}</b><span className="muted">不會自動寄出；需通過寄送前檢查，並由人員確認模擬寄送</span></div>
+      <div className="row between small">
+        <span>編輯草稿 {spec.lang} <Preset what="示範預置草稿" /> {S.draft.edited && <Badge tone="wait">人工修改</Badge>}</span>
+        <span data-testid="draft-check-state"><CheckBadge s={S} /></span>
+      </div>
+      <textarea
+        className="draft-text" value={S.draft.text} readOnly={sent || !edit} data-testid={spec.testIds.text} lang={spec.lang === 'EN' ? 'en' : 'zh-Hant'}
+        onChange={(e) => { const v = e.target.value; set((s) => ({ ...s, draft: { ...s.draft, text: v, edited: true } })); }}
+      />
+      <div className="req" title="提示：草稿是否提到這些重點（只檢查字詞，不代表內容正確；正確性以寄送前檢查為準）">
+        {req.map((r) => <span key={r.k} className={r.ok ? 'req-ok' : 'req-miss'}>{r.ok ? '✓' : '○'} {r.k}</span>)}
+      </div>
+      {spec.note?.()}
+      <div className="row gap">
+        <button className="btn" onClick={act.runCheck} disabled={sent} data-testid={spec.testIds.check}>{S.check ? '重新檢查' : '寄送前檢查'}</button>
+        <button className="btn primary" onClick={act.send} disabled={!canSend} data-testid={spec.testIds.send} title={canSend ? '' : '需先通過最新內容的寄送前檢查'}>確認模擬寄送</button>
+        <button className="btn ghost" disabled={sent} onClick={act.restore} data-testid="draft-restore">還原預置草稿</button>
+      </div>
+      {!canSend && !sent && <p className="small muted">模擬寄送停用中：{!S.check ? '尚未執行寄送前檢查。' : stale ? '檢查後內容又被修改，請重新檢查。' : '仍有警示未修正。'}</p>}
+    </div>
+  );
+}
+
+export function CheckPanel({ spec }: { spec: CaseSpec }) {
+  const [S] = useCaseState(spec.c);
+  const act = useReplyActions(spec);
+  const stale = !!S.check && S.check.text !== S.draft.text;
+  if (!S.draft.created) return <div><p className="muted">尚未建立草稿。</p><button className="btn primary wide" onClick={act.draft} data-testid="open-draft">產生{spec.what} →</button></div>;
+  return (
+    <div data-testid={spec.testIds.panel}>
+      <div className="row between"><h4>寄送前檢查｜{S.check ? (S.check.issues.length ? `${S.check.issues.length} 項警示` : '無警示') : '尚未檢查'}</h4></div>
+      <p className="small muted">依已核准的來源逐句比對（規則檢查，結果固定、可重現）；寄出仍需人員確認。</p>
+      {stale && <div className="note warn">草稿在檢查後被修改，結果已失效；模擬寄送已停用，請重新檢查。</div>}
+      {S.check?.issues.map((i, n) => (
+        <div key={i.title} className={`issue ${i.type === '內部資訊外洩' ? 'leak' : ''}`} data-testid={`${spec.testIds.issue}-${i.type}`}>
+          <div className="issue-h"><span className="issue-n">{String(n + 1).padStart(2, '0')}</span><b>{i.type}｜{i.title}</b></div>
+          <div>草稿：「<mark>{i.match}</mark>」</div>
+          <div className="small">{i.detail}</div>
+          <div className="small fix">修正方向：{i.fix}</div>
+          <div className="evs">{i.evidence.map((e, k) => <EvidenceChip key={k} c={spec.c} ev={e} />)}</div>
+        </div>
+      ))}
+      {S.check && !S.check.issues.length && !stale && <div className="note ok">未發現未核准承諾、內部資訊或自行補造的資訊；可由人員確認模擬寄送。</div>}
+      <div className="row gap">
+        <button className="btn primary" onClick={act.runCheck} disabled={S.sent.length > 0} data-testid="run-check-ai">{S.check ? '重新檢查' : '執行寄送前檢查'}</button>
+        <button className="btn" onClick={act.draft}>開啟草稿</button>
+      </div>
+      <SourceTrace c={spec.c} text={S.draft.text} facts={spec.facts} />
+    </div>
+  );
+}
+
+/** 跟進分頁：模擬回信回放＋跟進清單 */
+export function FollowTab({ spec, follow }: { spec: CaseSpec; follow: FollowItem[] }) {
+  const [S] = useCaseState(spec.c);
+  const act = useReplyActions(spec);
+  const sf = useScopeFilter();
+  const open = follow.filter((f) => inScope(sf, f.evidence) && !['已確認', '有效', '已完成'].includes(f.status)).length;
+  return (
+    <div>
+      <h4>跟進事項｜{open} 項未結</h4>
+      <div className="sim-box">
+        <div><Badge tone="sim">模擬追加</Badge> {spec.sim.button}</div>
+        <button className="btn primary" onClick={act.simReply} disabled={!S.sent.length} data-testid={`sim-reply-${spec.c}`}>{S.simReply ? '模擬回信（已回放）' : '回放模擬回信'}</button>
+        {!S.sent.length && <div className="small muted">需先模擬寄出回覆。</div>}
+      </div>
+      <FollowList items={follow} c={spec.c} />
+    </div>
+  );
+}
+
+export function FollowList({ items: all, c }: { items: FollowItem[]; c: CaseId }) {
+  // AI 工作區選「部門對話」時，只列出證據出自該對話的事項
+  const sf = useScopeFilter();
+  const items = all.filter((it) => inScope(sf, it.evidence));
+  return (
+    <div className="follow" data-testid={`follow-${c}`}>
+      {!items.length && <ScopeEmpty what="相關的跟進事項" />}
+      {items.map((it) => (
+        <div key={it.id} className={`fi ${it.changed ? 'changed' : ''}`} data-testid={`fi-${it.id}`}>
+          <div className="fi-head"><Prio p={it.priority} /><b>{it.title}</b><Flash value={it.status}><StatusBadge s={it.status} testId={`fs-${it.id}`} /></Flash></div>
+          <div className="fi-meta"><span>負責 {it.owner}</span><span>期限 {it.due}</span></div>
+          <div className="fi-detail">{it.detail}</div>
+          <div className="fi-done">完成條件：{it.doneWhen}</div>
+          <div className="evs">{it.evidence.map((e, i) => <EvidenceChip key={i} c={c} ev={e} />)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 草稿分頁：對外回覆卡片＋內部參考 */
+export function DraftTab({ spec, summary, internal }: { spec: CaseSpec; summary: string; internal?: ReactNode }) {
+  const [S] = useCaseState(spec.c);
+  const act = useReplyActions(spec);
+  return (
+    <div data-testid={`${spec.c.toLowerCase()}-draft-tab`}>
+      <h4>回覆草稿｜1 封對外</h4>
+      <div className="collab">
+        <div className="row between"><b>對外｜{spec.to}</b>{S.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : S.draft.created ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">未建立</Badge>}</div>
+        <div className="small">{summary}</div>
+        <button className="btn primary wide" onClick={act.draft} data-testid="open-draft">{S.draft.created ? '開啟草稿' : `產生${spec.what} →`}</button>
+      </div>
+      {internal}
+    </div>
+  );
+}
+
+/** 指南步驟：完成狀態一律由案例狀態推得 */
+export interface GuideStep { label: string; done: boolean; hint: string }
+export const replySteps = (s: ReplyState, sim: string): GuideStep[] => [
+  { label: '產生回覆草稿', done: s.draft.created, hint: '依最新、已核准的來源產生可編輯草稿（示範預置內容）；內部資訊只留在工作區。' },
+  { label: '寄送前檢查', done: passed(s) || s.sent.length > 0, hint: '逐句比對草稿與來源，抓出未核准承諾、內部資訊與自行補造的資訊；通過才可寄送。' },
+  { label: '確認模擬寄送', done: s.sent.length > 0, hint: '由人員確認後才寫入寄件備份；不會自動寄出實際郵件。' },
+  { label: sim, done: s.simReply, hint: '回放對方的模擬回信，只更新回信中確認的事項。' },
+];

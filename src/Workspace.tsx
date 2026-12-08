@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { attById, CASES, mailById, mailsOf } from './data';
 import { useStore } from './store';
 import type { CaseId, Mail } from './types';
-import { Badge, Highlighted, useConfirm, useNav } from './ui';
-import { aGuide, aGuideView, ANoticeEditor, MeetingBrief, useAActions } from './caseA';
-import { GuidePanel } from './guidePanel';
-import { BDraftEditor, bGuide, useBActions, VersionCompare } from './caseB';
-import { DDraftEditor, dGuide } from './caseD';
+import { Badge, Highlighted, useNav } from './ui';
+import { A_SPEC, aGuide, MeetingBrief, useAActions } from './caseA';
+import { B_SPEC, bGuide, useBActions, VersionCompare } from './caseB';
+import { D_SPEC, DeptFanout, dGuide, TermsBoard, useDActions } from './caseD';
+import { DraftEditor, Preset } from './caseKit';
 import { StarButton, StarSelection } from './tools';
-import { ACTOR_LABEL, ACTORS, actorCls, Tour } from './tour';
+import { Tour } from './tour';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from './icons';
 
@@ -24,13 +25,14 @@ const sortKey = (m: Mail) => `${m.date} ${m.time}`;
 // ---------------- 中欄：原信／附件 ----------------
 /** 特定郵件的情境動作（單封檢視與對話窗共用） */
 export function MailActions({ c, id }: { c: CaseId; id: string }) {
-  const { A } = useStore();
-  const { setCenter, setTab } = useNav();
+  const { A, B, D } = useStore();
+  const { setCenter } = useNav();
   const aAct = useAActions();
   const bAct = useBActions();
-  if (c === 'A' && id === 'D-13') return <><button className="btn primary" onClick={aAct.prepare} data-testid="prepare-meeting">簽回前核對 →</button>{A.briefReady && <button className="btn" onClick={() => setCenter('A', { kind: 'brief' })}>開啟簽回前核對摘要</button>}</>;
-  if (c === 'B' && id === 'B-10') return <><button className="btn primary" onClick={bAct.compare} data-testid="compare-versions">版本比對 →</button><button className="btn" onClick={bAct.draft} data-testid="draft-reply">產生回覆草稿</button></>;
-  if (c === 'D' && id === '#142') return <button className="btn primary" onClick={() => setTab('D', '脈絡')} data-testid="see-context">查看歷史脈絡 →</button>;
+  const dAct = useDActions();
+  if (c === 'A' && id === 'EC-07') return <><button className="btn primary" onClick={aAct.prepare} data-testid="prepare-meeting">承諾比對 →</button>{A.ready && <button className="btn" onClick={() => setCenter('A', { kind: 'brief' })}>開啟承諾比對</button>}</>;
+  if (c === 'B' && id === 'HR-08') return <><button className="btn primary" onClick={bAct.compare} data-testid="compare-versions">{B.ready ? '開啟規格版本比對' : '規格版本比對 →'}</button><button className="btn" onClick={bAct.draft} data-testid="draft-reply">產生回覆草稿</button></>;
+  if (c === 'D' && id === 'SG-08') return <><button className="btn primary" onClick={dAct.analyze} data-testid="see-context">{D.ready ? '開啟條件整理' : D.asked ? '開啟六部門協作' : '展開六部門協作 →'}</button><button className="btn" onClick={dAct.genFormal} data-testid="draft-reply-en">產生英文回覆</button></>;
   return null;
 }
 
@@ -56,10 +58,6 @@ function keyPoints(body: string, max = 3): string[] {
 function ThreadView({ c, group }: { c: CaseId; group: string }) {
   const mails = useCaseMails(c).filter((m) => m.group === group).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   const { setCenter } = useNav();
-  const { setA } = useStore();
-  useEffect(() => {
-    if (c === 'A' && mails.some((m) => m.id === 'D-12')) setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
-  }, [c, mails, setA]);
   const me = CASES[c].persona;
   const people = [...new Set(mails.map((m) => m.fromName))];
   const isMine = (m: Mail) => m.fromName === me || m.from.includes(me);
@@ -87,7 +85,7 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
             <span className="ts-meta">{mails.length} 封往來・{mails[0].date.slice(5)} – {latest.date.slice(5)}</span>
           </div>
           <div className="ts-latest">
-            <div className="ts-who"><span className="ts-k">最新</span><b>{latestName.who}</b>{latestName.dept && <span className="ts-dept">{latestName.dept}</span>}<span className="ts-time">{latest.date.slice(5)} {latest.time}・{latest.id}</span></div>
+            <div className="ts-who"><span className="ts-k">最新</span><b>{latestName.who}</b>{latestName.dept && <span className="ts-dept">{latestName.dept}</span>}<span className="ts-time">{latest.date.slice(5)} {latest.time}</span></div>
             <div className="ts-subj">{latest.subjectZh ?? latest.subject}</div>
             {points.length > 0 && (
               <ul className="ts-points" data-testid="thread-points">
@@ -114,11 +112,11 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
             {sep && <div className="day-sep">— {day} —</div>}
             <div className={`bubble-row ${mine ? 'me' : ''}`}>
               <div className={`bubble ${m.simulated ? 'sim' : ''} ${unreplied.has(m.id) ? 'todo' : ''}`} data-testid={`bubble-${m.id}`}>
-                <div className="bubble-meta"><b>{m.fromName}</b><span>{m.time}</span><span>{m.id}</span>{m.simulated && <Badge tone="sim">模擬追加</Badge>}{m.bodyZh && <Badge tone="neutral">中文翻譯</Badge>}{unreplied.has(m.id) && <Badge tone="wait">待回覆</Badge>}</div>
+                <div className="bubble-meta"><b>{m.fromName}</b><span>{m.time}</span>{m.simulated && <Badge tone="sim">模擬追加</Badge>}{m.bodyZh && <Badge tone="neutral">中文翻譯（示範預置）</Badge>}{unreplied.has(m.id) && <Badge tone="wait">待回覆</Badge>}</div>
                 <div className="bubble-subj">{m.subjectZh ?? m.subject}</div>
                 <div className="bubble-body">{body}</div>
                 <div className="bubble-foot">
-                  {m.attachments.map((a) => <button key={a.id} className="att-chip" onClick={() => setCenter(c, { kind: 'att', id: a.id })}>📎 {a.id}</button>)}
+                  {m.attachments.map((a) => <button key={a.id} className="att-chip" onClick={() => setCenter(c, { kind: 'att', id: a.id })}>📎 {a.fileName}</button>)}
                   <MailActions c={c} id={m.id} />
                   <button className="btn ghost sm" onClick={() => setCenter(c, { kind: 'mail', id: m.id })} data-testid={`bubble-open-${m.id}`}>單封檢視</button>
                 </div>
@@ -137,27 +135,30 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   const m = mailById(id, extra);
   const { nav, setCenter } = useNav();
   const { setA, stars, toggleStar, notify } = useStore();
+  const isEn = m?.lang === 'EN';
   const [menu, setMenu] = useState(false);
   // 使用者手動切換原文／翻譯時以其選擇為準，不再依反白引文自動切回；換信或換引文時重設
-  const [pickedLang, setPickedLang] = useState<'JP' | 'ZH' | null>(null);
+  const [pickedLang, setPickedLang] = useState<'ORIG' | 'ZH' | null>(null);
   useEffect(() => setPickedLang(null), [id, quote]);
+  // 電商：開啟原承諾信（EC-02）即完成「回到原承諾來源」
   useEffect(() => {
-    if (c === 'A' && id === 'D-12') setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
+    if (c === 'A' && id === 'EC-02') setA((s) => (s.seenPromise ? s : { ...s, seenPromise: true }));
   }, [c, id, setA]);
   useEffect(() => {
     if (m && quote && !m.body.includes(quote) && !(m.bodyZh ?? '').includes(quote)) console.warn('[evidence] 引文不在原信中', id, quote);
   }, [m, id, quote]);
   if (!m) return <p className="muted pad">找不到郵件 {id}</p>;
   const hasZh = !!m.bodyZh;
-  let lang: 'JP' | 'ZH' = c === 'D' ? D.lang : 'ZH';
+  // 英文原信預設顯示原文；中文翻譯為示範預置內容
+  let lang: 'ORIG' | 'ZH' = pickedLang ?? (c === 'D' && D.lang === 'ZH' ? 'ZH' : isEn ? 'ORIG' : 'ZH');
   if (hasZh && quote && !pickedLang) {
-    const inJp = m.body.includes(quote); const inZh = m.bodyZh!.includes(quote);
-    if (lang === 'ZH' && !inZh && inJp) lang = 'JP';
-    if (lang === 'JP' && !inJp && inZh) lang = 'ZH';
+    const inOrig = m.body.includes(quote); const inZh = m.bodyZh!.includes(quote);
+    if (lang === 'ZH' && !inZh && inOrig) lang = 'ORIG';
+    if (lang === 'ORIG' && !inOrig && inZh) lang = 'ZH';
   }
   const body = hasZh && lang === 'ZH' ? m.bodyZh! : m.body;
   const subject = hasZh && lang === 'ZH' && m.subjectZh ? m.subjectZh : m.subject;
-  const setLang = (l: 'JP' | 'ZH') => { setPickedLang(l); setD((s) => ({ ...s, lang: l, seenZh: s.seenZh || l === 'ZH' })); };
+  const setLang = (l: 'ORIG' | 'ZH') => { setPickedLang(l); if (c === 'D') setD((s) => ({ ...s, lang: l === 'ZH' ? 'ZH' : 'EN', seenZh: s.seenZh || l === 'ZH' })); };
   const fileUrl = m.source ? `${import.meta.env.BASE_URL}${m.source}#page=${m.page}` : '';
   // 寄件人：「姓名 <單位>」或「單位／姓名」兩種格式都拆成姓名＋單位
   const angle = (m.fromName || m.from).match(/^(.*?)\s*<(.+)>$/);
@@ -169,8 +170,8 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
     <div className="mail mv" data-testid={`mailview-${m.id}`}>
       <div className="mv-head">
         <button className="mv-icon" onClick={() => setCenter(c, { kind: 'thread', group: m.group })} title={`回到「${m.group}」對話`} aria-label="回到部門對話"><Icon name="back" /></button>
-        <h2 className="mail-subject"><span className="mv-id">{m.id}</span>{subject}</h2>
-        <motion.button className={`mv-icon mv-star ${starred ? 'on' : ''}`} onClick={() => { toggleStar(c, starKey); notify({ tone: 'info', title: starred ? '已取消重要標註' : '已標註為重要', body: starred ? undefined : `${m.id}・可在右欄「重要」分頁找到` }); }} aria-pressed={starred} title={starred ? '取消重要標註' : '標註整封信為重要'} whileTap={{ scale: 0.8 }} data-testid={`star-mail:${m.id}`}><Icon name="star" fill={starred} /></motion.button>
+        <h2 className="mail-subject">{subject}</h2>
+        <motion.button className={`mv-icon mv-star ${starred ? 'on' : ''}`} onClick={() => { toggleStar(c, starKey); notify({ tone: 'info', title: starred ? '已取消重要標註' : '已標註為重要', body: starred ? undefined : '可在右欄「重要」分頁找到' }); }} aria-pressed={starred} title={starred ? '取消重要標註' : '標註整封信為重要'} whileTap={{ scale: 0.8 }} data-testid={`star-mail:${m.id}`}><Icon name="star" fill={starred} /></motion.button>
         <div className="mv-menu-wrap">
           <button className="mv-icon" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="更多動作" data-testid="mail-more"><Icon name="more" /></button>
           <AnimatePresence>
@@ -191,22 +192,23 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
         </div>
         <div className="mv-date">
           <span>{m.date.replace(/-/g, '/')} {m.time}</span>
-          <span className="small muted">台北時間{m.lang ? `・${m.lang}` : ''}{m.simulated && <> <Badge tone="sim">模擬追加</Badge></>}{m.synthetic && <> <Badge tone="neutral">合成內文</Badge></>}</span>
+          <span className="small muted">台北時間{m.lang ? `・${m.lang}` : ''}{m.simulated && <> <Badge tone="sim">模擬追加</Badge></>}</span>
         </div>
       </div>
       <div className="mv-tools">
         {hasZh && (
           <div className="seg" role="tablist">
-            <button className={lang === 'JP' ? 'on' : ''} onClick={() => setLang('JP')} data-testid="lang-jp">原始郵件 JP{lang === 'JP' && <motion.i className="seg-pill" layoutId="lang-pill" />}</button>
+            <button className={lang === 'ORIG' ? 'on' : ''} onClick={() => setLang('ORIG')} data-testid="lang-orig">原始郵件 {m.lang ?? ''}{lang === 'ORIG' && <motion.i className="seg-pill" layoutId="lang-pill" />}</button>
             <button className={lang === 'ZH' ? 'on' : ''} onClick={() => setLang('ZH')} data-testid="lang-zh">中文翻譯 ZH{lang === 'ZH' && <motion.i className="seg-pill" layoutId="lang-pill" />}</button>
           </div>
         )}
+        {hasZh && lang === 'ZH' && <Preset what="示範預置翻譯" />}
         <span className="mv-tools-r"><StarSelection c={c} id={m.id} body={body} /></span>
       </div>
       <motion.div className="mail-body" data-testid="mail-body" key={lang} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><Highlighted text={body} quote={quote} focus={nav.focus} /></motion.div>
       <div className="mail-actions">
         <MailActions c={c} id={m.id} />
-        {(nav.tab[c] === '脈絡' || quote) && c === 'D' && m.id !== '#142' && <button className="btn" onClick={() => setCenter('D', { kind: 'mail', id: '#142' })}>返回 #142</button>}
+        {quote && m.id !== CASES[c].entry && <button className="btn" onClick={() => setCenter(c, { kind: 'mail', id: CASES[c].entry })}>返回 {CASES[c].entry}</button>}
         <button className="btn ghost" onClick={() => setCenter(c, { kind: 'thread', group: m.group })} data-testid="open-thread">看「{m.group}」完整對話 →</button>
       </div>
       <div className="mv-att">
@@ -224,7 +226,13 @@ function MailView({ c, id, quote }: { c: CaseId; id: string; quote?: string }) {
   );
 }
 
-const COLS = ['B', 'C', 'D', 'E', 'F', 'G'];
+/** 試算表欄位：依資料範圍（例：A1:C11）展開 */
+function rangeOf(range: string) {
+  const [, c1, r1, c2, r2] = range.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/) ?? [];
+  const cols: string[] = [];
+  for (let k = c1.charCodeAt(0); k <= c2.charCodeAt(0); k++) cols.push(String.fromCharCode(k));
+  return { cols, rows: Array.from({ length: Number(r2) - Number(r1) + 1 }, (_, i) => i + Number(r1)) };
+}
 function inMerge(addr: string, merges: string[]): string | null {
   const col = addr.replace(/\d+/g, ''); const row = Number(addr.replace(/\D+/g, ''));
   for (const m of merges) {
@@ -235,88 +243,84 @@ function inMerge(addr: string, merges: string[]): string | null {
   }
   return null;
 }
+const TYPE_LABEL = { pdf: 'PDF', docx: 'Word 文件（DOCX）', xlsx: 'Excel 試算表（XLSX）' } as const;
 
 function AttachmentView({ id, cell, field }: { id: string; cell?: string; field?: string }) {
   const a = attById(id);
   const { nav, setCenter } = useNav();
-  const { setA } = useStore();
-  useEffect(() => {
-    if (id === 'D-F12') setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
-  }, [id, setA]);
-  if (!a) return <p className="muted pad">找不到附件 {id}</p>;
+  if (!a) return <p className="muted pad" data-testid="att-missing">找不到附件 {id}：檔案不存在或尚未建立索引，未讀取任何內容。</p>;
   const fileUrl = `${import.meta.env.BASE_URL}${a.url}`;
   const target = cell && a.xlsx ? inMerge(cell, a.xlsx.merges) ?? cell : cell;
+  const where = a.xlsx ? `工作表「${a.xlsx.sheet}」${target ? ' 儲存格 ' + target : ''}` : field ? `章節「${field}」` : '全文';
   return (
     <div className="mail" data-testid={`attview-${a.id}`}>
-      <div className="eyebrow">附件 {a.id}・{a.type.toUpperCase()}{a.type === 'xlsx' ? `・工作表「${a.xlsx!.sheet}」` : '・第 1 頁'}</div>
+      <div className="eyebrow">附件 {a.id}・{TYPE_LABEL[a.type]}{a.lang === 'EN' ? '・英文' : ''}・已解析內容</div>
       <h2 className="mail-subject">{a.fileName}</h2>
       <div className="row gap">
         {a.mailId && <button className="btn" onClick={() => setCenter(a.case, { kind: 'mail', id: a.mailId! })} data-testid="open-origin-mail">開啟原信 {a.mailId}</button>}
-        <a className="btn ghost" href={fileUrl} target="_blank" rel="noreferrer">下載／開啟原始檔</a>
+        <a className="btn ghost" href={fileUrl} download={a.fileName} data-testid="att-download">下載原始檔</a>
+        {a.type === 'pdf' && <a className="btn ghost" href={fileUrl} target="_blank" rel="noreferrer">在新分頁開啟</a>}
         <StarButton c={a.case} k={`att:${a.id}`} label={a.fileName} />
         {target && <StarButton c={a.case} k={`att:${a.id}@@${target}`} label={`${a.id} 儲存格 ${target}`} text={`儲存格 ${target}`} />}
-        {field && <StarButton c={a.case} k={`att:${a.id}@@${field}`} label={`${a.id} 欄位 ${field}`} text={`欄位「${field}」`} />}
+        {field && <StarButton c={a.case} k={`att:${a.id}@@${field}`} label={`${a.id} 章節 ${field}`} text={`章節「${field}」`} />}
         {cell && <Badge tone="neutral">定位 {cell}{cell !== target ? `（合併儲存格 ${target}）` : ''}</Badge>}
-        {field && <Badge tone="neutral">定位 第 1 頁「{field}」</Badge>}
+        {field && <Badge tone="neutral">定位 章節「{field}」</Badge>}
       </div>
-      {a.xlsx && (
-        <div className="sheet-wrap">
-          <table className="sheet" data-testid="sheet">
-            <thead><tr><th />{COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-            <tbody>
-              {Array.from({ length: 13 }, (_, i) => i + 2).map((r) => {
-                const tds = [];
-                for (let ci = 0; ci < COLS.length; ci++) {
-                  const addr = `${COLS[ci]}${r}`;
-                  const mStart = inMerge(addr, a.xlsx!.merges);
-                  if (mStart && mStart !== addr) continue;
-                  let span = 1;
-                  if (mStart === addr) {
-                    const mm = a.xlsx!.merges.find((x) => x.startsWith(addr + ':'))!;
-                    span = COLS.indexOf(mm.split(':')[1].replace(/\d+/g, '')) - ci + 1;
+      {a.xlsx && (() => {
+        const x = a.xlsx; const { cols, rows } = rangeOf(x.range);
+        return (
+          <div className="sheet-wrap">
+            <table className="sheet" data-testid="sheet">
+              <thead><tr><th />{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>
+                {rows.map((r) => {
+                  const tds = [];
+                  for (let ci = 0; ci < cols.length; ci++) {
+                    const addr = `${cols[ci]}${r}`;
+                    const mStart = inMerge(addr, x.merges);
+                    if (mStart && mStart !== addr) continue;
+                    let span = 1;
+                    if (mStart === addr) { const mm = x.merges.find((y) => y.startsWith(addr + ':'))!; span = cols.indexOf(mm.split(':')[1].replace(/\d+/g, '')) - ci + 1; }
+                    const v = x.cells[addr] ?? '';
+                    const hit = target === addr;
+                    tds.push(<td key={addr} colSpan={span} className={`${hit ? 'cell-hit' : ''} ${r <= 2 ? 'cell-h' : ''} cell-click`} data-addr={addr} data-testid={hit ? 'cell-hit' : `cell-${addr}`} onClick={() => setCenter(a.case, { kind: 'att', id: a.id, cell: addr })} title="點選定位此格（可標註）">
+                      {hit ? <span key={nav.focus} className="hl-cell">{v || '（空白）'}</span> : v}
+                    </td>);
                   }
-                  const v = a.xlsx!.cells[addr] ?? '';
-                  const hit = target === addr;
-                  tds.push(<td key={addr} colSpan={span} className={`${hit ? 'cell-hit' : ''} ${r === 5 ? 'cell-h' : ''} cell-click`} data-addr={addr} data-testid={hit ? 'cell-hit' : `cell-${addr}`} onClick={() => setCenter(a.case, { kind: 'att', id: a.id, cell: addr })} title="點選定位此格（可標註）">
-                    {hit ? <span key={nav.focus} className="hl-cell">{v || '（空白）'}</span> : v}
-                  </td>);
-                }
-                return <tr key={r}><th>{r}</th>{tds}</tr>;
-              })}
-            </tbody>
-          </table>
+                  return <tr key={r}><th>{r}</th>{tds}</tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
+      {a.doc && (
+        <div className={`pdf-page doc-${a.type}`} data-testid="pdf-page" lang={a.lang === 'EN' ? 'en' : 'zh-Hant'}>
+          <div className="pdf-sub">{a.doc.title}</div>
+          <div className="muted small">{a.doc.meta}</div>
+          {a.doc.sections.map((sec) => (
+            <section key={sec.heading} className={`doc-sec ${field === sec.heading ? 'field-hit' : ''}`} data-testid={field === sec.heading ? 'field-hit' : undefined}>
+              <button className="doc-h" onClick={() => setCenter(a.case, { kind: 'att', id: a.id, field: sec.heading })} title="定位此章節（可標註）">{sec.heading}</button>
+              {sec.paragraphs.map((t, i) => <p key={i}>{field === sec.heading ? <mark key={nav.focus} className="hl">{t}</mark> : t}</p>)}
+            </section>
+          ))}
         </div>
       )}
-      {a.pdf && (
-        <div className="pdf-page" data-testid="pdf-page">
-          <div className="pdf-id">{a.pdf.docId}</div>
-          <div className="pdf-sub">{a.pdf.subject}</div>
-          <div className="muted small">{a.pdf.meta}</div>
-          <table className="tbl compact">
-            <tbody>{a.pdf.fields.map((f) => (
-              <tr key={f.key} className={field === f.key ? 'field-hit' : ''} data-testid={field === f.key ? 'field-hit' : undefined}>
-                <th>{f.key}</th><td>{field === f.key ? <mark key={nav.focus} className="hl">{f.value}</mark> : f.value}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-          <div className="muted small">RE:WORK AI／合成郵件附件・時間為台北時間・第 1 頁</div>
-        </div>
-      )}
-      <div className="source-line">來源：{a.fileName}{a.type === 'xlsx' ? ` 工作表「${a.xlsx!.sheet}」${cell ? ' 儲存格 ' + cell : ''}` : ' 第 1 頁'}</div>
+      <div className="source-line">來源：{a.fileName}・{where}（內容由原始檔解析，與下載檔一致）</div>
     </div>
   );
 }
 
-/** 中欄內容（信件、附件、對話、摘要、版本比對、草稿）；收件匣下方工作區也共用 */
+/** 中欄內容（信件、附件、對話、分析、草稿）；收件匣下方工作區也共用 */
 export function CenterBody({ c }: { c: CaseId }) {
   const { nav } = useNav();
   const v = nav.center[c];
   if (v.kind === 'mail') return <MailView c={c} id={v.id} quote={v.quote} />;
   if (v.kind === 'att') return <AttachmentView id={v.id} cell={v.cell} field={v.field} />;
-  if (v.kind === 'brief') return <MeetingBrief />;
-  if (v.kind === 'compare') return <VersionCompare />;
+  if (c === 'D' && v.kind === 'compare') return <DeptFanout />;
+  if (v.kind === 'brief' || v.kind === 'compare') return c === 'A' ? <MeetingBrief /> : c === 'B' ? <VersionCompare /> : <TermsBoard />;
   if (v.kind === 'thread') return <ThreadView c={c} group={v.group} />;
-  return c === 'A' ? <ANoticeEditor /> : c === 'B' ? <BDraftEditor /> : <DDraftEditor id={v.id} />;
+  return <DraftEditor spec={c === 'A' ? A_SPEC : c === 'B' ? B_SPEC : D_SPEC} />;
 }
 
 
@@ -328,143 +332,89 @@ export function useGuide(c: CaseId) {
   const { nav } = useNav();
   const v = nav.center[c];
   const cid = v.kind === 'mail' ? v.id : '';
-  return c === 'A' ? aGuide(s.A, cid) : c === 'B' ? bGuide(s.B, cid) : dGuide(s.D);
+  return c === 'A' ? aGuide(s.A, cid) : c === 'B' ? bGuide(s.B, cid) : dGuide(s.D, cid);
 }
 
-export function GuideBar({ c, inline }: { c: CaseId; inline?: boolean }) {
+/** 收件匣頂列的「自動演示」按鈕：逐步操作介面並說明 */
+export function GuideBar({ c }: { c: CaseId; inline?: boolean }) {
   const steps = useGuide(c);
   const { resetCase, notify } = useStore();
-  const confirm = useConfirm();
-  const { setNav, setCenter, setTab, openEvidence } = useNav();
+  const { setNav, setCenter, setTab } = useNav();
   const aAct = useAActions();
   const bAct = useBActions();
-  const { A, B } = useStore();
+  const dAct = useDActions();
   const cur = steps.findIndex((st) => !st.done);
   const [demo, setDemo] = useState(false);
-  const [slim, setSlimState] = useState(() => { try { return localStorage.getItem('rework.demo.v1.guideSlim') === '1'; } catch { return false; } });
-  const setSlim = (v: boolean) => { setSlimState(v); try { localStorage.setItem('rework.demo.v1.guideSlim', v ? '1' : '0'); } catch { /* 忽略 */ } };
-  const stepsRef = useRef<HTMLOListElement | null>(null);
-  // 步驟列單行可橫向捲動：目前步驟自動捲到可見處
-  useEffect(() => {
-    const ol = stepsRef.current; const li = ol?.querySelector<HTMLElement>('li.now') ?? ol?.querySelector<HTMLElement>('li:last-child');
-    if (ol && li) ol.scrollTo({ left: Math.max(0, li.offsetLeft - ol.clientWidth / 2 + li.offsetWidth / 2), behavior: 'smooth' });
-  }, [cur, slim]);
   const [tourKey, setTourKey] = useState(0);
+  const draftId = c === 'A' ? A_SPEC.draftId : c === 'B' ? B_SPEC.draftId : D_SPEC.draftId;
+  const toDraft = () => { setCenter(c, { kind: 'draft', id: draftId }); setTab(c, '檢查'); };
   // 每一步的「帶我去」：切到對應畫面，必要時直接執行 AI 動作
   const go = (i: number) => {
-    const A: (() => void)[] = [
-      () => setCenter('A', { kind: 'mail', id: 'D-13' }),
-      aAct.prepare,
-      () => openEvidence('A', { kind: 'att', id: 'D-F12', field: '核准上限' }),
-      () => setTab('A', '影響'),
-      () => setTab('A', '草稿'),
-      () => setTab('A', '草稿'),
-      aAct.createNotice,
-      () => { setCenter('A', { kind: 'draft', id: 'A-NOTICE' }); setTab('A', '檢查'); },
-      () => setTab('A', '跟進'),
-    ];
-    const Bs: (() => void)[] = [
-      () => setCenter('B', { kind: 'mail', id: 'B-10' }),
-      bAct.compare,
-      () => openEvidence('B', { kind: 'att', id: 'B-F08', cell: 'G6' }),
-      bAct.draft,
-      () => { if (B.draftCreated) setCenter('B', { kind: 'draft', id: 'B-REPLY' }); setTab('B', '檢查'); },
-      () => { setCenter('B', { kind: 'draft', id: 'B-REPLY' }); setTab('B', '檢查'); },
-      () => setTab('B', '跟進'),
-    ];
-    const Ds: (() => void)[] = [
-      () => setCenter('D', { kind: 'mail', id: '#142' }),
-      () => setTab('D', '脈絡'),
-      () => setTab('D', '影響'),
-      () => setTab('D', '協作'),
-      () => setTab('D', '協作'),
-      () => setTab('D', '草稿'),
-      () => setTab('D', '檢查'),
-      () => setTab('D', '跟進'),
-    ];
-    (c === 'A' ? A : c === 'B' ? Bs : Ds)[i]?.();
+    const tail = [c === 'A' ? aAct.createNotice : c === 'B' ? bAct.draft : dAct.genFormal, toDraft, toDraft, () => setTab(c, '跟進')];
+    const head: Record<CaseId, (() => void)[]> = {
+      A: [() => setCenter('A', { kind: 'mail', id: 'EC-07' }), aAct.prepare, () => setCenter('A', { kind: 'mail', id: 'EC-02', quote: '我們會在今日 18:00 前完成修復' })],
+      B: [() => setCenter('B', { kind: 'mail', id: 'HR-08' }), bAct.compare, () => setCenter('B', { kind: 'att', id: 'HR-F03', field: '3. 請假管理' })],
+      D: [() => setCenter('D', { kind: 'mail', id: 'SG-08' }), () => setCenter('D', { kind: 'mail', id: 'SG-08' }), dAct.fanOut, dAct.sendAsks],
+    };
+    [...head[c], ...tail][i]?.();
   };
-  const doneCount = steps.filter((st) => st.done).length;
   const resetNow = () => {
     resetCase(c);
     setNav((n) => ({ ...n, center: { ...n.center, [c]: { kind: 'mail', id: CASES[c].entry } }, tab: { ...n.tab, [c]: '摘要' }, scope: { ...n.scope, [c]: 'project' } }));
   };
-  const reset = async () => {
-    const ok = await confirm({ title: `重置此情境（${CASES[c].code}）`, body: <p>將清除此情境的草稿、裁決、寄件備份與模擬事件，回到初始狀態。其他情境不受影響。</p>, ok: '確認重置', danger: true, testId: 'confirm-reset-case' });
-    if (!ok) return;
-    resetNow();
-    notify({ tone: 'info', title: `情境 ${CASES[c].code} 已重置` });
-  };
   const replay = () => {
     resetNow();
     window.scrollTo({ top: 0 });
-    notify({ tone: 'info', title: `重新演示 ${CASES[c].code}`, body: '已重置此情境，從第 1 步開始。' });
+    notify({ tone: 'info', title: `重新演示：${CASES[c].short}`, body: '已重置此專案的演示狀態，從第 1 步開始。' });
     window.setTimeout(() => setTourKey((k) => k + 1), 250);
   };
   const toggleDemo = () => {
     if (!demo && cur < 0) { replay(); setDemo(true); return; }
     setDemo(!demo);
   };
-  const controls = (
+  return (
     <>
-      <button className={`btn sm ${demo ? 'primary' : ''}`} onClick={toggleDemo} data-testid="demo-toggle" title="自動操作介面並逐步說明">{demo ? '■ 結束演示' : '▶ 自動演示'}</button>
-      <button className="btn ghost sm" onClick={reset} data-testid="reset-case">重置此情境</button>
-      <button className="guide-fold" onClick={() => setSlim(!slim)} aria-expanded={!slim} title={slim ? '展開步驟列' : '收合步驟列，讓下方工作區更高'} data-testid="guide-fold">{slim ? '▾' : '▴'}</button>
+      <DemoFab on={demo} onClick={toggleDemo} title={demo ? '結束演示' : `自動演示：${CASES[c].short}（可拖曳移動）`} />
+      {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
     </>
   );
-  // 收件匣：頂列只放「自動演示」一顆按鈕（進度由 AI 工作區顯示）
-  if (inline) {
-    return (
-      <>
-        <button className={`top-demo ${demo ? 'on' : ''}`} onClick={toggleDemo} data-testid="demo-toggle" title={`自動操作介面並逐步說明（${CASES[c].code}）`}>{demo ? '■ 結束演示' : '▶ 自動演示'}</button>
-        {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
-      </>
-    );
-  }
-  // A 案：新版情境進度面板（三階段步驟卡、完成成果、關鍵指標、目前步驟深色卡）
-  if (c === 'A') {
-    return (
-      <>
-        {/* 自動演示時自動收合成一列，讓聚光燈操作的三欄有足夠高度；不改使用者的收合偏好 */}
-        <GuidePanel view={aGuideView(A)} steps={steps} actors={ACTORS.A} cur={cur} slim={slim || demo} controls={controls}
-          onGo={() => go(cur)} onStep={go}
-          doneAction={<button className="gp-go" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">回到工作總覽 →</button>} />
-        {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
-      </>
-    );
-  }
-  return (
-    <div className={`guide ${slim ? 'slim' : ''}`} data-testid="guide">
-      <div className="guide-head">
-        <b className="guide-title" title={`${CASES[c].code} ${CASES[c].title}・扮演 ${CASES[c].persona}（${CASES[c].role}）`}>情境進度｜{CASES[c].code} {CASES[c].short}</b>
-        <span className="guide-prog" title={`已完成 ${doneCount}／${steps.length} 步`}>
-          <span className="gp-bar"><motion.i animate={{ width: `${(doneCount / steps.length) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} /></span>
-          <span className="small">{doneCount}/{steps.length}</span>
-        </span>
-        {cur >= 0
-          ? <span className="guide-hint" title={steps[cur].hint}><span className="hint-tag">下一步</span><span className={`actor-tag ${actorCls(ACTORS[c][cur])}`}>{ACTOR_LABEL[ACTORS[c][cur]]}</span><span className="gh-text">{steps[cur].hint}</span></span>
-          : <span className="guide-hint done"><span className="hint-tag">完成</span><span className="gh-text">本情境主線已走完；未解事項仍在「跟進」持續追蹤。</span></span>}
-        {cur >= 0
-          ? <button className="btn sm primary" onClick={() => go(cur)} data-testid="guide-go">帶我去 →</button>
-          : <button className="btn sm" onClick={() => setNav((n) => ({ ...n, page: 'overview' }))} data-testid="see-impact">回到工作總覽 →</button>}
-        <span className="guide-sep" />
-        <button className={`btn sm ${demo ? 'primary' : ''}`} onClick={toggleDemo} data-testid="demo-toggle" title="自動操作介面並逐步說明">{demo ? '■ 結束演示' : '▶ 自動演示'}</button>
-        <button className="btn ghost sm" onClick={reset} data-testid="reset-case">重置此情境</button>
-        <button className="guide-fold" onClick={() => setSlim(!slim)} aria-expanded={!slim} title={slim ? '展開步驟列' : '收合步驟列，讓下方工作區更高'} data-testid="guide-fold">{slim ? '▾' : '▴'}</button>
-      </div>
-      {!slim && (
-        <ol className="steps" ref={stepsRef}>
-          {steps.map((st, i) => {
-            const a = ACTORS[c][i] ?? '人';
-            return (
-              <li key={st.label} className={`${st.done ? 'done' : i === cur ? 'now' : ''} act-${actorCls(a)}`} title={`${ACTOR_LABEL[a]}｜${st.hint}`}>
-                <button className="step-btn" onClick={() => go(i)} data-testid={`step-${i + 1}`}><span className="n">{st.done ? '✓' : i + 1}</span>{st.label}<span className={`actor-tag ${actorCls(a)}`}>{a === 'AI→人' ? 'AI→人' : a === '模擬' ? '模擬' : a}</span></button>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
-    </div>
+}
+
+/** 自動演示的浮動按鈕：只顯示 ▶／■ 圖示，可拖曳到任何位置（位置會記住） */
+const FAB_KEY = 'rework.demo.v3.demoFab';
+function DemoFab({ on, onClick, title }: { on: boolean; onClick: () => void; title: string }) {
+  const [pos, setPos] = useState<{ x: number; y: number }>(() => {
+    try { const p = JSON.parse(localStorage.getItem(FAB_KEY) || 'null'); if (p && typeof p.x === 'number') return p; } catch { /* 忽略 */ }
+    return { x: window.innerWidth - 84, y: window.innerHeight - 150 };
+  });
+  const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
+  const clamp = (p: { x: number; y: number }) => ({ x: Math.min(Math.max(8, p.x), window.innerWidth - 60), y: Math.min(Math.max(8, p.y), window.innerHeight - 60) });
+  useEffect(() => {
+    const fit = () => setPos((p) => clamp(p));
+    fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
+  }, []);
+  const down = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY, moved: false };
+  };
+  const move = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current; if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+    d.moved = true;
+    setPos(clamp({ x: e.clientX - d.dx, y: e.clientY - d.dy }));
+  };
+  const up = () => {
+    const d = drag.current; drag.current = null;
+    if (!d) return;
+    if (d.moved) { try { localStorage.setItem(FAB_KEY, JSON.stringify(pos)); } catch { /* 忽略 */ } return; }
+    onClick();
+  };
+  return createPortal(
+    <button className={`demo-fab ${on ? 'on' : ''}`} style={{ left: pos.x, top: pos.y }} onPointerDown={down} onPointerMove={move} onPointerUp={up}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+      title={title} aria-label={title} aria-pressed={on} data-testid="demo-toggle">
+      <span aria-hidden="true">{on ? '■' : '▶'}</span>
+    </button>,
+    document.body,
   );
 }

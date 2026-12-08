@@ -1,0 +1,23 @@
+ CLAUDE.md                   |   2 +-
+ docs/acceptance-report.json |  94 ++---
+ scripts/acceptance.mjs      | 684 +++++++++++++----------------------
+ scripts/check_evidence.mjs  |  44 ++-
+ src/App.tsx                 | 146 +++++---
+ src/Workspace.tsx           | 340 ++++++++---------
+ src/archive.tsx             |  24 +-
+ src/caseA.tsx               | 862 ++++++++++----------------------------------
+ src/caseB.tsx               | 631 ++++++++++----------------------
+ src/caseD.tsx               | 758 +++++++++++++++++---------------------
+ src/dashboard.tsx           |  65 ++--
+ src/data.ts                 |  57 ++-
+ src/guidePanel.tsx          | 133 -------
+ src/inbox.tsx               | 130 +++----
+ src/insights.tsx            |   6 +-
+ src/remote.ts               |  55 ++-
+ src/store.tsx               |  90 ++---
+ src/styles.css              |  75 ++++
+ src/tools.tsx               |  89 ++---
+ src/tour.tsx                | 162 ++++-----
+ src/types.ts                |  17 +-
+ src/ui.tsx                  |  18 +-
+ 22 files changed, 1668 insertions(+), 2814 deletions(-)

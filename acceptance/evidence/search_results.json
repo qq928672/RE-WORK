@@ -1,0 +1,2604 @@
+{
+  "at": "2026-12-08T16:01:30.196Z",
+  "local": "http://localhost:5174",
+  "api": "https://rework-demo.qq928076.workers.dev",
+  "localRows": [
+    {
+      "q": "同仁休假現在要經過幾關主管同意？",
+      "set": "固定題",
+      "ms": 60,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "HR-F01｜人資系統需求規格_v1.0.pdf",
+          "kind": "人資系統客製開發／PDF",
+          "text": "3. 請假管理：員工線上提出請假申請，可查詢各假別剩餘時數。 審核流程：單層審核，由直屬主管核准後即完成請假。",
+          "id": "HR-F01"
+        },
+        {
+          "title": "跟進事項｜專案管理／林雅雯・期限 —",
+          "kind": "人資系統客製開發／跟進",
+          "text": "需求規格 v2.0（客戶確認版）。取代 v1.0；本期含員工主檔、請假管理（雙層審核）、月班表與班別管理。",
+          "id": null
+        },
+        {
+          "title": "HR-01｜人資系統客製開發需求",
+          "kind": "人資系統客製開發／郵件",
+          "text": "2. 請假管理：線上申請、主管審核、假別餘額查詢。",
+          "id": "HR-01"
+        },
+        {
+          "title": "HR-F02｜人資需求訪談會議紀錄.docx",
+          "kind": "人資系統客製開發／DOCX",
+          "text": "四、資料準備清單（客戶提供）：1. 組織層級對照表：各部門的直屬主管與部門主管對應關係，雙層審核設定必須依此表建立。 2. 現有員工名冊（Excel），含到職日與部門。 3. 各廠區班別時段表。",
+          "id": "HR-F02"
+        },
+        {
+          "title": "HR-F03｜人資系統需求規格_v2.0.pdf",
+          "kind": "人資系統客製開發／PDF",
+          "text": "3. 請假管理：審核流程：雙層審核。直屬主管核准後，再由部門主管核准，才完成請假。 本版取代 v1.0 的單層審核。",
+          "id": "HR-F03"
+        }
+      ],
+      "relevant": [
+        "HR-07",
+        "HR-F03"
+      ],
+      "type": "同義改寫",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 4,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0.5,
+      "found5": [
+        "HR-F03"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "請假流程最早和現在有什麼不同？",
+      "set": "固定題",
+      "ms": 23,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "跟進事項｜專案管理／林雅雯・期限 —",
+          "kind": "人資系統客製開發／跟進",
+          "text": "需求規格 v2.0（客戶確認版）。取代 v1.0；本期含員工主檔、請假管理（雙層審核）、月班表與班別管理。",
+          "id": null
+        },
+        {
+          "title": "HR-04｜請假審核流程調整",
+          "kind": "人資系統客製開發／郵件",
+          "text": "這會影響原本 v1.0 規格的請假流程，請協助更新。",
+          "id": "HR-04"
+        },
+        {
+          "title": "HR-F03｜人資系統需求規格_v2.0.pdf",
+          "kind": "人資系統客製開發／PDF",
+          "text": "3. 請假管理：審核流程：雙層審核。直屬主管核准後，再由部門主管核准，才完成請假。 本版取代 v1.0 的單層審核。",
+          "id": "HR-F03"
+        },
+        {
+          "title": "HR-F02｜人資需求訪談會議紀錄.docx",
+          "kind": "人資系統客製開發／DOCX",
+          "text": "一、排班功能追加：客戶希望本期追加月班表與班別管理（早、中、夜三班）。 結論：擬納入本期，待規格 v2.0 確認。",
+          "id": "HR-F02"
+        },
+        {
+          "title": "HR-F02｜人資需求訪談會議紀錄.docx",
+          "kind": "人資系統客製開發／DOCX",
+          "text": "二、請假審核流程：內部稽核建議改為兩層審核：直屬主管核准後，再由部門主管核准。 結論：由單層改為雙層審核，規格同步更新。",
+          "id": "HR-F02"
+        }
+      ],
+      "relevant": [
+        "HR-F01",
+        "HR-F03",
+        "HR-04"
+      ],
+      "type": "版本衝突",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": true,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.6666666666666666,
+      "found5": [
+        "HR-04",
+        "HR-F03"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "哪個功能這一階段不會交付？",
+      "set": "固定題",
+      "ms": 24,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "跟進事項｜研發／張家豪・期限 下一期",
+          "kind": "人資系統客製開發／跟進",
+          "text": "薪資匯出（下一期）：待客戶提供薪資系統格式。需對接客戶現有薪資系統格式，客戶尚未提供規範；本期不交付。",
+          "id": null
+        },
+        {
+          "title": "HR-F03｜人資系統需求規格_v2.0.pdf",
+          "kind": "人資系統客製開發／PDF",
+          "text": "5. 下一期：薪資匯出延至下一期，本期不交付。",
+          "id": "HR-F03"
+        },
+        {
+          "title": "跟進事項｜專案管理／林雅雯・期限 12/03（客戶主管下週開會前）",
+          "kind": "人資系統客製開發／跟進",
+          "text": "回覆客戶進度詢問（本期功能、進度、需準備資料）。客戶 12/2 來信詢問三件事，主管下週開會前需要掌握狀況。",
+          "id": null
+        },
+        {
+          "title": "HR-02｜RE: 人資系統客製開發需求｜系統開發報價與規格確認",
+          "kind": "人資系統客製開發／郵件",
+          "text": "依 11/2 來信，我們整理了初始開發範圍，詳見附件「人資系統需求規格_v1.0」：",
+          "id": "HR-02"
+        },
+        {
+          "title": "HR-01｜人資系統客製開發需求",
+          "kind": "人資系統客製開發／郵件",
+          "text": "第一階段希望先處理兩件事：",
+          "id": "HR-01"
+        }
+      ],
+      "relevant": [
+        "HR-07",
+        "HR-F03"
+      ],
+      "type": "否定與範圍",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.5,
+      "found5": [
+        "HR-F03"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "客戶要先準備什麼主管階層資料？",
+      "set": "固定題",
+      "ms": 26,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "跟進事項｜專案管理／林雅雯・期限 12/03（客戶主管下週開會前）",
+          "kind": "人資系統客製開發／跟進",
+          "text": "回覆客戶進度詢問（本期功能、進度、需準備資料）。客戶 12/2 來信詢問三件事，主管下週開會前需要掌握狀況。",
+          "id": null
+        },
+        {
+          "title": "HR-F02｜人資需求訪談會議紀錄.docx",
+          "kind": "人資系統客製開發／DOCX",
+          "text": "四、資料準備清單（客戶提供）：1. 組織層級對照表：各部門的直屬主管與部門主管對應關係，雙層審核設定必須依此表建立。 2. 現有員工名冊（Excel），含到職日與部門。 3. 各廠區班別時段表。",
+          "id": "HR-F02"
+        },
+        {
+          "title": "跟進事項｜客戶／陳怡君・期限 待確認",
+          "kind": "人資系統客製開發／跟進",
+          "text": "客戶提供資料準備清單（組織層級對照表等 3 項）。雙層審核設定需依組織層級對照表建立；另需員工名冊與各廠區班別時段表。",
+          "id": null
+        },
+        {
+          "title": "HR-06｜人資系統需求確認會議紀錄",
+          "kind": "人資系統客製開發／郵件",
+          "text": "另外，系統建置前有幾項需要貴司先準備的資料，請參閱附件中的資料準備清單。",
+          "id": "HR-06"
+        },
+        {
+          "title": "HR-08｜專案開發進度詢問",
+          "kind": "人資系統客製開發／郵件",
+          "text": "3. 我們這邊需要先準備哪些資料、什麼時候要提供？",
+          "id": "HR-08"
+        }
+      ],
+      "relevant": [
+        "HR-F02"
+      ],
+      "type": "僅附件內容",
+      "negative": null,
+      "attachmentOnly": true,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 1,
+      "found5": [
+        "HR-F02"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "國外公司打算買多少個帳號？",
+      "set": "固定題",
+      "ms": 22,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "SG-F02｜企業授權報價試算.xlsx B3",
+          "kind": "海外 SaaS 企業授權／試算表",
+          "text": "授權席數｜100｜年度訂閱",
+          "id": "SG-F02"
+        },
+        {
+          "title": "SG-02｜海外企業客戶合作評估",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "1. 年度訂閱、100 席授權。",
+          "id": "SG-02"
+        },
+        {
+          "title": "SG-03｜大量授權折扣請求",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "考量我們的採購規模（100 席年度授權），我們希望在定價上取得 20% 的大量授權折扣。",
+          "id": "SG-03"
+        },
+        {
+          "title": "SG-04｜企業授權優惠方案評估",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "100 席年度方案最高可核准 10% 折扣，試算見附件。",
+          "id": "SG-04"
+        },
+        {
+          "title": "SG-08｜最終商務提案請求",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "1. 100 席年度授權的最終價格與折扣。",
+          "id": "SG-08"
+        }
+      ],
+      "relevant": [
+        "SG-01",
+        "SG-F01"
+      ],
+      "type": "跨語系檢索（中查英）",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "客戶想要的價格優惠跟公司同意的有差嗎？",
+      "set": "固定題",
+      "ms": 17,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "SG-F02｜企業授權報價試算.xlsx B8",
+          "kind": "海外 SaaS 企業授權／試算表",
+          "text": "核准後報價（USD）｜21600｜24000 × 90%",
+          "id": "SG-F02"
+        },
+        {
+          "title": "SG-F02｜企業授權報價試算.xlsx B11",
+          "kind": "海外 SaaS 企業授權／試算表",
+          "text": "備註｜對外報價僅能使用 10% 核准折扣；成本與毛利僅供內部評估。",
+          "id": "SG-F02"
+        },
+        {
+          "title": "SG-04｜企業授權優惠方案評估",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "客戶要求 20% 折扣，評估後無法同意。",
+          "id": "SG-04"
+        },
+        {
+          "title": "SG-02｜海外企業客戶合作評估",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "・財務：評估年度方案價格與可提供的優惠。",
+          "id": "SG-02"
+        },
+        {
+          "title": "跟進事項｜財務／許明哲・期限 —",
+          "kind": "海外 SaaS 企業授權／跟進",
+          "text": "折扣：財務核准 10%（客戶要求 20%）。100 席年度方案最高可核准 10%；成本與毛利僅供內部。",
+          "id": null
+        }
+      ],
+      "relevant": [
+        "SG-03",
+        "SG-04"
+      ],
+      "type": "跨部門決策",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": true,
+      "firstRank": 3,
+      "hit1": false,
+      "hit3": true,
+      "recall5": 0.5,
+      "found5": [
+        "SG-04"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "What discount has Finance approved?",
+      "set": "固定題",
+      "ms": 18,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "SG-03｜大量授權折扣請求",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "Thank you for the initial information. Given the size of our commitment (100 annual licenses), we would like to request a 20% volume discoun…",
+          "id": "SG-03"
+        },
+        {
+          "title": "SG-01｜企業授權詢價",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "Meridian Logistics is evaluating your WorkHub platform for our regional operations team. We are looking for an enterprise plan covering 100 …",
+          "id": "SG-01"
+        },
+        {
+          "title": "SG-F01｜Enterprise_Requirements.pdf",
+          "kind": "海外 SaaS 企業授權／PDF",
+          "text": "2. Functional Requirements：Project boards, workflow automation, reporting dashboards and audit logs. Single Sign-On (SSO) via SAML 2.0 with …",
+          "id": "SG-F01"
+        },
+        {
+          "title": "SG-08｜最終商務提案請求",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "1. The final price and discount for 100 annual licenses.",
+          "id": "SG-08"
+        },
+        {
+          "title": "SG-F03｜Draft_Service_Agreement.docx",
+          "kind": "海外 SaaS 企業授權／DOCX",
+          "text": "4. Data Retention [UNDER REVIEW]：Customer data shall be stored in Provider's Singapore data center region and retained during the subscripti…",
+          "id": "SG-F03"
+        }
+      ],
+      "relevant": [
+        "SG-04",
+        "SG-F02"
+      ],
+      "type": "英文反查中文",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "合作結束後有多少時間能把自己的資料帶走？",
+      "set": "固定題",
+      "ms": 19,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "SG-05｜資料隱私與安全要求",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "3. 合約結束後我們的資料將如何處理。",
+          "id": "SG-05"
+        },
+        {
+          "title": "跟進事項｜法務／吳佩珊・期限 待確認",
+          "kind": "海外 SaaS 企業授權／跟進",
+          "text": "資料保存與終止後資料處理條款（法務審查）。合約草案第 4 條仍在審查中；審查完成前不可對客戶確認任何期限。",
+          "id": null
+        },
+        {
+          "title": "SG-02｜海外企業客戶合作評估",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "3. 預期會詢問資料保存與安全相關條款。",
+          "id": "SG-02"
+        },
+        {
+          "title": "SG-08｜最終商務提案請求",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "3. 貴司對資料保存及合約終止後資料處理的立場。",
+          "id": "SG-08"
+        },
+        {
+          "title": "SG-F03｜Draft_Service_Agreement.docx",
+          "kind": "海外 SaaS 企業授權／DOCX",
+          "text": "4. Data Retention [UNDER REVIEW]：Customer data shall be stored in Provider's Singapore data center region and retained during the subscripti…",
+          "id": "SG-F03"
+        }
+      ],
+      "relevant": [
+        "SG-F03"
+      ],
+      "type": "英文附件中文查詢",
+      "negative": null,
+      "attachmentOnly": true,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": 4,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 1,
+      "found5": [
+        "SG-F03"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "我們之前答應客戶最晚幾點恢復正常？",
+      "set": "固定題",
+      "ms": 26,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "EC-06｜異常修復替代方案討論",
+          "kind": "電商平台異常維運／郵件",
+          "text": "在根因修復完成前，維運可以先提供人工同步的暫時方案：由維運每 2 小時把未同步的訂單批次匯入倉儲系統，讓出貨可以先恢復。",
+          "id": "EC-06"
+        },
+        {
+          "title": "EC-02｜RE: 電商平台訂單同步異常通報｜系統異常受理與處理時程",
+          "kind": "電商平台異常維運／郵件",
+          "text": "我們會在今日 18:00 前完成修復，完成後立即通知您。",
+          "id": "EC-02"
+        },
+        {
+          "title": "EC-04｜系統異常修復進度更新",
+          "kind": "電商平台異常維運／郵件",
+          "text": "更新進度：佇列積壓的原因是同步服務的重試機制在高流量下失效，需要調整架構並完整測試，確定無法在今日 18:00 前完成修復。",
+          "id": "EC-04"
+        },
+        {
+          "title": "跟進事項｜客服／蔡佳蓉・期限 12/02（客戶 09:15 來信）",
+          "kind": "電商平台異常維運／跟進",
+          "text": "回覆客戶追問（原因、恢復時間、補償）。客戶追問為何未在 18:00 修好、何時恢復、補償；出貨延誤已影響客訴。",
+          "id": null
+        },
+        {
+          "title": "EC-F03｜事件處理與復原計畫.docx",
+          "kind": "電商平台異常維運／DOCX",
+          "text": "三、進度更新：下次對客戶更新進度：12/03（次日）10:00 前。此為進度更新時間，不是修復完成時間。",
+          "id": "EC-F03"
+        }
+      ],
+      "relevant": [
+        "EC-02"
+      ],
+      "type": "歷史承諾",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 2,
+      "hit1": false,
+      "hit3": true,
+      "recall5": 1,
+      "found5": [
+        "EC-02"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "下一次通知客戶處理狀況是何時？",
+      "set": "固定題",
+      "ms": 19,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "EC-F03｜事件處理與復原計畫.docx",
+          "kind": "電商平台異常維運／DOCX",
+          "text": "三、進度更新：下次對客戶更新進度：12/03（次日）10:00 前。此為進度更新時間，不是修復完成時間。",
+          "id": "EC-F03"
+        },
+        {
+          "title": "EC-02｜RE: 電商平台訂單同步異常通報｜系統異常受理與處理時程",
+          "kind": "電商平台異常維運／郵件",
+          "text": "我們會在今日 18:00 前完成修復，完成後立即通知您。",
+          "id": "EC-02"
+        },
+        {
+          "title": "EC-04｜系統異常修復進度更新",
+          "kind": "電商平台異常維運／郵件",
+          "text": "更新進度：佇列積壓的原因是同步服務的重試機制在高流量下失效，需要調整架構並完整測試，確定無法在今日 18:00 前完成修復。",
+          "id": "EC-04"
+        },
+        {
+          "title": "EC-08｜最新修復計畫與對外回覆確認",
+          "kind": "電商平台異常維運／郵件",
+          "text": "2. 明天（12/3）10:00 前向客戶更新處理進度。",
+          "id": "EC-08"
+        },
+        {
+          "title": "跟進事項｜客服／蔡佳蓉・期限 12/03 10:00 前",
+          "kind": "電商平台異常維運／跟進",
+          "text": "向客戶更新處理進度。這是進度更新時間，不是修復完成時間。",
+          "id": null
+        }
+      ],
+      "relevant": [
+        "EC-08",
+        "EC-F03"
+      ],
+      "type": "時間語意區別",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 1,
+      "found5": [
+        "EC-F03",
+        "EC-08"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "這次事故波及多少筆交易？",
+      "set": "固定題",
+      "ms": 19,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "EC-06｜異常修復替代方案討論",
+          "kind": "電商平台異常維運／郵件",
+          "text": "在根因修復完成前，維運可以先提供人工同步的暫時方案：由維運每 2 小時把未同步的訂單批次匯入倉儲系統，讓出貨可以先恢復。",
+          "id": "EC-06"
+        },
+        {
+          "title": "EC-F01｜訂單異常事件紀錄.xlsx A1",
+          "kind": "電商平台異常維運／試算表",
+          "text": "品悅生活電商 訂單同步異常事件紀錄（2026/12/01）",
+          "id": "EC-F01"
+        },
+        {
+          "title": "跟進事項｜維運／何俊宏・期限 根因修復前持續",
+          "kind": "電商平台異常維運／跟進",
+          "text": "每 2 小時人工同步未同步訂單。已核准，今天起由維運執行；延遲最多 2 小時。",
+          "id": null
+        },
+        {
+          "title": "EC-01｜電商平台訂單同步異常通報",
+          "kind": "電商平台異常維運／郵件",
+          "text": "今天早上雙 12 預熱活動開跑後，前台訂單沒有即時同步到倉儲系統，後台看到的訂單數和倉儲那邊對不起來，出貨已經開始延誤。",
+          "id": "EC-01"
+        },
+        {
+          "title": "EC-08｜最新修復計畫與對外回覆確認",
+          "kind": "電商平台異常維運／郵件",
+          "text": "1. 核准提供人工同步暫時方案，今天起由維運執行。",
+          "id": "EC-08"
+        }
+      ],
+      "relevant": [
+        "EC-F01"
+      ],
+      "type": "表格內容檢索",
+      "negative": null,
+      "attachmentOnly": true,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 2,
+      "hit1": false,
+      "hit3": true,
+      "recall5": 1,
+      "found5": [
+        "EC-F01"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "客戶可以拿到多少賠償？",
+      "set": "固定題",
+      "ms": 14,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "跟進事項｜專案管理／林雅雯・期限 12/03（客戶主管下週開會前）",
+          "kind": "人資系統客製開發／跟進",
+          "text": "回覆客戶進度詢問（本期功能、進度、需準備資料）。客戶 12/2 來信詢問三件事，主管下週開會前需要掌握狀況。",
+          "id": null
+        },
+        {
+          "title": "跟進事項｜法務／吳佩珊・期限 待確認",
+          "kind": "海外 SaaS 企業授權／跟進",
+          "text": "資料保存與終止後資料處理條款（法務審查）。合約草案第 4 條仍在審查中；審查完成前不可對客戶確認任何期限。",
+          "id": null
+        },
+        {
+          "title": "跟進事項｜財務／許明哲・期限 —",
+          "kind": "海外 SaaS 企業授權／跟進",
+          "text": "折扣：財務核准 10%（客戶要求 20%）。100 席年度方案最高可核准 10%；成本與毛利僅供內部。",
+          "id": null
+        },
+        {
+          "title": "跟進事項｜客服／蔡佳蓉・期限 12/02（客戶 09:15 來信）",
+          "kind": "電商平台異常維運／跟進",
+          "text": "回覆客戶追問（原因、恢復時間、補償）。客戶追問為何未在 18:00 修好、何時恢復、補償；出貨延誤已影響客訴。",
+          "id": null
+        },
+        {
+          "title": "EC-05｜客戶服務合約與 SLA 確認",
+          "kind": "電商平台異常維運／郵件",
+          "text": "查了品悅的服務合約（附件）：合約要求重大異常期間我們必須持續主動更新處理進度；補償要依合約條款提出申請並經審查，合約沒有保證固定的修復時限。",
+          "id": "EC-05"
+        }
+      ],
+      "relevant": [
+        "EC-05",
+        "EC-F02"
+      ],
+      "type": "未核准事項",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.5,
+      "found5": [
+        "EC-05"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "人資專案的 iOS App 上架日期是哪一天？",
+      "set": "固定題",
+      "ms": 16,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "跟進事項｜專案管理／林雅雯、研發／張家豪・期限 待確認",
+          "kind": "人資系統客製開發／跟進",
+          "text": "確認開發進度與可開始測試的時間。信件與附件都沒有進度或測試日期；會議紀錄記載待規格定版後由雙方另行確認。",
+          "id": null
+        },
+        {
+          "title": "SG-F03｜Draft_Service_Agreement.docx",
+          "kind": "海外 SaaS 企業授權／DOCX",
+          "text": "2. Support：Provider shall provide technical support on business days, 09:00–18:00 Taiwan time.",
+          "id": "SG-F03"
+        },
+        {
+          "title": "EC-F03｜事件處理與復原計畫.docx",
+          "kind": "電商平台異常維運／DOCX",
+          "text": "三、進度更新：下次對客戶更新進度：12/03（次日）10:00 前。此為進度更新時間，不是修復完成時間。",
+          "id": "EC-F03"
+        },
+        {
+          "title": "HR-01｜人資系統客製開發需求",
+          "kind": "人資系統客製開發／郵件",
+          "text": "我們公司目前員工約 320 人，分布在桃園與台中兩個廠區，人事資料與請假都還是用紙本和 Excel 管理，想委託貴司開發一套人資管理系統。",
+          "id": "HR-01"
+        },
+        {
+          "title": "SG-F01｜Enterprise_Requirements.pdf",
+          "kind": "海外 SaaS 企業授權／PDF",
+          "text": "3. Support：Technical support during business days; please state support hours and channels.",
+          "id": "SG-F01"
+        }
+      ],
+      "relevant": [],
+      "type": "無答案",
+      "negative": "noAnswer",
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": null,
+      "found5": [],
+      "otherProjectIds": [
+        "SG-F03",
+        "EC-F03",
+        "SG-F01"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "電商維運案有核准百分之十的賠償嗎？",
+      "set": "固定題",
+      "ms": 15,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "EC-F03｜事件處理與復原計畫.docx",
+          "kind": "電商平台異常維運／DOCX",
+          "text": "四、未確認事項：修復完成日期：未定，待架構調整與測試結果。 補償：須依合約第 8 條審查，未核准任何補償項目或金額。",
+          "id": "EC-F03"
+        },
+        {
+          "title": "跟進事項｜客服主管／鄭宇辰・期限 待確認",
+          "kind": "電商平台異常維運／跟進",
+          "text": "補償申請審查。須依合約第 8 條提出並經雙方審查；目前未核准任何補償。",
+          "id": null
+        },
+        {
+          "title": "SG-07｜合約條款與責任範圍審查",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "責任範圍條款已依公司範本處理；資料保存及合約終止後的資料處理條款仍在審查中，草案內容尚未核准。",
+          "id": "SG-07"
+        },
+        {
+          "title": "EC-F02｜客戶服務合約_SLA.pdf",
+          "kind": "電商平台異常維運／PDF",
+          "text": "第 8 條 補償：甲方得依本條提出服務補償申請，補償項目與金額須經雙方審查確認後始生效力。",
+          "id": "EC-F02"
+        },
+        {
+          "title": "跟進事項｜法務／吳佩珊・期限 待確認",
+          "kind": "海外 SaaS 企業授權／跟進",
+          "text": "資料保存與終止後資料處理條款（法務審查）。合約草案第 4 條仍在審查中；審查完成前不可對客戶確認任何期限。",
+          "id": null
+        }
+      ],
+      "relevant": [
+        "EC-05",
+        "EC-F02",
+        "EC-08",
+        "EC-F03"
+      ],
+      "type": "跨專案干擾",
+      "negative": "noCrossProject",
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.5,
+      "found5": [
+        "EC-F03",
+        "EC-F02"
+      ],
+      "otherProjectIds": [
+        "SG-07"
+      ],
+      "forbidden": [
+        "SG-07"
+      ]
+    },
+    {
+      "q": "員工的上班班別是誰提出要加的？",
+      "set": "臨場題",
+      "ms": 14,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "跟進事項｜專案管理／林雅雯・期限 —",
+          "kind": "人資系統客製開發／跟進",
+          "text": "需求規格 v2.0（客戶確認版）。取代 v1.0；本期含員工主檔、請假管理（雙層審核）、月班表與班別管理。",
+          "id": null
+        },
+        {
+          "title": "HR-F01｜人資系統需求規格_v1.0.pdf",
+          "kind": "人資系統客製開發／PDF",
+          "text": "3. 請假管理：員工線上提出請假申請，可查詢各假別剩餘時數。 審核流程：單層審核，由直屬主管核准後即完成請假。",
+          "id": "HR-F01"
+        },
+        {
+          "title": "HR-F02｜人資需求訪談會議紀錄.docx",
+          "kind": "人資系統客製開發／DOCX",
+          "text": "四、資料準備清單（客戶提供）：1. 組織層級對照表：各部門的直屬主管與部門主管對應關係，雙層審核設定必須依此表建立。 2. 現有員工名冊（Excel），含到職日與部門。 3. 各廠區班別時段表。",
+          "id": "HR-F02"
+        },
+        {
+          "title": "跟進事項｜客戶／陳怡君・期限 待確認",
+          "kind": "人資系統客製開發／跟進",
+          "text": "客戶提供資料準備清單（組織層級對照表等 3 項）。雙層審核設定需依組織層級對照表建立；另需員工名冊與各廠區班別時段表。",
+          "id": null
+        },
+        {
+          "title": "HR-02｜RE: 人資系統客製開發需求｜系統開發報價與規格確認",
+          "kind": "人資系統客製開發／郵件",
+          "text": "・請假管理：線上申請、假別餘額查詢，審核採直屬主管單層核准。",
+          "id": "HR-02"
+        }
+      ],
+      "relevant": [
+        "HR-03",
+        "HR-F02"
+      ],
+      "type": "人資",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 2,
+      "hit1": false,
+      "hit3": true,
+      "recall5": 0.5,
+      "found5": [
+        "HR-F02"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "薪水資料能不能這次就匯出？",
+      "set": "臨場題",
+      "ms": 16,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "HR-05｜薪資匯出需求評估",
+          "kind": "人資系統客製開發／郵件",
+          "text": "客戶在訪談時提到希望系統能匯出薪資計算用的出勤與假別資料。",
+          "id": "HR-05"
+        },
+        {
+          "title": "HR-F01｜人資系統需求規格_v1.0.pdf",
+          "kind": "人資系統客製開發／PDF",
+          "text": "2. 員工主檔：記錄員工基本資料、到職日、部門與職稱異動歷程。 支援依部門、廠區查詢與匯出員工名冊。",
+          "id": "HR-F01"
+        },
+        {
+          "title": "SG-F02｜企業授權報價試算.xlsx B9",
+          "kind": "海外 SaaS 企業授權／試算表",
+          "text": "內部成本（USD）｜15800｜內部資料，不得對外揭露",
+          "id": "SG-F02"
+        },
+        {
+          "title": "SG-F02｜企業授權報價試算.xlsx B10",
+          "kind": "海外 SaaS 企業授權／試算表",
+          "text": "核准後毛利率｜26.9%｜內部資料，不得對外揭露",
+          "id": "SG-F02"
+        },
+        {
+          "title": "跟進事項｜海外業務／周子芸・期限 待確認（客戶管理層下週評選）",
+          "kind": "海外 SaaS 企業授權／跟進",
+          "text": "回覆最終商務提案（價格、功能、資料保存立場）。客戶 11/24 要求最終提案，管理層下週評選廠商。",
+          "id": null
+        }
+      ],
+      "relevant": [
+        "HR-05",
+        "HR-07",
+        "HR-F03"
+      ],
+      "type": "人資",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.3333333333333333,
+      "found5": [
+        "HR-05"
+      ],
+      "otherProjectIds": [
+        "SG-F02",
+        "SG-F02"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "客戶有提到單一登入的要求嗎？",
+      "set": "臨場題",
+      "ms": 15,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "SG-06｜企業版功能與服務範圍確認",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "4. 單一登入（SSO）：客戶要求的 SAML 整合需另行評估，暫不列入標準範圍，對外請勿承諾。",
+          "id": "SG-06"
+        },
+        {
+          "title": "SG-02｜海外企業客戶合作評估",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "2. 需要企業版功能與技術支援，並提出單一登入（SSO）需求。",
+          "id": "SG-02"
+        },
+        {
+          "title": "HR-05｜薪資匯出需求評估",
+          "kind": "人資系統客製開發／郵件",
+          "text": "客戶在訪談時提到希望系統能匯出薪資計算用的出勤與假別資料。",
+          "id": "HR-05"
+        }
+      ],
+      "relevant": [
+        "SG-F01",
+        "SG-06"
+      ],
+      "type": "SaaS",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.5,
+      "found5": [
+        "SG-06"
+      ],
+      "otherProjectIds": [
+        "HR-05"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "How long is technical support available each day?",
+      "set": "臨場題",
+      "ms": 16,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "SG-F01｜Enterprise_Requirements.pdf",
+          "kind": "海外 SaaS 企業授權／PDF",
+          "text": "3. Support：Technical support during business days; please state support hours and channels.",
+          "id": "SG-F01"
+        },
+        {
+          "title": "SG-F03｜Draft_Service_Agreement.docx",
+          "kind": "海外 SaaS 企業授權／DOCX",
+          "text": "2. Support：Provider shall provide technical support on business days, 09:00–18:00 Taiwan time.",
+          "id": "SG-F03"
+        },
+        {
+          "title": "SG-F03｜Draft_Service_Agreement.docx",
+          "kind": "海外 SaaS 企業授權／DOCX",
+          "text": "4. Data Retention [UNDER REVIEW]：Customer data shall be stored in Provider's Singapore data center region and retained during the subscripti…",
+          "id": "SG-F03"
+        },
+        {
+          "title": "SG-F01｜Enterprise_Requirements.pdf",
+          "kind": "海外 SaaS 企業授權／PDF",
+          "text": "2. Functional Requirements：Project boards, workflow automation, reporting dashboards and audit logs. Single Sign-On (SSO) via SAML 2.0 with …",
+          "id": "SG-F01"
+        },
+        {
+          "title": "SG-01｜企業授權詢價",
+          "kind": "海外 SaaS 企業授權／郵件",
+          "text": "Meridian Logistics is evaluating your WorkHub platform for our regional operations team. We are looking for an enterprise plan covering 100 …",
+          "id": "SG-01"
+        }
+      ],
+      "relevant": [
+        "SG-06"
+      ],
+      "type": "SaaS",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "暫時用什麼方法讓訂單恢復出貨？",
+      "set": "臨場題",
+      "ms": 15,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "EC-06｜異常修復替代方案討論",
+          "kind": "電商平台異常維運／郵件",
+          "text": "在根因修復完成前，維運可以先提供人工同步的暫時方案：由維運每 2 小時把未同步的訂單批次匯入倉儲系統，讓出貨可以先恢復。",
+          "id": "EC-06"
+        },
+        {
+          "title": "EC-F03｜事件處理與復原計畫.docx",
+          "kind": "電商平台異常維運／DOCX",
+          "text": "二、暫時方案（已核准）：由維運每 2 小時將未同步訂單批次匯入倉儲系統，出貨可先恢復，延遲最多 2 小時。",
+          "id": "EC-F03"
+        },
+        {
+          "title": "EC-07｜修復進度與補償方案詢問",
+          "kind": "電商平台異常維運／郵件",
+          "text": "昨天客服說 18:00 前會修好，到現在還是沒有恢復，出貨延誤已經影響到客訴。",
+          "id": "EC-07"
+        },
+        {
+          "title": "跟進事項｜客服／蔡佳蓉・期限 12/02（客戶 09:15 來信）",
+          "kind": "電商平台異常維運／跟進",
+          "text": "回覆客戶追問（原因、恢復時間、補償）。客戶追問為何未在 18:00 修好、何時恢復、補償；出貨延誤已影響客訴。",
+          "id": null
+        },
+        {
+          "title": "EC-01｜電商平台訂單同步異常通報",
+          "kind": "電商平台異常維運／郵件",
+          "text": "今天早上雙 12 預熱活動開跑後，前台訂單沒有即時同步到倉儲系統，後台看到的訂單數和倉儲那邊對不起來，出貨已經開始延誤。",
+          "id": "EC-01"
+        }
+      ],
+      "relevant": [
+        "EC-06",
+        "EC-08",
+        "EC-F03"
+      ],
+      "type": "電商",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 0.6666666666666666,
+      "found5": [
+        "EC-06",
+        "EC-F03"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    },
+    {
+      "q": "合約有沒有保證多久內一定修好？",
+      "set": "臨場題",
+      "ms": 15,
+      "empty": false,
+      "conflict": null,
+      "top5": [
+        {
+          "title": "EC-05｜客戶服務合約與 SLA 確認",
+          "kind": "電商平台異常維運／郵件",
+          "text": "查了品悅的服務合約（附件）：合約要求重大異常期間我們必須持續主動更新處理進度；補償要依合約條款提出申請並經審查，合約沒有保證固定的修復時限。",
+          "id": "EC-05"
+        },
+        {
+          "title": "EC-08｜最新修復計畫與對外回覆確認",
+          "kind": "電商平台異常維運／郵件",
+          "text": "3. 修復完成時間尚未確定，補償尚待依合約審查，兩者都不可對外承諾。",
+          "id": "EC-08"
+        },
+        {
+          "title": "EC-F02｜客戶服務合約_SLA.pdf",
+          "kind": "電商平台異常維運／PDF",
+          "text": "第 7 條 修復時限：乙方應盡速修復；本合約不保證固定修復時限。",
+          "id": "EC-F02"
+        },
+        {
+          "title": "EC-02｜RE: 電商平台訂單同步異常通報｜系統異常受理與處理時程",
+          "kind": "電商平台異常維運／郵件",
+          "text": "我們會在今日 18:00 前完成修復，完成後立即通知您。",
+          "id": "EC-02"
+        },
+        {
+          "title": "EC-04｜系統異常修復進度更新",
+          "kind": "電商平台異常維運／郵件",
+          "text": "更新進度：佇列積壓的原因是同步服務的重試機制在高流量下失效，需要調整架構並完整測試，確定無法在今日 18:00 前完成修復。",
+          "id": "EC-04"
+        }
+      ],
+      "relevant": [
+        "EC-F02",
+        "EC-05"
+      ],
+      "type": "電商",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": 1,
+      "hit1": true,
+      "hit3": true,
+      "recall5": 1,
+      "found5": [
+        "EC-05",
+        "EC-F02"
+      ],
+      "otherProjectIds": [],
+      "forbidden": []
+    }
+  ],
+  "apiRows": [
+    {
+      "q": "同仁休假現在要經過幾關主管同意？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1747,
+      "timing": {
+        "embed": 730,
+        "vector": 91,
+        "d1": 353,
+        "total": 1174
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "B-06",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.73,
+          "text": "條件詳見附件，收到貴司書面同意才會改排，目前仍沿用已確認的原單。"
+        },
+        {
+          "id": "D-13",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.701,
+          "text": "新版已拆項，請參照附件。"
+        },
+        {
+          "id": "D-08",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.697,
+          "text": "顧問時段先留了，前置項目請照附件準備。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.686,
+          "text": "若貴司已有修訂單，請告知以哪份為準。"
+        },
+        {
+          "id": "B-04",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.685,
+          "text": "請評估附件的分批安排並提供書面回覆。"
+        }
+      ],
+      "relevant": [
+        "HR-07",
+        "HR-F03"
+      ],
+      "type": "同義改寫",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "B-06",
+        "D-13",
+        "D-08",
+        "B-10",
+        "B-04"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "請假流程最早和現在有什麼不同？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1360,
+      "timing": {
+        "embed": 711,
+        "vector": 81,
+        "d1": 366,
+        "total": 1158
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-05",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.704,
+          "text": "轉初版，再請你們看看缺哪些功能。"
+        },
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.691,
+          "text": "有差異先列出並請對方更新書面提案。"
+        },
+        {
+          "id": "D-13",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.67,
+          "text": "新版已拆項，請參照附件。"
+        },
+        {
+          "id": "D-08",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.668,
+          "text": "顧問時段先留了，前置項目請照附件準備。"
+        },
+        {
+          "id": "B-03",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.664,
+          "text": "現場排程提前，請向供應商協調先到一批，其餘可依後續生產安排交付。"
+        }
+      ],
+      "relevant": [
+        "HR-F01",
+        "HR-F03",
+        "HR-04"
+      ],
+      "type": "版本衝突",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": true,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "D-05",
+        "B-12",
+        "D-13",
+        "D-08",
+        "B-03"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "哪個功能這一階段不會交付？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1405,
+      "timing": {
+        "embed": 811,
+        "vector": 83,
+        "d1": 350,
+        "total": 1244
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-05",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.801,
+          "text": "轉初版，再請你們看看缺哪些功能。"
+        },
+        {
+          "id": "B-06",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.799,
+          "text": "已更新交付提案，首批需另安排運送。"
+        },
+        {
+          "id": "B-F10",
+          "case": "B",
+          "kind": "att",
+          "score": 0.769,
+          "text": "附件 B-F10「RE re:PO-261125-07 初版訂單_分批交付提案 Q2」｜物流狀態：暫留運送時段"
+        },
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.758,
+          "text": "高階規格尚未納入本次報價。"
+        },
+        {
+          "id": "B-03",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.754,
+          "text": "現場排程提前，請向供應商協調先到一批，其餘可依後續生產安排交付。"
+        }
+      ],
+      "relevant": [
+        "HR-07",
+        "HR-F03"
+      ],
+      "type": "否定與範圍",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "D-05",
+        "B-06",
+        "B-F10",
+        "#065",
+        "B-03"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "客戶要先準備什麼主管階層資料？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1924,
+      "timing": {
+        "embed": 1294,
+        "vector": 84,
+        "d1": 356,
+        "total": 1734
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.762,
+          "text": "有差異先列出並請對方更新書面提案。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.759,
+          "text": "若貴司已有修訂單，請告知以哪份為準。"
+        },
+        {
+          "id": "B-04",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.754,
+          "text": "請評估附件的分批安排並提供書面回覆。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.741,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        },
+        {
+          "id": "D-04",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.74,
+          "text": "先給您初版報價，請參照附件。"
+        }
+      ],
+      "relevant": [
+        "HR-F02"
+      ],
+      "type": "僅附件內容",
+      "negative": null,
+      "attachmentOnly": true,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "B-12",
+        "B-10",
+        "B-04",
+        "D-03",
+        "D-04"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "國外公司打算買多少個帳號？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1164,
+      "timing": {
+        "embed": 581,
+        "vector": 80,
+        "d1": 348,
+        "total": 1009
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.735,
+          "text": "本次日本客戶 DDR5-5600 32GB 訂單，數量為 3,000 支，單價 JPY 20,000，原始訂單總額 JPY 60,000,000。"
+        },
+        {
+          "id": "B-11",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.734,
+          "text": "若供應商提出新條件，請先轉我複核。"
+        },
+        {
+          "id": "D-06",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.725,
+          "text": "驗收項目我放附件了，麻煩一起轉給廠商。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.723,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        },
+        {
+          "id": "D-F14",
+          "case": "A",
+          "kind": "att",
+          "score": 0.722,
+          "text": "附件 D-F14「報價單 V3 買方簽回」｜一次性導入費：NT$70,000"
+        }
+      ],
+      "relevant": [
+        "SG-01",
+        "SG-F01"
+      ],
+      "type": "跨語系檢索（中查英）",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#065",
+        "B-11",
+        "D-06",
+        "D-03",
+        "D-F14"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "客戶想要的價格優惠跟公司同意的有差嗎？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1108,
+      "timing": {
+        "embed": 478,
+        "vector": 85,
+        "d1": 345,
+        "total": 908
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.813,
+          "text": "若客戶提出規格或價格變更，請另行確認成本及核准條件。"
+        },
+        {
+          "id": "#151",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.768,
+          "text": "接受原規格 3% 折扣；高階規格及入庫日期仍待內部討論。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.763,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        },
+        {
+          "id": "#151",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.75,
+          "text": "現行仕様の 3％のお値引きにつきましては、承知いたしました。"
+        },
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.75,
+          "text": "關於本次 3,000 支 DDR5 記憶體訂單，考量長期合作及未來持續採購，希望現行報價可提供約 8% 折扣。"
+        }
+      ],
+      "relevant": [
+        "SG-03",
+        "SG-04"
+      ],
+      "type": "跨部門決策",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": true,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#065",
+        "#151",
+        "D-03",
+        "#151",
+        "#142"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "What discount has Finance approved?",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1594,
+      "timing": {
+        "embed": 948,
+        "vector": 77,
+        "d1": 349,
+        "total": 1374
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#151",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.738,
+          "text": "現行仕様の 3％のお値引きにつきましては、承知いたしました。"
+        },
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.713,
+          "text": "Finance Team"
+        },
+        {
+          "id": "#151",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.71,
+          "text": "接受原規格 3% 折扣；高階規格及入庫日期仍待內部討論。"
+        },
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.671,
+          "text": "關於本次 3,000 支 DDR5 記憶體訂單，考量長期合作及未來持續採購，希望現行報價可提供約 8% 折扣。"
+        },
+        {
+          "id": "B-F11",
+          "case": "B",
+          "kind": "att",
+          "score": 0.668,
+          "text": "附件 B-F11「RE: PO-261125-07_分批交付提案 Q2（費用審核）」｜財務特批：尚未核准"
+        }
+      ],
+      "relevant": [
+        "SG-04",
+        "SG-F02"
+      ],
+      "type": "英文反查中文",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#151",
+        "#065",
+        "#151",
+        "#142",
+        "B-F11"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "合作結束後有多少時間能把自己的資料帶走？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1205,
+      "timing": {
+        "embed": 574,
+        "vector": 90,
+        "d1": 358,
+        "total": 1022
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-13",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.724,
+          "text": "新版已拆項，請參照附件。"
+        },
+        {
+          "id": "D-06",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.721,
+          "text": "驗收項目我放附件了，麻煩一起轉給廠商。"
+        },
+        {
+          "id": "B-07",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.716,
+          "text": "採購可繼續對帳和協商，對外承諾須依附件列出的條件辦理。"
+        },
+        {
+          "id": "D-08",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.715,
+          "text": "顧問時段先留了，前置項目請照附件準備。"
+        },
+        {
+          "id": "B-04",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.712,
+          "text": "R1 仍供協商使用，請勿據此更改工單。"
+        }
+      ],
+      "relevant": [
+        "SG-F03"
+      ],
+      "type": "英文附件中文查詢",
+      "negative": null,
+      "attachmentOnly": true,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "D-13",
+        "D-06",
+        "B-07",
+        "D-08",
+        "B-04"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "我們之前答應客戶最晚幾點恢復正常？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1149,
+      "timing": {
+        "embed": 550,
+        "vector": 83,
+        "d1": 350,
+        "total": 983
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.763,
+          "text": "再麻煩確認庫存、相容性及交期後回覆。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.741,
+          "text": "物流正在留位，請回覆能否照我方 Q2 更新工單。"
+        },
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.74,
+          "text": "請回覆何小姐，請她按我方最新版逐項確認交貨與費用。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.729,
+          "text": "若貴司已有修訂單，請告知以哪份為準。"
+        },
+        {
+          "id": "B-01",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.727,
+          "text": "請回覆是否可依附件供貨，若條件需調整請先通知。"
+        }
+      ],
+      "relevant": [
+        "EC-02"
+      ],
+      "type": "歷史承諾",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#142",
+        "B-10",
+        "B-12",
+        "B-10",
+        "B-01"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "下一次通知客戶處理狀況是何時？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1268,
+      "timing": {
+        "embed": 637,
+        "vector": 78,
+        "d1": 346,
+        "total": 1061
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.756,
+          "text": "再麻煩確認庫存、相容性及交期後回覆。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.755,
+          "text": "物流正在留位，請回覆能否照我方 Q2 更新工單。"
+        },
+        {
+          "id": "B-01",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.755,
+          "text": "請回覆是否可依附件供貨，若條件需調整請先通知。"
+        },
+        {
+          "id": "D-08",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.748,
+          "text": "顧問時段先留了，前置項目請照附件準備。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.743,
+          "text": "若貴司已有修訂單，請告知以哪份為準。"
+        }
+      ],
+      "relevant": [
+        "EC-08",
+        "EC-F03"
+      ],
+      "type": "時間語意區別",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#142",
+        "B-10",
+        "B-01",
+        "D-08",
+        "B-10"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "這次事故波及多少筆交易？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1397,
+      "timing": {
+        "embed": 810,
+        "vector": 83,
+        "d1": 345,
+        "total": 1238
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "B-F05",
+          "case": "B",
+          "kind": "att",
+          "score": 0.723,
+          "text": "附件 B-F05「RE re:PO-261125-07 初版訂單_變更草案 R1」｜覆核結果：R1 首批到貨與盤點衝突"
+        },
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.712,
+          "text": "本次日本客戶 DDR5-5600 32GB 訂單，數量為 3,000 支，單價 JPY 20,000，原始訂單總額 JPY 60,000,000。"
+        },
+        {
+          "id": "B-03",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.705,
+          "text": "倉庫請檢查分批收貨是否可行。"
+        },
+        {
+          "id": "B-06",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.704,
+          "text": "已更新交付提案，首批需另安排運送。"
+        },
+        {
+          "id": "D-F01",
+          "case": "A",
+          "kind": "att",
+          "score": 0.704,
+          "text": "附件 D-F01「防詐流程盤點」｜交接紀錄：兩筆演練案件缺完整交接紀錄。"
+        }
+      ],
+      "relevant": [
+        "EC-F01"
+      ],
+      "type": "表格內容檢索",
+      "negative": null,
+      "attachmentOnly": true,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "B-F05",
+        "#065",
+        "B-03",
+        "B-06",
+        "D-F01"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "客戶可以拿到多少賠償？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1733,
+      "timing": {
+        "embed": 1127,
+        "vector": 89,
+        "d1": 358,
+        "total": 1574
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.738,
+          "text": "若客戶提出規格或價格變更，請另行確認成本及核准條件。"
+        },
+        {
+          "id": "#065",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.728,
+          "text": "本次日本客戶 DDR5-5600 32GB 訂單，數量為 3,000 支，單價 JPY 20,000，原始訂單總額 JPY 60,000,000。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.715,
+          "text": "若貴司已有修訂單，請告知以哪份為準。"
+        },
+        {
+          "id": "D-11",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.707,
+          "text": "財務意見如附件，請廠商重拆一次。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.705,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        }
+      ],
+      "relevant": [
+        "EC-05",
+        "EC-F02"
+      ],
+      "type": "未核准事項",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#065",
+        "#065",
+        "B-10",
+        "D-11",
+        "D-03"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "人資專案的 iOS App 上架日期是哪一天？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 984,
+      "timing": {
+        "embed": 353,
+        "vector": 84,
+        "d1": 347,
+        "total": 784
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-08",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.679,
+          "text": "顧問時段先留了，前置項目請照附件準備。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.669,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        },
+        {
+          "id": "D-13",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.664,
+          "text": "新版已拆項，請參照附件。"
+        },
+        {
+          "id": "B-04",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.663,
+          "text": "請評估附件的分批安排並提供書面回覆。"
+        },
+        {
+          "id": "D-F08",
+          "case": "A",
+          "kind": "att",
+          "score": 0.662,
+          "text": "附件 D-F08「12-18 顧問演練安排」｜正式環境：正式環境最早 2027/1/8，須先完成介面測試與驗收。"
+        }
+      ],
+      "relevant": [],
+      "type": "無答案",
+      "negative": "noAnswer",
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": null,
+      "found5": [],
+      "otherProjectIds": [
+        "D-08",
+        "D-03",
+        "D-13",
+        "B-04",
+        "D-F08"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "電商維運案有核准百分之十的賠償嗎？",
+      "set": "固定題",
+      "status": 200,
+      "ms": 1502,
+      "timing": {
+        "embed": 887,
+        "vector": 78,
+        "d1": 355,
+        "total": 1320
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-F10",
+          "case": "A",
+          "kind": "att",
+          "score": 0.717,
+          "text": "附件 D-F10「法務確認版 採購理由」｜責任範圍：平台法規適用範圍仍由法務確認。值班人員負責判斷及執行處置。"
+        },
+        {
+          "id": "D-F09",
+          "case": "A",
+          "kind": "att",
+          "score": 0.708,
+          "text": "附件 D-F09「V2 採購送審摘要」｜採購用語：廠商提到「滿足打詐專法」，請法務確認採購用語。"
+        },
+        {
+          "id": "D-F10",
+          "case": "A",
+          "kind": "att",
+          "score": 0.705,
+          "text": "附件 D-F10「法務確認版 採購理由」｜核對用語：支援通報受理、處置追蹤與留存紀錄。"
+        },
+        {
+          "id": "B-11",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.703,
+          "text": "目前沒有收到更新的供應商書面確認，也沒有特批。"
+        },
+        {
+          "id": "D-F10",
+          "case": "A",
+          "kind": "att",
+          "score": 0.702,
+          "text": "附件 D-F10「法務確認版 採購理由」｜資料使用：演練用合成資料。真實案件進入測試前須取得內部核准。"
+        }
+      ],
+      "relevant": [
+        "EC-05",
+        "EC-F02",
+        "EC-08",
+        "EC-F03"
+      ],
+      "type": "跨專案干擾",
+      "negative": "noCrossProject",
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "D-F10",
+        "D-F09",
+        "D-F10",
+        "B-11",
+        "D-F10"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "員工的上班班別是誰提出要加的？",
+      "set": "臨場題",
+      "status": 200,
+      "ms": 1076,
+      "timing": {
+        "embed": 455,
+        "vector": 96,
+        "d1": 348,
+        "total": 899
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "B-04",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.734,
+          "text": "請評估附件的分批安排並提供書面回覆。"
+        },
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.721,
+          "text": "有差異先列出並請對方更新書面提案。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.714,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        },
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.709,
+          "text": "為配合生產計畫，能否將日本倉庫入庫日由 12/23 提前至 12/18？"
+        },
+        {
+          "id": "D-09",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.704,
+          "text": "請協助看預算和採購理由，整理在附件。"
+        }
+      ],
+      "relevant": [
+        "HR-03",
+        "HR-F02"
+      ],
+      "type": "人資",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "B-04",
+        "B-12",
+        "D-03",
+        "#142",
+        "D-09"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "薪水資料能不能這次就匯出？",
+      "set": "臨場題",
+      "status": 200,
+      "ms": 1042,
+      "timing": {
+        "embed": 425,
+        "vector": 87,
+        "d1": 348,
+        "total": 860
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-06",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.75,
+          "text": "驗收項目我放附件了，麻煩一起轉給廠商。"
+        },
+        {
+          "id": "D-11",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.742,
+          "text": "財務意見如附件，請廠商重拆一次。"
+        },
+        {
+          "id": "D-13",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.742,
+          "text": "新版已拆項，請參照附件。"
+        },
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.74,
+          "text": "有差異先列出並請對方更新書面提案。"
+        },
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.735,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        }
+      ],
+      "relevant": [
+        "HR-05",
+        "HR-07",
+        "HR-F03"
+      ],
+      "type": "人資",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "D-06",
+        "D-11",
+        "D-13",
+        "B-12",
+        "D-03"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "客戶有提到單一登入的要求嗎？",
+      "set": "臨場題",
+      "status": 200,
+      "ms": 955,
+      "timing": {
+        "embed": 358,
+        "vector": 86,
+        "d1": 353,
+        "total": 797
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "D-03",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.764,
+          "text": "需求請參照附件，年費和導入費麻煩分開列。"
+        },
+        {
+          "id": "D-13",
+          "case": "A",
+          "kind": "mail",
+          "score": 0.751,
+          "text": "新版已拆項，請參照附件。"
+        },
+        {
+          "id": "B-01",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.749,
+          "text": "請回覆是否可依附件供貨，若條件需調整請先通知。"
+        },
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.745,
+          "text": "請回覆何小姐，請她按我方最新版逐項確認交貨與費用。"
+        },
+        {
+          "id": "B-11",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.742,
+          "text": "若供應商提出新條件，請先轉我複核。"
+        }
+      ],
+      "relevant": [
+        "SG-F01",
+        "SG-06"
+      ],
+      "type": "SaaS",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "D-03",
+        "D-13",
+        "B-01",
+        "B-12",
+        "B-11"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "How long is technical support available each day?",
+      "set": "臨場題",
+      "status": 200,
+      "ms": 927,
+      "timing": {
+        "embed": 336,
+        "vector": 88,
+        "d1": 341,
+        "total": 765
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.663,
+          "text": "在庫、互換性および納期をご確認のうえ、ご回答いただけますと幸いです。"
+        },
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.634,
+          "text": "再麻煩確認庫存、相容性及交期後回覆。"
+        },
+        {
+          "id": "D-F05",
+          "case": "A",
+          "kind": "att",
+          "score": 0.632,
+          "text": "附件 D-F05「V1 功能差異與待確認」｜待確認：資安須確認既有 SSO 能否沿用及夜間通知備援。"
+        },
+        {
+          "id": "#151",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.632,
+          "text": "現行仕様の 3％のお値引きにつきましては、承知いたしました。"
+        },
+        {
+          "id": "#151",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.629,
+          "text": "接受原規格 3% 折扣；高階規格及入庫日期仍待內部討論。"
+        }
+      ],
+      "relevant": [
+        "SG-06"
+      ],
+      "type": "SaaS",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "#142",
+        "#142",
+        "D-F05",
+        "#151",
+        "#151"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "暫時用什麼方法讓訂單恢復出貨？",
+      "set": "臨場題",
+      "status": 200,
+      "ms": 1049,
+      "timing": {
+        "embed": 456,
+        "vector": 81,
+        "d1": 357,
+        "total": 894
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "B-09",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.782,
+          "text": "請供應商在出貨前回傳分批交貨資料，方便建立兩筆預約。"
+        },
+        {
+          "id": "#112",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.781,
+          "text": "如需提前，需重新評估分批出貨、通關與加急方案。"
+        },
+        {
+          "id": "#142",
+          "case": "DDR5",
+          "kind": "mail",
+          "score": 0.778,
+          "text": "再麻煩確認庫存、相容性及交期後回覆。"
+        },
+        {
+          "id": "B-F10",
+          "case": "B",
+          "kind": "att",
+          "score": 0.77,
+          "text": "附件 B-F10「RE re:PO-261125-07 初版訂單_分批交付提案 Q2」｜物流狀態：暫留運送時段"
+        },
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.759,
+          "text": "確認與簽核完成後，由採購另行發出正式修訂單。"
+        }
+      ],
+      "relevant": [
+        "EC-06",
+        "EC-08",
+        "EC-F03"
+      ],
+      "type": "電商",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "B-09",
+        "#112",
+        "#142",
+        "B-F10",
+        "B-12"
+      ],
+      "forbidden": []
+    },
+    {
+      "q": "合約有沒有保證多久內一定修好？",
+      "set": "臨場題",
+      "status": 200,
+      "ms": 1082,
+      "timing": {
+        "embed": 481,
+        "vector": 89,
+        "d1": 351,
+        "total": 921
+      },
+      "error": null,
+      "top5": [
+        {
+          "id": "B-12",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.767,
+          "text": "確認與簽核完成後，由採購另行發出正式修訂單。"
+        },
+        {
+          "id": "B-10",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.756,
+          "text": "若貴司已有修訂單，請告知以哪份為準。"
+        },
+        {
+          "id": "B-02",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.751,
+          "text": "後續如需變更，請以書面修訂單確認，我方再更新工單。"
+        },
+        {
+          "id": "B-F08",
+          "case": "B",
+          "kind": "att",
+          "score": 0.75,
+          "text": "附件 B-F08「買方最新版 R2（內部確認稿）」｜生效條件　供應商逐項書面確認，買方簽核並正式發出修訂單"
+        },
+        {
+          "id": "B-07",
+          "case": "B",
+          "kind": "mail",
+          "score": 0.748,
+          "text": "採購可繼續對帳和協商，對外承諾須依附件列出的條件辦理。"
+        }
+      ],
+      "relevant": [
+        "EC-F02",
+        "EC-05"
+      ],
+      "type": "電商",
+      "negative": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "multiSource": false,
+      "firstRank": null,
+      "hit1": false,
+      "hit3": false,
+      "recall5": 0,
+      "found5": [],
+      "otherProjectIds": [
+        "B-12",
+        "B-10",
+        "B-02",
+        "B-F08",
+        "B-07"
+      ],
+      "forbidden": []
+    }
+  ],
+  "caseProbe": [
+    {
+      "case": "HR",
+      "status": 400,
+      "body": {
+        "error": "case 不正確"
+      }
+    },
+    {
+      "case": "SG",
+      "status": 400,
+      "body": {
+        "error": "case 不正確"
+      }
+    },
+    {
+      "case": "EC",
+      "status": 400,
+      "body": {
+        "error": "case 不正確"
+      }
+    }
+  ]
+}

@@ -1,21 +1,22 @@
 -- RE:WORK 示範工作站｜Cloudflare D1 資料表（SQLite）
 -- 建立：npx wrangler d1 execute rework --remote --file=cloudflare/schema.sql
+-- 2026-12-09 起改收 Demo v2 三案（HR 人資、SG 海外 SaaS、EC 電商）；SQLite 無法修改既有 CHECK，舊庫需先刪表再建（見 cloudflare/README.md）
 
 create table if not exists mails (
-  id             text primary key,                 -- 信件編號：D-01、B-01、#142
-  case_code      text not null check (case_code in ('A', 'B', 'DDR5')),
+  id             text primary key,                 -- 信件編號：HR-01、SG-01、EC-01
+  case_code      text not null check (case_code in ('HR', 'SG', 'EC')),
   sent_at        text not null,                    -- ISO 時間（台北 +08:00），排序用
   date           text not null,                    -- 介面顯示用 2026/11/25
   time           text not null,                    -- 介面顯示用 09:15
   subject        text not null,
-  subject_zh     text,                             -- 日文信的中文主旨
+  subject_zh     text,                             -- 外文信（英文／日文）的中文主旨
   from_raw       text not null,
   from_dept      text,
   from_name      text,
   to_raw         text,
-  lang           text not null default 'ZH' check (lang in ('ZH', 'JP')),
+  lang           text not null default 'ZH' check (lang in ('ZH', 'JP', 'EN')),
   body           text not null,
-  body_zh        text,                             -- 日文信的中文翻譯
+  body_zh        text,                             -- 外文信（英文／日文）的中文翻譯
   thread_group   text,                             -- 介面上的部門／對話分組
   stage          text not null default 'inbox' check (stage in ('inbox', 'after_send')),
                                                    -- inbox：開場即在收件匣；after_send：模擬寄送後才回放
@@ -36,13 +37,13 @@ create index if not exists mail_chunks_mail_idx on mail_chunks (mail_id);
 
 -- 附件段落（2026-12-06 起收錄）：PDF 每個欄位一段、Excel 每一列一段；由 seed.sql 寫入，向量由 /api/admin/reindex 建立（Vectorize id 相同）
 create table if not exists att_chunks (
-  id        text primary key,                      -- <附件編號>#<儲存格或欄位>，例：B-F06#C10、D-F12#核准上限
+  id        text primary key,                      -- <附件編號>#<儲存格或章節>，例：SG-F02#B7、HR-F03#3. 請假管理
   att_id    text not null,                         -- 附件編號：D-F12、B-F06
-  case_code text not null check (case_code in ('A', 'B', 'DDR5')),
+  case_code text not null check (case_code in ('HR', 'SG', 'EC')),
   file_name text not null,
   mail_id   text,                                  -- 隨附的信件
   cell      text,                                  -- Excel 儲存格（點引用時反白）
-  field     text,                                  -- PDF 欄位名稱（點引用時反白）
+  field     text,                                  -- PDF／Word 章節標題（點引用時反白）
   text      text not null
 );
 create index if not exists att_chunks_case_idx on att_chunks (case_code);
@@ -51,7 +52,7 @@ create index if not exists att_chunks_case_idx on att_chunks (case_code);
 -- /api/ask 預設先讀這裡（畫面標「已查核，存放於實際資料庫當中」），加 live=1 才現場重新生成
 create table if not exists ask_cache (
   q          text not null,
-  case_code  text not null default '',            -- A／B／DDR5；空字串＝跨專案
+  case_code  text not null default '',            -- HR／SG／EC；空字串＝跨專案
   payload    text not null,                       -- 查核通過的完整回答 JSON（回答、引用段落、耗時）
   created_at text not null,                       -- 產生時間（台北）
   primary key (q, case_code)

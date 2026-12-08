@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CASES, dataProblems, mailById, mailsOf } from './data';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CASE_ORDER, CASES, dataProblems, mailById, mailsOf } from './data';
 import { StoreProvider, useStore } from './store';
 import { describeRef, SEARCH_EXAMPLES, SearchPalette, traceText } from './tools';
 import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem } from './types';
@@ -10,27 +10,21 @@ import { Dashboard } from './dashboard';
 import { InboxPage } from './inbox';
 import { GuideBar } from './Workspace';
 import { ClosedPage, CLOSED_COLOR, OtherPage, OTHER_COLOR } from './archive';
-import { aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
-import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
-import { dFacts, dFollow, D_FORMAL } from './caseD';
-import { ddr5 } from './data';
+import { A_SPEC, aFacts, aFollow } from './caseA';
+import { B_SPEC, bFacts, bFollow } from './caseB';
+import { D_SPEC, dFacts, dFollow } from './caseD';
+import { FollowList, passed } from './caseKit';
 
-const NAV_KEY = 'rework.demo.v1.nav';
+const NAV_KEY = 'rework.demo.v3.nav';
 
 function NavProvider({ children }: { children: React.ReactNode }) {
   const { setA, setB } = useStore();
+  // 追溯來源：人資案開啟附件章節、電商案開啟原承諾信，即完成該步驟
   const [nav, setNavState] = useState<Nav>(() => {
     try {
       const s = localStorage.getItem(NAV_KEY);
       if (s) {
         const n: Nav = { ...initialNav(), ...JSON.parse(s) };
-        // 「專案」頁已移除：舊版存的位置改回工作總覽
-        if ((n.page as string) === 'projects') n.page = 'overview';
-        // 舊版三欄工作區已整合進收件匣
-        if ((n.page as string) === 'work') { n.page = 'inbox'; n.inboxCase = n.caseId; }
-        // A 案已換成防詐資安加購情境：舊版存的 A-xx 位置改回新入口
-        const a = n.center?.A as { id?: string } | undefined;
-        if (a?.id?.startsWith('A-') && a.id !== 'A-NOTICE') { n.center = { ...n.center, A: initialNav().center.A }; n.group = { ...n.group, A: initialNav().group.A }; }
         return n;
       }
     } catch { /* 忽略 */ }
@@ -57,7 +51,7 @@ function NavProvider({ children }: { children: React.ReactNode }) {
     // 跳到證據時保留目前分析範圍（scope）與分頁，只換中欄
     const v: CenterView = ref.kind === 'mail' ? { kind: 'mail', id: ref.id, quote: ref.quote } : { kind: 'att', id: ref.id, cell: ref.cell, field: ref.field };
     setNavState((n) => ({ ...n, ...inboxOf(n, c, v), center: { ...n.center, [c]: v }, pane: 'center', focus: (n.focus ?? 0) + 1, jump: (n.jump ?? 0) + 1 }));
-    if (c === 'A' && ((ref.kind === 'att' && ref.id === 'D-F12') || (ref.kind === 'mail' && ref.id === 'D-12'))) setA((s) => (s.seenDecision ? s : { ...s, seenDecision: true }));
+    if (c === 'A' && ref.kind === 'mail' && ref.id === 'EC-02') setA((s) => (s.seenPromise ? s : { ...s, seenPromise: true }));
     if (c === 'B' && ref.kind === 'att') setB((s) => (s.seenSource ? s : { ...s, seenSource: true }));
   }, [setA, setB]);
   const value = useMemo(() => ({ nav, setNav, openCase, openEvidence, setCenter, setTab, setScope }), [nav, setNav, openCase, openEvidence, setCenter, setTab, setScope]);
@@ -73,8 +67,7 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
   const { A, B, D } = useStore();
   const sentCount = A.sent.length + B.sent.length + D.sent.length;
   const mailCount = mailsOf('A', A.extraMails).length + mailsOf('B', B.extraMails).length + mailsOf('D', D.extraMails).length;
-  const dFormalSent = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
-  const draftCount = (A.decision.status === 'draft' ? 1 : 0) + (A.notice.created && !A.sent.length ? 1 : 0) + (B.draftCreated && !B.sent.length ? 1 : 0) + D.drafts.filter((d) => d.status === '草稿').length + (D.formal.text && !dFormalSent ? 1 : 0);
+  const draftCount = [A, B, D].filter((s) => s.draft.created && !s.sent.length).length;
   const openFollow = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter(isOpen).length;
   const counts: Partial<Record<Page, number>> = { inbox: mailCount, drafts: draftCount, sent: sentCount, follow: openFollow };
   return (
@@ -96,8 +89,8 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
       </nav>
       <div className="side-cases">
         <div className="side-h">專案</div>
-        {(['A', 'B', 'D'] as CaseId[]).map((c) => (
-          <button key={c} style={{ '--pc': SIDE_COLOR[c] } as React.CSSProperties} className={`side-proj ${nav.page === 'inbox' && nav.inboxCase === c ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'inbox', caseId: c, inboxCase: c }))} data-testid={`side-case-${c}`}><i className="side-dot" />{c === 'D' ? `C｜${CASES[c].project} 日本客戶` : `${CASES[c].code}｜${CASES[c].short}`}</button>
+        {CASE_ORDER.map((c) => (
+          <button key={c} style={{ '--pc': SIDE_COLOR[c] } as React.CSSProperties} className={`side-proj ${nav.page === 'inbox' && nav.inboxCase === c ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'inbox', caseId: c, inboxCase: c }))} data-testid={`side-case-${c}`} title={CASES[c].title}><i className="side-dot" />{CASES[c].short}</button>
         ))}
         <div className="side-sep" />
         <button style={{ '--pc': OTHER_COLOR } as React.CSSProperties} className={`side-proj ${nav.page === 'other' ? 'on' : ''}`} onClick={() => setNav((n) => ({ ...n, page: 'other' }))} data-testid="side-other"><i className="side-dot" />其他</button>
@@ -123,25 +116,87 @@ function Clock() {
   );
 }
 
+// ---------------- 通知（懸浮面板）：新進信件與 P1 未結事項；點開即標為已讀（灰色），未讀有黃點 ----------------
+export const READ_KEY = 'rework.demo.v3.notiRead';
+interface Noti { key: string; c: CaseId; kind: '新信件' | '待處理'; title: string; sub: string; go: () => void }
+function NotifyBell() {
+  const { A, B, D } = useStore();
+  const { openCase, openEvidence, setNav } = useNav();
+  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); } catch { return []; } });
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { try { localStorage.setItem(READ_KEY, JSON.stringify(read)); } catch { /* 忽略 */ } }, [read]);
+  // 重置全部情境時（其他分頁或設定頁）同步清除已讀紀錄
+  useEffect(() => { const h = () => setRead([]); window.addEventListener('rework-reset', h); return () => window.removeEventListener('rework-reset', h); }, []);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', h); document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };
+  }, [open]);
+  const st = { A, B, D };
+  const follows: Record<CaseId, FollowItem[]> = { A: aFollow(A), B: bFollow(B), D: dFollow(D) };
+  const items: Noti[] = [
+    ...CASE_ORDER.flatMap((c) => [...st[c].extraMails].reverse().map((m): Noti => ({
+      key: `mail:${m.id}`, c, kind: '新信件', title: `${m.fromName}：${m.subjectZh ?? m.subject}`, sub: `${CASES[c].short}・${m.date.slice(5)} ${m.time}${m.simulated ? '・模擬追加' : ''}`,
+      go: () => openEvidence(c, { kind: 'mail', id: m.id }),
+    }))),
+    ...CASE_ORDER.flatMap((c) => follows[c].filter((x) => isOpen(x) && x.priority === 'P1').map((x): Noti => ({
+      key: `todo:${x.id}:${x.status}`, c, kind: '待處理', title: x.title, sub: `${CASES[c].short}・${x.status}・期限 ${x.due}`,
+      go: () => openCase(c, { kind: 'mail', id: CASES[c].entry }, '跟進'),
+    }))),
+  ];
+  const unread = items.filter((n) => !read.includes(n.key)).length;
+  const pick = (n: Noti) => { setRead((r) => (r.includes(n.key) ? r : [...r, n.key])); setOpen(false); n.go(); };
+  return (
+    <div className="bell-wrap" ref={box}>
+      <button className={`top-bell ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title={unread ? `${unread} 則未讀通知` : '通知'} aria-label={`通知：${unread} 則未讀`} aria-expanded={open} data-testid="top-bell">
+        <Icon name="bell" size={20} />{unread > 0 && <motion.i className="bell-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} data-testid="bell-dot" />}
+      </button>
+      {open && (
+        <motion.div className="noti-pop" role="dialog" aria-label="通知" data-testid="noti-pop" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
+          <div className="noti-head"><b>通知</b><span className="small muted">{unread ? `${unread} 則未讀` : '全部已讀'}</span>
+            <button className="noti-all" disabled={!unread} onClick={() => setRead((r) => [...new Set([...r, ...items.map((n) => n.key)])])} data-testid="noti-read-all">全部標為已讀</button>
+          </div>
+          {!items.length && <p className="small muted noti-empty">目前沒有通知</p>}
+          <ul className="noti-list">{items.map((n) => {
+            const isRead = read.includes(n.key);
+            return (
+              <li key={n.key}>
+                <button className={`noti-item ${isRead ? 'read' : 'unread'}`} onClick={() => pick(n)} data-testid={`noti-${n.key}`} data-read={isRead ? '1' : '0'}>
+                  <span className={`noti-kind ${n.kind === '新信件' ? 'nk-mail' : 'nk-todo'}`}>{n.kind}</span>
+                  <span className="noti-t"><b>{n.title}</b><small>{n.sub}</small></span>
+                  {!isRead && <i className="noti-dot" aria-label="未讀" />}
+                </button>
+              </li>
+            );
+          })}</ul>
+          <button className="noti-foot" onClick={() => { setOpen(false); setNav((x) => ({ ...x, page: 'follow' })); }}>查看全部跟進事項 →</button>
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
 function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
-  const { nav, setNav } = useNav();
+  const { nav } = useNav();
   const [q, setQ] = useState('');
   const [sug, setSug] = useState(false);
-  const hints = (['A', 'B', 'D'] as CaseId[]).map((x) => SEARCH_EXAMPLES[x][0]);
+  const hints = CASE_ORDER.map((x) => SEARCH_EXAMPLES[x][0]);
   const { A, B, D } = useStore();
   const c = nav.caseId;
   const label = NAV_ITEMS.find(([p]) => p === nav.page)?.[1] ?? '收件匣';
   const extra = [...A.extraMails, ...B.extraMails, ...D.extraMails];
   const picked = mailById(nav.inboxSel ?? '', extra);
   const sel = nav.page === 'inbox' ? (picked && picked.case === c ? picked : mailById(CASES[c].entry, extra)) : undefined;
-  const inboxCrumb = sel ? `收件匣 / 所有信件 / ${sel.case === 'D' ? 'JP-DDR5 日本客戶' : CASES[sel.case].short} / ${sel.id}` : '收件匣 / 所有信件';
+  const inboxCrumb = sel ? `收件匣 / 所有信件 / ${CASES[sel.case].short}` : '收件匣 / 所有信件';
   const crumb = nav.page === 'inbox' ? inboxCrumb
     : nav.page === 'other' ? '收件匣 / 其他 / 非專案郵件' : nav.page === 'closed' ? '收件匣 / 已結案 / 歷史紀錄'
-    : `${label} / 2026.12.03 / 示範專案`;
+    : label;
   const inCase = nav.page === 'inbox' && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' && !!nav.inboxCase;
   const who = inCase ? CASES[c].persona : 'Peter';
   const role = inCase ? CASES[c].role : '業務經理';
-  const urgent = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter((f) => isOpen(f) && f.priority === 'P1').length;
   return (
     <header className={`top ${nav.page !== 'inbox' ? 'has-ai' : ''}`}>
       {/* 收件匣已有 AI 智能搜尋，頂列不再放搜尋框（Ctrl K 仍可開啟） */}
@@ -173,9 +228,7 @@ function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
         </form>
       )}
       {nav.page === 'inbox' && <GuideBar key={c} c={c} inline />}
-      <button className="top-bell" onClick={() => setNav((n) => ({ ...n, page: 'follow' }))} title={`${urgent} 項 P1 未結事項`} aria-label={`通知：${urgent} 項 P1 未結事項`} data-testid="top-bell">
-        <Icon name="bell" size={20} />{urgent > 0 && <motion.i className="bell-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} />}
-      </button>
+      <NotifyBell />
       <div className="who"><span className="avatar">{who.slice(0, 1)}</span><span className="who-t"><b>{who}</b><span>{role}</span></span></div>
     </header>
   );
@@ -190,18 +243,14 @@ const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes
 
 // ---------------- 其他頁面 ----------------
 function Drafts() {
-  const { A, B, D } = useStore();
+  const st = useStore();
   const { openCase } = useNav();
-  const rows: { c: CaseId; title: string; status: string; open: () => void }[] = [];
-  if (A.decision.status !== 'none' && A.decision.plan) rows.push({ c: 'A', title: `簽回版本${A.decision.status === 'draft' ? '草案' : '（已確認）'}：${PLAN_LABEL[A.decision.plan]}`, status: A.decision.status === 'draft' ? '簽回草案' : '簽回版本已確認', open: () => openCase('A', undefined, '草稿') });
-  if (A.notice.created) rows.push({ c: 'A', title: '簽回信 → 供應商業務／吳庭維', status: A.sent.length ? '已模擬寄出' : '草稿未寄出', open: () => openCase('A', { kind: 'draft', id: 'A-NOTICE' }, '檢查') });
-  if (B.draftCreated) rows.push({ c: 'B', title: 'RE: PO-261125-07 分批交付_逐項核對 → 何文珊', status: B.sent.length ? '已模擬寄出' : B.check && B.check.text === B.draft && !B.check.issues.length ? '檢查通過' : '草稿未寄出', open: () => openCase('B', { kind: 'draft', id: B_DRAFT_ID }, '檢查') });
-  D.drafts.forEach((d) => rows.push({ c: 'D', title: `${d.kind}｜${d.subject}`, status: d.status, open: () => openCase('D', { kind: 'draft', id: d.id }, '草稿') }));
-  if (D.formal.text) rows.push({ c: 'D', title: '對外｜Re: DDR5 正式日文回覆', status: D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL')) ? '已模擬寄出' : '草稿未寄出', open: () => openCase('D', { kind: 'draft', id: D_FORMAL }, '檢查') });
+  const rows = CASE_ORDER.map((c) => ({ c, s: st[c], spec: c === 'A' ? A_SPEC : c === 'B' ? B_SPEC : D_SPEC })).filter((x) => x.s.draft.created)
+    .map(({ c, s, spec }) => ({ c, title: `${spec.subject} → ${spec.to}`, status: s.sent.length ? '已模擬寄出' : passed(s) ? '檢查通過' : '草稿未寄出', open: () => openCase(c, { kind: 'draft', id: spec.draftId }, '檢查') }));
   return (
     <div className="page"><h2>草稿｜{rows.length} 份</h2>
-      {rows.length === 0 && <p className="muted">尚無草稿。可由 D-13「簽回前核對」、B-10「產生回覆草稿」或 #142「準備 7 封草稿」建立。</p>}
-      <table className="tbl"><tbody>{rows.map((r, i) => <tr key={i} className="click" onClick={r.open}><td>{CASES[r.c].code}</td><td>{r.title}</td><td><StatusBadge s={r.status} /></td></tr>)}</tbody></table>
+      {rows.length === 0 && <p className="muted">尚無草稿。可在各專案客戶最新來信按「產生回覆草稿」建立。</p>}
+      <table className="tbl"><tbody>{rows.map((r, i) => <tr key={i} className="click" onClick={r.open}><td>{CASES[r.c].short}</td><td>{r.title}</td><td><StatusBadge s={r.status} /></td></tr>)}</tbody></table>
     </div>
   );
 }
@@ -209,7 +258,7 @@ function Drafts() {
 function Sent() {
   const { A, B, D } = useStore();
   const all = [...A.sent, ...B.sent, ...D.sent].sort((a, b) => b.at.localeCompare(a.at));
-  const facts = useMemo(() => ({ A: aFacts(A), B: bFacts(), D: dFacts(D.repliesIn) }), [A, D.repliesIn]);
+  const facts = useMemo(() => ({ A: aFacts(), B: bFacts(), D: dFacts() }), []);
   const extra = { A: A.extraMails, B: B.extraMails, D: D.extraMails };
   const [printing, setPrinting] = useState(false);
   const exportPdf = () => { setPrinting(true); window.setTimeout(() => { window.print(); setPrinting(false); }, 80); };
@@ -224,7 +273,7 @@ function Sent() {
         const tr = traceText(s.body, facts[s.case]);
         return (
           <details key={s.id} className="sent" open={printing || all.length <= 2} data-testid="sent-item">
-            <summary><Badge tone="ok">已模擬寄出</Badge> <b>{CASES[s.case].code}</b>｜{s.subject} → {s.to}<span className="muted small">　{s.at}・{s.note}</span></summary>
+            <summary><Badge tone="ok">已模擬寄出</Badge> <b>{CASES[s.case].short}</b>｜{s.subject} → {s.to}<span className="muted small">　{s.at}・{s.note}</span></summary>
             <pre>{s.body}</pre>
             {tr.traced.length > 0 && (
               <div className="audit" data-testid="audit-sources">
@@ -250,8 +299,8 @@ function Follow() {
   return (
     <div className="page"><div className="row between"><h2>跟進事項</h2>
       <div className="seg"><button className={f === 'open' ? 'on' : ''} onClick={() => setF('open')}>未結</button><button className={f === 'all' ? 'on' : ''} onClick={() => setF('all')}>全部</button></div></div>
-      {(['A', 'B', 'D'] as CaseId[]).map((c) => (
-        <section key={c}><h3>{CASES[c].code}｜{CASES[c].title}</h3><FollowList items={follow[c].filter((x) => f === 'all' || isOpen(x))} c={c} /></section>
+      {CASE_ORDER.map((c) => (
+        <section key={c}><h3>{CASES[c].title}</h3><FollowList items={follow[c].filter((x) => f === 'all' || isOpen(x))} c={c} /></section>
       ))}
     </div>
   );
@@ -270,17 +319,16 @@ function Settings() {
       <div className="card">
         <h3>資料與邊界</h3>
         <ul className="small">
-          <li>A 情境（防詐資安加購與報價簽回）由 <code>scripts/build_case_a.mjs</code> 從「新案例」資料夾的合成郵件與附件 PDF 產生；B 情境由 <code>scripts/build_data.mjs</code> 從企業情境原始 PDF／Excel 產生；郵件原文只作為資料顯示。</li>
-          <li>DDR5 案例取自產品簡報 V1.7 的虛構資料，#137／#112／#038 內文為依簡報結論補寫。</li>
-          <li>AI 工作區使用事前整理的來源、案例規則與固定回信事件；匯率為模擬值。</li>
-          <li>未串接 Gmail／Outlook、即時匯率、多人簽核與正式排程（簡報第 18 頁後續規劃）。</li>
+          <li>三個專案（人資系統客製開發、海外 SaaS 企業授權、電商平台異常維運）的 24 封信件與 9 份附件為虛構示範資料，由 <code>scripts/v2/build.mjs</code> 產生；人物與公司皆為虛構，網域使用 example.com。</li>
+          <li>附件為實際可開啟的 PDF、DOCX、XLSX 檔；畫面上的附件內容由原始檔解析，與下載檔一致。</li>
+          <li>摘要、比對分析、英文信的中文翻譯與回覆草稿為「示範預置內容」，不是即時 AI 運算；AI 智能搜尋在連上雲端時才使用 Workers AI。</li>
+          <li>寄送前檢查依已核准的來源以規則逐句比對；模擬寄送只寫入本機寄件備份，不會寄出實際郵件。</li>
           {dataProblems.length > 0 && <li className="bad">資料檢查問題：{dataProblems.join('；')}</li>}
         </ul>
-        <p className="small">原始檔：<a href={`${import.meta.env.BASE_URL}sources/product_brief.pdf`} target="_blank" rel="noreferrer">產品簡報</a>・<a href={`${import.meta.env.BASE_URL}sources/scenario_brief.pdf`} target="_blank" rel="noreferrer">展示情境與驗收重點</a>・{ddr5.project}</p>
       </div>
       <div className="card">
         <h3>重置</h3>
-        <button className="btn danger" data-testid="reset-all" onClick={async () => { if (await confirm({ title: '重置全部情境', body: <p>清除 A、B、DDR5 所有人工草稿、裁決、寄件備份與模擬事件。</p>, ok: '確認重置全部', danger: true, testId: 'confirm-reset-all' })) { resetAll(); setNav(() => initialNav()); notify({ tone: 'info', title: '全部情境已重置' }); } }}>重置全部情境</button>
+        <button className="btn danger" data-testid="reset-all" onClick={async () => { if (await confirm({ title: '重置全部情境', body: <p>清除三個專案所有人工草稿、檢查結果、寄件備份與模擬事件。</p>, ok: '確認重置全部', danger: true, testId: 'confirm-reset-all' })) { resetAll(); window.dispatchEvent(new Event('rework-reset')); setNav(() => initialNav()); notify({ tone: 'info', title: '全部情境已重置' }); } }}>重置全部情境</button>
       </div>
     </div>
   );
@@ -295,9 +343,9 @@ function ComposeDialog({ onClose }: { onClose: () => void }) {
         <h3>撰寫｜選擇專案</h3>
         <p className="small muted">RE:WORK 依專案與事項維護唯一有效草稿，避免重複建稿。</p>
         <div className="col-btns">
-          <button className="btn" onClick={() => go('A', undefined, '草稿')}>A｜確認簽回版本</button>
-          <button className="btn" onClick={() => go('B', undefined, '草稿')}>B｜回覆供應商何文珊</button>
-          <button className="btn" onClick={() => go('D', undefined, '草稿')}>DDR5｜內外部草稿</button>
+          <button className="btn" onClick={() => go('B', undefined, '草稿')}>{CASES.B.short}｜回覆陳怡君</button>
+          <button className="btn" onClick={() => go('D', undefined, '草稿')}>{CASES.D.short}｜英文回覆 Daniel Tan</button>
+          <button className="btn" onClick={() => go('A', undefined, '草稿')}>{CASES.A.short}｜回覆黃志偉</button>
         </div>
         <div className="modal-actions"><button className="btn" onClick={onClose}>取消</button></div>
       </div>

@@ -2,25 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { CaseId, Evidence, LogEntry, Mail, SentItem } from './types';
 
 // ---------------- 各案狀態 ----------------
-/** A 案簽回版本：V1／V2／V3 報價單 */
-export type Plan = '' | 'v1' | 'v2' | 'v3';
-export interface AState {
-  briefReady: boolean;
-  decision: { plan: Plan; reason: string; status: 'none' | 'draft' | 'confirmed'; savedAt?: string; confirmedAt?: string };
-  /** 已回放 D-15 供應商雙方用印回信 */
-  simFinal: boolean;
-  /** 已開啟 12/3 審核決議（D-12／D-F12）原文 */
-  seenDecision: boolean;
-  seenPlans: boolean;
-  notice: { created: boolean; text: string; edited: boolean };
-  check: CheckResult | null;
-  sent: SentItem[];
-  log: LogEntry[];
-  extraMails: Mail[];
-}
-export type VersionId = 'R0' | 'R1' | 'Q2' | 'R2';
+// 三個專案共用「分析 → 回覆草稿 → 寄送前檢查 → 人工確認模擬寄送 → 模擬對方回信」流程
 export interface Issue {
-  type: '未核准承諾' | '內部資訊外洩' | '條件衝突';
+  type: '未核准承諾' | '內部資訊外洩' | '條件衝突' | '虛構資訊';
   title: string;
   detail: string;
   match: string;
@@ -28,55 +12,37 @@ export interface Issue {
   evidence: Evidence[];
 }
 export interface CheckResult { text: string; at: string; issues: Issue[] }
-export interface BState {
-  compareReady: boolean;
-  versions: [VersionId, VersionId];
-  diffOnly: boolean;
-  draftCreated: boolean;
-  draft: string;
-  draftEdited: boolean;
+export interface Reply { created: boolean; text: string; edited: boolean }
+export interface ReplyState {
+  /** 案例分析已完成（人資：版本比對；SaaS：條件整理；電商：承諾比對） */
+  ready: boolean;
+  draft: Reply;
   check: CheckResult | null;
   sent: SentItem[];
-  simSupplier: boolean;
-  seenSource: boolean;
+  /** 已回放對方的模擬回信 */
+  simReply: boolean;
   log: LogEntry[];
   extraMails: Mail[];
 }
-export interface DDraft {
-  id: string; dept: string; kind: '對內' | '對外'; to: string; subject: string; body: string; lang: 'ZH' | 'JP';
-  status: '草稿' | '已模擬寄出' | '已取消'; edited: boolean; note?: string;
-}
-export interface DState {
-  lang: 'JP' | 'ZH';
-  draftsCreated: boolean;
-  drafts: DDraft[];
-  selectedDraft: string;
+/** 電商平台異常維運 */
+export interface AState extends ReplyState { seenPromise: boolean }
+/** 人資系統客製開發 */
+export interface BState extends ReplyState { diffOnly: boolean; seenSource: boolean }
+/** 海外 SaaS 企業授權 */
+export interface DState extends ReplyState {
+  lang: 'EN' | 'ZH'; seenZh: boolean;
+  /** 已由一封客戶信展開六部門詢問草稿 */
+  asked: boolean;
+  /** 已模擬寄出詢問並收到六部門回信 */
   repliesIn: boolean;
-  decision: { discount: 'none' | '3' | '8'; upgrade: 'none' | 'quote' | 'commit'; delivery: 'none' | 'split' | '1218'; platform: boolean };
-  formal: { text: string; edited: boolean };
-  check: CheckResult | null;
-  sent: SentItem[];
-  customerReply: boolean;
-  fx: { rate: number; discountPct: number; upgradeCostTwd: number; upgradeQty: number; chargeUpgrade: boolean };
-  seenZh: boolean;
-  seenContext: boolean;
-  seenImpact: boolean;
-  log: LogEntry[];
-  extraMails: Mail[];
 }
 
-export const initialA = (): AState => ({ briefReady: false, decision: { plan: '', reason: '', status: 'none' }, simFinal: false, seenDecision: false, seenPlans: false, notice: { created: false, text: '', edited: false }, check: null, sent: [], log: [], extraMails: [] });
-export const initialB = (): BState => ({
-  compareReady: false, versions: ['Q2', 'R2'], diffOnly: true, draftCreated: false, draft: '', draftEdited: false, check: null, sent: [], simSupplier: false, seenSource: false, log: [], extraMails: [],
-});
-export const initialD = (): DState => ({
-  lang: 'JP', draftsCreated: false, drafts: [], selectedDraft: '', repliesIn: false,
-  decision: { discount: '3', upgrade: 'quote', delivery: 'split', platform: true },
-  formal: { text: '', edited: false }, check: null, sent: [], customerReply: false,
-  fx: { rate: 0.2, discountPct: 8, upgradeCostTwd: 2000, upgradeQty: 1000, chargeUpgrade: false }, seenZh: false, seenContext: false, seenImpact: false, log: [], extraMails: [],
-});
+const base = (): ReplyState => ({ ready: false, draft: { created: false, text: '', edited: false }, check: null, sent: [], simReply: false, log: [], extraMails: [] });
+export const initialA = (): AState => ({ ...base(), seenPromise: false });
+export const initialB = (): BState => ({ ...base(), diffOnly: false, seenSource: false });
+export const initialD = (): DState => ({ ...base(), lang: 'EN', seenZh: false, asked: false, repliesIn: false });
 
-export const STORAGE_KEYS: Record<CaseId, string> = { A: 'rework.demo.v2.caseA', B: 'rework.demo.v1.caseB', D: 'rework.demo.v1.caseDDR5' };
+export const STORAGE_KEYS: Record<CaseId, string> = { A: 'rework.demo.v3.ec', B: 'rework.demo.v3.hr', D: 'rework.demo.v3.saas' };
 
 function load<T>(key: string, init: () => T): T {
   try {
@@ -128,13 +94,13 @@ export const ROLE_INFO: Record<Role, { desc: string; internal: boolean; edit: bo
   承辦: { desc: '可看內部資訊、可編輯草稿與模擬寄送', internal: true, edit: true },
   財務: { desc: '可看內部費用與核准資訊；僅能檢視，不可編輯或寄送', internal: true, edit: false },
   主管: { desc: '可看全部內部資訊、可確認裁決與寄送', internal: true, edit: true },
-  外部: { desc: '模擬供應商／客戶視角：內部上限、特批、財務審核一律遮蔽，不可編輯', internal: false, edit: false },
+  外部: { desc: '模擬客戶視角：內部成本、毛利與內部審核資訊一律遮蔽，不可編輯', internal: false, edit: false },
 };
 export function useRole() {
   const { role } = useStore();
   return { role, ...ROLE_INFO[role] };
 }
-const STAR_KEY = 'rework.demo.v1.stars';
+const STAR_KEY = 'rework.demo.v3.stars';
 const noStars = (): Record<CaseId, string[]> => ({ A: [], B: [], D: [] });
 const Ctx = createContext<Store | null>(null);
 
@@ -152,8 +118,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toggleStar = useCallback((c: CaseId, key: string) => {
     setStars((s) => ({ ...s, [c]: s[c].includes(key) ? s[c].filter((k) => k !== key) : [...s[c], key] }));
   }, []);
-  const [starNotes, setStarNotes] = useState<Record<string, string>>(() => load('rework.demo.v1.starNotes', () => ({})));
-  useEffect(() => save('rework.demo.v1.starNotes', starNotes), [starNotes]);
+  const [starNotes, setStarNotes] = useState<Record<string, string>>(() => load('rework.demo.v3.starNotes', () => ({})));
+  useEffect(() => save('rework.demo.v3.starNotes', starNotes), [starNotes]);
   const setStarNote = useCallback((c: CaseId, key: string, note: string) => setStarNotes((n) => ({ ...n, [`${c}|${key}`]: note })), []);
   const [role, setRoleState] = useState<Role>('承辦'); // 檢視身分切換已自介面移除，固定以承辦身分檢視
   const setRole = useCallback((r: Role) => { setRoleState(r); try { localStorage.setItem('rework.demo.v1.role', r); } catch { /* 忽略 */ } }, []);

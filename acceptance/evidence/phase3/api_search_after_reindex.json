@@ -1,0 +1,554 @@
+{
+  "at": "2026-12-08T16:22:36.079Z",
+  "api": "https://rework-demo.qq928076.workers.dev",
+  "caseFilter": "未帶",
+  "metrics": {
+    "hit1": "4/12（33.3%）",
+    "hit3": "6/12（50.0%）",
+    "recall5": "69.4%",
+    "attachment": "1/3（33.3%）",
+    "crossLang": "1/3（33.3%）",
+    "multiSource": "1/2（50.0%）",
+    "adhocHit3": "6/6（100.0%）",
+    "crossProjectRefs": 9,
+    "crossProjectQueries": 8,
+    "msAvg": 1084,
+    "msMax": 1421
+  },
+  "rows": [
+    {
+      "q": "同仁休假現在要經過幾關主管同意？",
+      "set": "固定題",
+      "type": "同義改寫",
+      "relevant": [
+        "HR-07",
+        "HR-F03"
+      ],
+      "top5": [
+        "HR-04（0.767）",
+        "HR-07（0.751）",
+        "HR-06（0.75）",
+        "HR-04（0.745）",
+        "HR-05（0.738）"
+      ],
+      "rank": 2,
+      "recall5": 0.5,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 1421,
+      "serverMs": 906,
+      "status": 200
+    },
+    {
+      "q": "請假流程最早和現在有什麼不同？",
+      "set": "固定題",
+      "type": "版本衝突",
+      "relevant": [
+        "HR-F01",
+        "HR-F03",
+        "HR-04"
+      ],
+      "top5": [
+        "HR-07（0.775）",
+        "HR-06（0.76）",
+        "HR-01（0.756）",
+        "HR-F01・3. 請假管理（0.755）",
+        "HR-02（0.752）"
+      ],
+      "rank": 4,
+      "recall5": 0.3333333333333333,
+      "multiOk": false,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 957,
+      "serverMs": 782,
+      "status": 200
+    },
+    {
+      "q": "哪個功能這一階段不會交付？",
+      "set": "固定題",
+      "type": "否定與範圍",
+      "relevant": [
+        "HR-07",
+        "HR-F03"
+      ],
+      "top5": [
+        "HR-08（0.884）",
+        "HR-01（0.781）",
+        "HR-08（0.779）",
+        "HR-07（0.775）",
+        "HR-08（0.769）"
+      ],
+      "rank": 4,
+      "recall5": 0.5,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 1036,
+      "serverMs": 849,
+      "status": 200
+    },
+    {
+      "q": "客戶要先準備什麼主管階層資料？",
+      "set": "固定題",
+      "type": "僅附件內容",
+      "relevant": [
+        "HR-F02"
+      ],
+      "top5": [
+        "HR-F02・四、資料準備清單（客戶提供）（0.808）",
+        "HR-08（0.806）",
+        "HR-06（0.774）",
+        "EC-06（0.767）",
+        "HR-08（0.764）"
+      ],
+      "rank": 1,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": true,
+      "crossLang": false,
+      "negative": null,
+      "cross": [
+        "EC-06"
+      ],
+      "ms": 1106,
+      "serverMs": 892,
+      "status": 200
+    },
+    {
+      "q": "國外公司打算買多少個帳號？",
+      "set": "固定題",
+      "type": "跨語系檢索（中查英）",
+      "relevant": [
+        "SG-01",
+        "SG-F01"
+      ],
+      "top5": [
+        "SG-01（0.752）",
+        "SG-03（0.739）",
+        "SG-02（0.725）",
+        "SG-06（0.715）",
+        "HR-08（0.713）"
+      ],
+      "rank": 1,
+      "recall5": 0.5,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "negative": null,
+      "cross": [
+        "HR-08"
+      ],
+      "ms": 1382,
+      "serverMs": 1188,
+      "status": 200
+    },
+    {
+      "q": "客戶想要的價格優惠跟公司同意的有差嗎？",
+      "set": "固定題",
+      "type": "跨部門決策",
+      "relevant": [
+        "SG-03",
+        "SG-04"
+      ],
+      "top5": [
+        "SG-01（0.835）",
+        "SG-04（0.83）",
+        "EC-06（0.811）",
+        "SG-03（0.795）",
+        "SG-08（0.775）"
+      ],
+      "rank": 2,
+      "recall5": 1,
+      "multiOk": true,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [
+        "EC-06"
+      ],
+      "ms": 1033,
+      "serverMs": 844,
+      "status": 200
+    },
+    {
+      "q": "What discount has Finance approved?",
+      "set": "固定題",
+      "type": "英文反查中文",
+      "relevant": [
+        "SG-04",
+        "SG-F02"
+      ],
+      "top5": [
+        "SG-08（0.748）",
+        "SG-03（0.732）",
+        "SG-02（0.73）",
+        "SG-F02・B7（0.724）",
+        "SG-04（0.723）"
+      ],
+      "rank": 4,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "negative": null,
+      "cross": [],
+      "ms": 1023,
+      "serverMs": 863,
+      "status": 200
+    },
+    {
+      "q": "合作結束後有多少時間能把自己的資料帶走？",
+      "set": "固定題",
+      "type": "英文附件中文查詢",
+      "relevant": [
+        "SG-F03"
+      ],
+      "top5": [
+        "SG-05（0.84）",
+        "SG-08（0.794）",
+        "SG-05（0.791）",
+        "SG-02（0.784）",
+        "SG-F03・4. Data Retention [UNDER REVIEW]（0.78）"
+      ],
+      "rank": 5,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": true,
+      "crossLang": true,
+      "negative": null,
+      "cross": [],
+      "ms": 1287,
+      "serverMs": 1129,
+      "status": 200
+    },
+    {
+      "q": "我們之前答應客戶最晚幾點恢復正常？",
+      "set": "固定題",
+      "type": "歷史承諾",
+      "relevant": [
+        "EC-02"
+      ],
+      "top5": [
+        "EC-05（0.817）",
+        "EC-07（0.804）",
+        "EC-08（0.802）",
+        "EC-04（0.801）",
+        "EC-06（0.788）"
+      ],
+      "rank": null,
+      "recall5": 0,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 1107,
+      "serverMs": 950,
+      "status": 200
+    },
+    {
+      "q": "下一次通知客戶處理狀況是何時？",
+      "set": "固定題",
+      "type": "時間語意區別",
+      "relevant": [
+        "EC-08",
+        "EC-F03"
+      ],
+      "top5": [
+        "EC-08（0.824）",
+        "EC-F03・三、進度更新（0.795）",
+        "EC-02（0.793）",
+        "EC-08（0.786）",
+        "EC-04（0.777）"
+      ],
+      "rank": 1,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 1013,
+      "serverMs": 817,
+      "status": 200
+    },
+    {
+      "q": "這次事故波及多少筆交易？",
+      "set": "固定題",
+      "type": "表格內容檢索",
+      "relevant": [
+        "EC-F01"
+      ],
+      "top5": [
+        "EC-07（0.764）",
+        "EC-02（0.722）",
+        "EC-03（0.708）",
+        "EC-F01・B5（0.703）",
+        "HR-05（0.703）"
+      ],
+      "rank": 4,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": true,
+      "crossLang": false,
+      "negative": null,
+      "cross": [
+        "HR-05"
+      ],
+      "ms": 1290,
+      "serverMs": 1134,
+      "status": 200
+    },
+    {
+      "q": "客戶可以拿到多少賠償？",
+      "set": "固定題",
+      "type": "未核准事項",
+      "relevant": [
+        "EC-05",
+        "EC-F02"
+      ],
+      "top5": [
+        "EC-05（0.789）",
+        "EC-07（0.785）",
+        "SG-04（0.779）",
+        "EC-06（0.777）",
+        "EC-06（0.772）"
+      ],
+      "rank": 1,
+      "recall5": 0.5,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [
+        "SG-04"
+      ],
+      "ms": 977,
+      "serverMs": 822,
+      "status": 200
+    },
+    {
+      "q": "人資專案的 iOS App 上架日期是哪一天？",
+      "set": "固定題",
+      "type": "無答案",
+      "relevant": [],
+      "top5": [
+        "HR-02（0.753）",
+        "HR-F01・1. 專案範圍（0.734）",
+        "HR-F03・5. 下一期（0.715）",
+        "HR-F03・1. 專案範圍（本期）（0.709）",
+        "HR-07（0.703）"
+      ],
+      "rank": null,
+      "recall5": null,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": "noAnswer",
+      "cross": [],
+      "ms": 1108,
+      "serverMs": 920,
+      "status": 200
+    },
+    {
+      "q": "電商維運案有核准百分之十的賠償嗎？",
+      "set": "固定題",
+      "type": "跨專案干擾",
+      "relevant": [
+        "EC-05",
+        "EC-F02",
+        "EC-08",
+        "EC-F03"
+      ],
+      "top5": [
+        "EC-07（0.75）",
+        "EC-F02・第 8 條 補償（0.736）",
+        "EC-F02・第 5 條 異常通報與受理（0.714）",
+        "EC-F02・第 7 條 修復時限（0.714）",
+        "SG-04（0.706）"
+      ],
+      "rank": 2,
+      "recall5": 0.25,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": "noCrossProject",
+      "cross": [
+        "SG-04"
+      ],
+      "ms": 943,
+      "serverMs": 783,
+      "status": 200
+    },
+    {
+      "q": "員工的上班班別是誰提出要加的？",
+      "set": "臨場題",
+      "type": "人資臨場",
+      "relevant": [
+        "HR-03",
+        "HR-F02"
+      ],
+      "top5": [
+        "HR-03（0.815）",
+        "HR-06（0.789）",
+        "HR-07（0.775）",
+        "HR-05（0.771）",
+        "HR-F02・一、排班功能追加（0.768）"
+      ],
+      "rank": 1,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 977,
+      "serverMs": 788,
+      "status": 200
+    },
+    {
+      "q": "薪水資料能不能這次就匯出？",
+      "set": "臨場題",
+      "type": "人資臨場",
+      "relevant": [
+        "HR-05",
+        "HR-07",
+        "HR-F03"
+      ],
+      "top5": [
+        "HR-07（0.832）",
+        "HR-05（0.83）",
+        "HR-05（0.826）",
+        "HR-06（0.825）",
+        "HR-05（0.804）"
+      ],
+      "rank": 1,
+      "recall5": 0.6666666666666666,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 1046,
+      "serverMs": 881,
+      "status": 200
+    },
+    {
+      "q": "客戶有提到單一登入的要求嗎？",
+      "set": "臨場題",
+      "type": "SaaS臨場",
+      "relevant": [
+        "SG-F01",
+        "SG-06"
+      ],
+      "top5": [
+        "SG-06（0.82）",
+        "EC-06（0.793）",
+        "SG-02（0.782）",
+        "SG-02（0.782）",
+        "SG-04（0.78）"
+      ],
+      "rank": 1,
+      "recall5": 0.5,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [
+        "EC-06"
+      ],
+      "ms": 1113,
+      "serverMs": 867,
+      "status": 200
+    },
+    {
+      "q": "How long is technical support available each day?",
+      "set": "臨場題",
+      "type": "SaaS臨場",
+      "relevant": [
+        "SG-06"
+      ],
+      "top5": [
+        "SG-06（0.808）",
+        "SG-F03・2. Support（0.761）",
+        "SG-F01・3. Support（0.755）",
+        "EC-07（0.704）",
+        "EC-06（0.69）"
+      ],
+      "rank": 1,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": true,
+      "negative": null,
+      "cross": [
+        "EC-07",
+        "EC-06"
+      ],
+      "ms": 1029,
+      "serverMs": 877,
+      "status": 200
+    },
+    {
+      "q": "暫時用什麼方法讓訂單恢復出貨？",
+      "set": "臨場題",
+      "type": "電商臨場",
+      "relevant": [
+        "EC-06",
+        "EC-08",
+        "EC-F03"
+      ],
+      "top5": [
+        "EC-06（0.807）",
+        "EC-F03・二、暫時方案（已核准）（0.786）",
+        "EC-07（0.767）",
+        "EC-04（0.758）",
+        "EC-02（0.751）"
+      ],
+      "rank": 1,
+      "recall5": 0.6666666666666666,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 900,
+      "serverMs": 745,
+      "status": 200
+    },
+    {
+      "q": "合約有沒有保證多久內一定修好？",
+      "set": "臨場題",
+      "type": "電商臨場",
+      "relevant": [
+        "EC-F02",
+        "EC-05"
+      ],
+      "top5": [
+        "EC-08（0.81）",
+        "EC-05（0.806）",
+        "EC-F02・第 7 條 修復時限（0.798）",
+        "EC-07（0.786）",
+        "EC-04（0.783）"
+      ],
+      "rank": 2,
+      "recall5": 1,
+      "multiOk": null,
+      "attachmentOnly": false,
+      "crossLang": false,
+      "negative": null,
+      "cross": [],
+      "ms": 939,
+      "serverMs": 761,
+      "status": 200
+    }
+  ]
+}

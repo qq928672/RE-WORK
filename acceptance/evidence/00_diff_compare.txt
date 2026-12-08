@@ -1,0 +1,47 @@
+驗收開始時（基準）git diff --stat 與驗收結束時比較：無差異（驗收期間未修改任何追蹤中的程式檔）
+驗收結束時未追蹤檔案（不含 acceptance/）：
+"docs/\345\276\205\350\252\277\346\225\264\346\270\205\345\226\256.md"
+docs/screenshots/01_overview_lights.png
+docs/screenshots/02_B_compare.png
+docs/screenshots/03_B_source.png
+docs/screenshots/04_B_follow.png
+docs/screenshots/05_D_fanout.png
+docs/screenshots/06_D_terms.png
+docs/screenshots/07_D_follow.png
+docs/screenshots/08_A_brief.png
+docs/screenshots/09_A_follow.png
+docs/screenshots/10_search.png
+docs/screenshots/10a_notify.png
+docs/screenshots/11_inbox_stages.png
+docs/screenshots/12_demo_fanout.png
+docs/screenshots/13_small_window.png
+docs/screenshots/A_check_blocked.png
+docs/screenshots/B_check_blocked.png
+docs/screenshots/D_check_blocked.png
+docs/setup-guide.html
+src/caseKit.tsx
+
+驗收結束時 git diff --stat：
+ CLAUDE.md                   |   2 +-
+ docs/acceptance-report.json |  94 ++---
+ scripts/acceptance.mjs      | 684 +++++++++++++----------------------
+ scripts/check_evidence.mjs  |  44 ++-
+ src/App.tsx                 | 146 +++++---
+ src/Workspace.tsx           | 340 ++++++++---------
+ src/archive.tsx             |  24 +-
+ src/caseA.tsx               | 862 ++++++++++----------------------------------
+ src/caseB.tsx               | 631 ++++++++++----------------------
+ src/caseD.tsx               | 758 +++++++++++++++++---------------------
+ src/dashboard.tsx           |  65 ++--
+ src/data.ts                 |  57 ++-
+ src/guidePanel.tsx          | 133 -------
+ src/inbox.tsx               | 130 +++----
+ src/insights.tsx            |   6 +-
+ src/remote.ts               |  55 ++-
+ src/store.tsx               |  90 ++---
+ src/styles.css              |  75 ++++
+ src/tools.tsx               |  89 ++---
+ src/tour.tsx                | 162 ++++-----
+ src/types.ts                |  17 +-
+ src/ui.tsx                  |  18 +-
+ 22 files changed, 1668 insertions(+), 2814 deletions(-)

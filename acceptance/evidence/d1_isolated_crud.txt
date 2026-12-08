@@ -1,0 +1,10 @@
+== 1. 套用 schema（隔離的本機 D1：C:\Users\qq928\AppData\Local\Temp/rework-d1-test）
+🚣 7 commands executed successfully.
+== 2. 新增／更新／刪除（含段落表連動刪除）
+  結果 3 [{"id":"TEST-01","case_code":"A","subject":"驗收測試信（已更新）"}]
+  結果 5 [{"left_mails":0}]
+  結果 6 [{"left_chunks":0}]
+== 3. 寫入新案例專案代碼 HR
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mCHECK constraint failed: case_code in ('A', 'B', 'DDR5'): SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_CHECK)[0m
+== 4. 寫入英文信 lang=EN
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mCHECK constraint failed: lang in ('ZH', 'JP'): SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_CHECK)[0m

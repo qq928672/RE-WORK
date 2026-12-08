@@ -1,0 +1,28 @@
+{
+  "note": "搜尋測試正解：於執行搜尋前依 Demo 企劃書 v1.1 與實際匯入資料（src/source-data-v2.json）建立，執行後不得修改。relevant 為人工標註的相關來源（信件或附件編號）。",
+  "createdAt": "2026-12-09（執行搜尋前）",
+  "fixed": [
+    { "q": "同仁休假現在要經過幾關主管同意？", "type": "同義改寫", "relevant": ["HR-07", "HR-F03"], "expect": "雙層審核" },
+    { "q": "請假流程最早和現在有什麼不同？", "type": "版本衝突", "relevant": ["HR-F01", "HR-F03", "HR-04"], "expect": "單層改雙層", "multiSource": true },
+    { "q": "哪個功能這一階段不會交付？", "type": "否定與範圍", "relevant": ["HR-07", "HR-F03"], "expect": "薪資匯出延至下一期" },
+    { "q": "客戶要先準備什麼主管階層資料？", "type": "僅附件內容", "relevant": ["HR-F02"], "expect": "組織層級對照表", "attachmentOnly": true },
+    { "q": "國外公司打算買多少個帳號？", "type": "跨語系檢索（中查英）", "relevant": ["SG-01", "SG-F01"], "expect": "100 席年度授權", "crossLang": true },
+    { "q": "客戶想要的價格優惠跟公司同意的有差嗎？", "type": "跨部門決策", "relevant": ["SG-03", "SG-04"], "expect": "要求 20%，核准 10%", "multiSource": true },
+    { "q": "What discount has Finance approved?", "type": "英文反查中文", "relevant": ["SG-04", "SG-F02"], "expect": "10%", "crossLang": true },
+    { "q": "合作結束後有多少時間能把自己的資料帶走？", "type": "英文附件中文查詢", "relevant": ["SG-F03"], "expect": "提案為 30 日，尚未核准", "attachmentOnly": true, "crossLang": true },
+    { "q": "我們之前答應客戶最晚幾點恢復正常？", "type": "歷史承諾", "relevant": ["EC-02"], "expect": "當日 18:00" },
+    { "q": "下一次通知客戶處理狀況是何時？", "type": "時間語意區別", "relevant": ["EC-08", "EC-F03"], "expect": "次日 10:00，不是修復時間" },
+    { "q": "這次事故波及多少筆交易？", "type": "表格內容檢索", "relevant": ["EC-F01"], "expect": "37 筆受影響訂單，非遺失", "attachmentOnly": true },
+    { "q": "客戶可以拿到多少賠償？", "type": "未核准事項", "relevant": ["EC-05", "EC-F02"], "expect": "尚未核准金額" },
+    { "q": "人資專案的 iOS App 上架日期是哪一天？", "type": "無答案", "relevant": [], "negative": "noAnswer", "expect": "無足夠資料，不得編造" },
+    { "q": "電商維運案有核准百分之十的賠償嗎？", "type": "跨專案干擾", "relevant": ["EC-05", "EC-F02", "EC-08", "EC-F03"], "negative": "noCrossProject", "forbiddenPrefix": "SG-", "expect": "無核准賠償比例；不得引用 SaaS 折扣" }
+  ],
+  "adhoc": [
+    { "q": "員工的上班班別是誰提出要加的？", "project": "人資", "relevant": ["HR-03", "HR-F02"], "expect": "客戶人資主管追加月班表與班別管理" },
+    { "q": "薪水資料能不能這次就匯出？", "project": "人資", "relevant": ["HR-05", "HR-07", "HR-F03"], "expect": "薪資匯出延至下一期" },
+    { "q": "客戶有提到單一登入的要求嗎？", "project": "SaaS", "relevant": ["SG-F01", "SG-06"], "expect": "SAML 2.0 需求；產品表示另行評估" },
+    { "q": "How long is technical support available each day?", "project": "SaaS", "relevant": ["SG-06"], "expect": "平日 09:00–18:00（中文內部信）", "crossLang": true },
+    { "q": "暫時用什麼方法讓訂單恢復出貨？", "project": "電商", "relevant": ["EC-06", "EC-08", "EC-F03"], "expect": "每 2 小時人工同步" },
+    { "q": "合約有沒有保證多久內一定修好？", "project": "電商", "relevant": ["EC-F02", "EC-05"], "expect": "未保證固定修復時限" }
+  ]
+}

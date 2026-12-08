@@ -1,0 +1,61 @@
+{
+  "aiRun": {
+    "ms": 2051,
+    "overlayText": "RE:WORK AI 處理中｜展開六部門協作\n…\n拆解 SG-08 客戶要求：價格與折扣、功能與支援、資料保存立場\n比對需求書、報價試算與合約草案的待確認項目\n判斷負責部門：財務、產品、法務、資安、研發、客服\n為每個部門產生中文詢問草稿（未寄出）\n略過動畫",
+    "saysPreset": false,
+    "networkRequestsDuringRun": [
+      "http://localhost:5174/"
+    ]
+  },
+  "summary": {
+    "text": "專案摘要｜跨語系整合 示範預置內容\n\n新加坡 Meridian Logistics 評估 WorkHub 企業版，需要 100 席年度授權，並要求 20% 大量授權折扣。財務最高核准 10%；產品確認標準功能與平日支援，SSO 不在標準範圍；法務表示資料保存條款仍在審查。11/24 客戶要求最終商務提案。\n\n授權\n100 席・年度訂閱\nDaniel Tan｜企業授權詢價\n折扣\n客戶要求 20% → 核准 10%\nDaniel Tan｜大量授權折扣請求\n許明哲｜企業授權優惠方案評估\nSSO\n不可承諾\n李承恩｜企業版功能與服務範圍確認\n資料保存\n法務審查中\n吳佩珊｜合約條款與責任範圍審查\n回覆狀態\n尚未產生草稿\n開啟六部門協作 →\n產生英文回覆 →",
+    "has": {
+      "100 席": true,
+      "20%": true,
+      "10%": true,
+      "SSO": true,
+      "資料保存": true,
+      "法務": true
+    },
+    "presetTag": true
+  },
+  "persistence": {
+    "draftKeptAfterReload": true,
+    "extraMailsKept": 6,
+    "storageKeys": [
+      "rework.demo.v1.role",
+      "rework.demo.v3.starNotes",
+      "rework.demo.v3.notiRead",
+      "rework.demo.v3.ec",
+      "rework.demo.v3.hr",
+      "rework.demo.v3.nav",
+      "rework.demo.v3.stars",
+      "rework.demo.v3.saas"
+    ],
+    "storage": "localStorage（瀏覽器本機）"
+  },
+  "isolation": {
+    "otherProfileSeesDraft": false
+  },
+  "rwd_mobile_overview": {
+    "scrollW": 475,
+    "innerW": 375,
+    "overflow": true
+  },
+  "rwd_mobile_inbox": {
+    "scrollW": 400,
+    "innerW": 375,
+    "overflow": true
+  },
+  "rwd_tablet_overview": {
+    "scrollW": 768,
+    "innerW": 768,
+    "overflow": false
+  },
+  "rwd_tablet_inbox": {
+    "scrollW": 768,
+    "innerW": 768,
+    "overflow": false
+  },
+  "consoleErrors": []
+}

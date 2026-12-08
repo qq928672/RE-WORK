@@ -1,47 +1,34 @@
-import raw from './source-data.json';
+import raw from './source-data-v2.json';
 import type { Attachment, CaseId, Mail } from './types';
 
-type RawMail = Omit<Mail, 'group'> & { fromDept: string; group?: string };
-interface Ddr5Mail {
-  id: string; group: string; groupNote: string; date: string; time: string; from: string; to: string; lang: 'JP' | 'ZH';
-  subject: string; subjectZh?: string; body: string; bodyZh?: string; page: number; synthetic: boolean;
-}
+// 示範資料 v2（依 REWORK_Demo企劃書 v1.1）：由 scripts/v2/content.mjs 產生，見 scripts/v2/build.mjs
+// 內部代號 B＝人資系統客製開發、D＝海外 SaaS 企業授權、A＝電商平台異常維運；介面一律顯示專案名稱，不顯示代號。
 
-export const ddr5 = raw.ddr5;
-export const sources = raw.sources;
+export interface Person { name: string; title: string; dept: string; mail: string; org?: string }
+export const PEOPLE = raw.people as Record<string, Person>;
 
-/** A、B 依部門／對象歸組；B 的供應商往來歸在「供應商 何文珊」，自己寄出的歸在「採購（本人寄出）」；A 的分組已寫在資料中 */
-function groupOf(m: RawMail): string {
-  if (m.group) return m.group;
-  if (m.case === 'B') {
-    if (m.fromDept.startsWith('供應商') || m.to.startsWith('供應商')) return '供應商｜何文珊';
-    if (m.fromDept === '採購') return '採購｜內部確認';
-    return m.fromDept;
-  }
-  return m.fromDept;
-}
-
-const abMails: Mail[] = (raw.mails as unknown as RawMail[]).map((m) => ({ ...m, group: groupOf(m) }));
-const dMails: Mail[] = (raw.ddr5.mails as unknown as Ddr5Mail[]).map((m) => ({
-  id: m.id, case: 'D', date: m.date, time: m.time, subject: m.subject, subjectZh: m.subjectZh, from: m.from, to: m.to,
-  fromDept: m.group, fromName: m.from, body: m.body, bodyZh: m.bodyZh, lang: m.lang, attachments: [], page: m.page,
-  source: sources.productBrief, locator: `產品簡報 V1.7 第 ${m.page} 頁${m.synthetic ? '（依簡報結論補寫的合成內文）' : ''}`,
-  group: m.group, groupNote: m.groupNote, synthetic: m.synthetic,
-}));
-
-export const baseMails: Mail[] = [...abMails, ...dMails];
-/** A 案在演示流程中才出現的信：D-14 由採購模擬簽回後加入、D-15 為回放的供應商用印回信 */
-export const aLaterMails: Mail[] = (raw.aLater as unknown as RawMail[]).map((m) => ({ ...m, group: groupOf(m) }));
+export const baseMails: Mail[] = (raw.mails as unknown as Mail[]).map((m) => ({ ...m }));
 export const attachments = raw.attachments as unknown as Attachment[];
 
 export const mailById = (id: string, extra: Mail[] = []): Mail | undefined => [...baseMails, ...extra].find((m) => m.id === id);
 export const attById = (id: string): Attachment | undefined => attachments.find((a) => a.id === id);
 export const mailsOf = (c: CaseId, extra: Mail[] = []) => [...baseMails, ...extra].filter((m) => m.case === c);
 
-export const CASES: Record<CaseId, { code: string; title: string; short: string; persona: string; role: string; entry: string; project: string }> = {
-  A: { code: 'A', title: '防詐資安加購與報價簽回', short: '防詐模組報價簽回', persona: '江妍希', role: '採購', entry: 'D-13', project: 'WA-261126' },
-  B: { code: 'B', title: 'PO-261125-07 濾芯採購變更', short: '濾芯採購變更', persona: '鄭子芸', role: '採購', entry: 'B-10', project: 'PO-261125-07' },
-  D: { code: 'DDR5', title: '日本客戶 DDR5 價格・規格・交期', short: 'JP-DDR5 #142', persona: 'Alex Chen', role: '日本市場 AM', entry: '#142', project: 'JP-DDR5' },
+/** 專案在介面上的顯示順序：人資 → SaaS → 電商 */
+export const CASE_ORDER: CaseId[] = ['B', 'D', 'A'];
+
+type RawProject = { name: string; short: string; type: string; stage: string; persona: string; entry: string; code: string };
+const P = raw.projects as Record<CaseId, RawProject>;
+const mk = (c: CaseId) => {
+  const p = P[c]; const who = PEOPLE[p.persona];
+  return { code: p.code, title: p.name, short: p.short, type: p.type, stage: p.stage, persona: who.name, role: who.title, entry: p.entry, project: p.code };
+};
+export const CASES: Record<CaseId, { code: string; title: string; short: string; type: string; stage: string; persona: string; role: string; entry: string; project: string }> = {
+  A: mk('A'), B: mk('B'), D: mk('D'),
 };
 
-export const dataProblems: string[] = raw.problems;
+/** 資料一致性檢查：附件與信件互相對應 */
+export const dataProblems: string[] = [
+  ...attachments.filter((a) => !a.mailId || !baseMails.some((m) => m.id === a.mailId && m.attachments.some((x) => x.id === a.id))).map((a) => `附件 ${a.id} 找不到對應信件`),
+  ...baseMails.flatMap((m) => m.attachments.filter((x) => !attById(x.id)).map((x) => `${m.id} 的附件 ${x.id} 不存在`)),
+];

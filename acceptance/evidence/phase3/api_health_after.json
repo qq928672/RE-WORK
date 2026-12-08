@@ -1,0 +1,1 @@
+{"ok":true,"d1":{"mails":24,"chunks":149,"attChunks":48,"ms":519},"vectorize":{"dimensions":768,"vectorCount":197,"processedUpToDatetime":"2026-12-08T16:19:06.392Z","processedUpToMutation":"810e6375-130c-4049-ba85-b7b84e9dc3de"},"model":"@cf/google/embeddinggemma-2"}

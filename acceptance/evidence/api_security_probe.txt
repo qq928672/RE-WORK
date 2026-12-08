@@ -1,0 +1,11 @@
+== 管理 API 未帶金鑰
+{"error":"未授權"} HTTP 401
+{"error":"未授權"} HTTP 401
+== 不存在的 API
+{"error":"找不到這個 API"} HTTP 404
+== 缺少 q
+{"error":"缺少 q"} HTTP 400
+== CORS 標頭
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Headers: Content-Type
+Access-Control-Allow-Methods: GET, OPTIONS

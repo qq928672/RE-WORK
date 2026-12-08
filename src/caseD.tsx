@@ -1,486 +1,408 @@
-import { useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Icon } from './icons';
-import { ddr5 } from './data';
-import { makeLog, useRole, useStore, type CheckResult, type DDraft, type DState, type Issue } from './store';
-import type { AiTab, Evidence, FollowItem, Mail, SentItem } from './types';
-import { Badge, EvidenceChip, Flash, inScope, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
-import { FollowList } from './caseA';
-import { SourceTrace, type Fact } from './tools';
+// 海外 SaaS 平台企業授權合作：英文客戶來信＋中文內部信件，整合各部門意見，區分客戶要求、已核准與待審條件，產生英文商務回覆。
+import { PEOPLE } from './data';
+import { makeLog, useStore, type DState } from './store';
+import type { AiTab, FollowItem, Mail } from './types';
+import { Badge, EvidenceChip, Flash, inScope, Internal, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
+import type { Fact } from './tools';
+import { CheckPanel, DraftTab, evA, evF, evM, FollowTab, Preset, replySteps, useReplyActions, type CaseSpec, type Rule } from './caseKit';
 
-const evM = (id: string, quote?: string, label = ''): Evidence => ({ label, ref: { kind: 'mail', id, quote } });
-export const D_TABS: AiTab[] = ['摘要', '脈絡', '影響', '協作', '草稿', '檢查', '跟進', '重要', '搜尋'];
-export const D_FORMAL = 'D-FORMAL';
+export const D_FORMAL = 'SG-REPLY';
+const C = 'D' as const;
 
-const DEPT_NAME: Record<string, string> = Object.fromEntries(ddr5.departments.map((d) => [d.id, d.name]));
-
-export function replyMails(): Mail[] {
-  return ddr5.deptReplies.map((r, i) => ({
-    id: `R-${r.dept}`, case: 'D', date: '2026/11/28', time: `1${i}:2${i}`,
-    subject: `Re: ${ddr5.departments.find((d) => d.id === r.dept)!.subject}`,
-    from: `${DEPT_NAME[r.dept]}部門`, to: 'Alex Chen', fromDept: DEPT_NAME[r.dept], fromName: DEPT_NAME[r.dept],
-    body: r.body, lang: 'ZH', attachments: [], page: 12, locator: '產品簡報 V1.7 第 12 頁（部門回信為合成示例・模擬後續回信）',
-    group: `${DEPT_NAME[r.dept]}（部門回信）`, simulated: true,
-  }));
-}
-export function customerMail(): Mail {
-  const c = ddr5.customerReply;
-  return { id: c.id, case: 'D', date: c.date, time: c.time, subject: c.subject, from: c.from, to: c.to, fromDept: '田中 健一', fromName: '田中 健一', body: c.body, bodyZh: c.zh, lang: 'JP', attachments: [], page: 15, locator: '產品簡報 V1.7 第 15 頁（模擬後續回信）', group: '田中 健一', simulated: true };
-}
-
-// ---------------- 決策 → 正式日文草稿 ----------------
-export function formalFrom(d: DState['decision']) {
-  const jp: string[] = []; const zh: string[] = [];
-  if (d.discount === '3') { jp.push('現行仕様につきましては、3％のお値引きが可能です。'); zh.push('原規格 3%（財務核准）'); }
-  if (d.discount === '8') { jp.push('ご希望どおり、8％のお値引きにて対応いたします。'); zh.push('折扣 8%（未核准）'); }
-  if (d.upgrade === 'quote') { jp.push('上位仕様については別途お見積りいたします。'); zh.push('高階另行報價'); }
-  if (d.upgrade === 'commit') { jp.push('DDR5-6400 64GB を 1,000 本ご用意いたします。'); zh.push('1K 高階確定供貨（未核准）'); }
-  if (d.platform) { jp.push('互換性確認のため、サーバーの詳細仕様をご共有いただけますでしょうか。'); zh.push('請提供平台規格'); }
-  if (d.delivery === 'split') { jp.push('入庫日については、分納も含めて確認を進めております。'); zh.push('入庫仍在評估'); }
-  if (d.delivery === '1218') { jp.push('12 月 18 日までに日本国内の倉庫へ納入いたします。'); zh.push('12/18 入庫（未核准）'); }
-  const text = ['田中様', '', 'いつも大変お世話になっております。', ...jp, '', '何卒よろしくお願い申し上げます。', 'Alex Chen'].join('\n');
-  return { text, zh: zh.join('；') + '。' };
-}
-
-export function checkD(text: string, repliesIn: boolean): Issue[] {
-  const out: Issue[] = [];
-  const fin = repliesIn ? evM('R-fin', '原規格最高可核准 3% 折扣') : evM('#065', '請另行確認成本及核准條件');
-  const pur = repliesIn ? evM('R-pur', '目前供應商已確認可供 600 支高階記憶體所需料件') : evM('#065', '高階規格尚未納入本次報價');
-  const log = repliesIn ? evM('R-log', '12/18 目前無法承諾') : evM('#112', '如需提前，需重新評估分批出貨、通關與加急方案');
-  const m1 = text.match(/([4-9]|1\d)\s*[％%]/);
-  if (m1) out.push({ type: '未核准承諾', title: '折扣超過核准', detail: `草稿 ${m1[0]}；原規格最高 3%。`, match: m1[0], fix: '改為「現行仕様は 3％」，高階另行報價。', evidence: [fin] });
-  const m2 = text.match(/1,?000\s*本[^。]*(納入|ご用意|用意|出荷|お届け|供給)/);
-  if (m2) out.push({ type: '未核准承諾', title: '供貨數量未確認', detail: '600 支料件可供，非 1K 成品；剩餘 400 支待確認。', match: m2[0], fix: '改為「上位仕様は別途お見積り」，不承諾數量。', evidence: [pur] });
-  const m3 = text.match(/12\s*月\s*18\s*日[^。]*(納入|入庫|お届け)|12\/18[^。]*(納入|入庫)/);
-  if (m3) out.push({ type: '未核准承諾', title: '入庫日未核准', detail: '12/18 尚未確認；仍需驗證。', match: m3[0], fix: '改為「入庫日は分納も含めて確認中」。', evidence: [log] });
-  return out;
-}
-
-/** 日文正式回覆中的條件 → 客戶原信／部門回信 */
-export function dFacts(repliesIn: boolean): Fact[] {
+// ---------------- 草稿與寄送前檢查 ----------------
+export function dTemplate(): string {
   return [
-    { label: '原規格折扣（財務核准上限）', re: /3\s*[％%]/, ev: [repliesIn ? evM('R-fin', '原規格最高可核准 3% 折扣') : evM('#065', '請另行確認成本及核准條件')] },
-    { label: '客戶要求折扣（未核准）', re: /8\s*[％%]/, ev: [evM('#142', '8％程度のお値引き')] },
-    { label: '升級規格', re: /DDR5-6400 64GB/, ev: [evM('#142', 'DDR5-6400 64GB へ変更')] },
-    { label: '升級數量（客戶要求）', re: /1,?000\s*本/, ev: [evM('#142', '1,000 本を DDR5-5600 32GB から DDR5-6400 64GB へ変更')].concat(repliesIn ? [evM('R-pur', '剩餘 400 支仍在確認供貨時間')] : []) },
-    { label: '入庫日（客戶要求提前）', re: /12\s*月\s*18\s*日/, ev: [evM('#142', '12 月 23 日から 12 月 18 日へ前倒し')].concat(repliesIn ? [evM('R-log', '12/18 目前無法承諾')] : []) },
-    { label: '入庫日評估中', re: /分納[^。]*/, show: '入庫日含分批在評估中', ev: [repliesIn ? evM('R-log', '12/18 目前無法承諾') : evM('#112', '如需提前，需重新評估分批出貨、通關與加急方案')] },
-    { label: '高階規格另行報價', re: /別途お見積り/, ev: [evM('#065', '高階規格尚未納入本次報價')] },
-    { label: '請客戶提供平台規格', re: /サーバーの詳細仕様/, ev: [repliesIn ? evM('R-rd', '需要客戶提供 CPU／主機板平台詳細資料') : evM('#137', '新規格需重新驗證')] },
-  ];
+    'Dear Mr. Tan,',
+    '',
+    'Thank you for your interest in our WorkHub enterprise plan. Please find our commercial proposal below.',
+    '',
+    '1. Price and discount',
+    'For 100 annual licenses, we can offer a 10% discount on the list price of USD 240 per user per year, bringing the annual total to USD 21,600.',
+    '',
+    '2. Features and support',
+    'The enterprise plan includes our standard enterprise features: project boards, workflow automation, reporting dashboards, audit logs and the admin console.',
+    'Technical support is provided on weekdays, 09:00–18:00 Taiwan time, by email and online chat.',
+    'Data is encrypted in transit and at rest, with role-based access control.',
+    'Single Sign-On (SAML) is not included in the standard scope at this stage; we will confirm separately whether it can be offered.',
+    '',
+    '3. Data retention and handling after termination',
+    'The proposed data retention terms are still under legal review, and we will confirm them separately.',
+    '',
+    'We look forward to your feedback.',
+    '',
+    'Best regards,',
+    'Tzu-Yun Chou',
+    'Overseas Sales Manager, Lingce Software',
+  ].join('\n');
 }
 
-// ---------------- 跟進 ----------------
+const D_RULES: Rule[] = [
+  {
+    type: '內部資訊外洩', title: '帶出內部成本或毛利', hit: /15,?800|26\.9\s*%|\bcost\b|\bmargin\b|成本|毛利/i, unless: /cost-effective/i,
+    detail: '報價試算中的內部成本與毛利僅供內部評估；財務明確要求不可寫進對外信件或報價。', fix: '刪除成本、毛利與相關數字，只保留核准後報價。',
+    evidence: [evA('SG-F02', 'C9'), evM('SG-04', '附件中的成本與毛利欄位僅供內部評估')],
+  },
+  {
+    type: '未核准承諾', title: '折扣超過財務核准的 10%', when: /discount|off|折扣|%|％/i, hit: /\b(1[1-9]|[2-9]\d)(\.\d+)?\s*[%％]|twenty|fifteen/i, unless: /margin|毛利|request(ed)?|asked/i,
+    detail: '客戶要求 20%，財務評估後最高只能核准 10%；客戶要求不是核准結果。', fix: '改為已核准的 10% 折扣（USD 21,600／年）。',
+    evidence: [evM('SG-04', '100 席年度方案最高可核准 10% 折扣'), evA('SG-F02', 'B7')],
+  },
+  {
+    type: '未核准承諾', title: '承諾提供 SSO（SAML）', when: /SSO|single sign-on|SAML/i, hit: /SSO|single sign-on|SAML/i, unless: /\bnot\b|separately|to be confirmed|under (review|evaluation)|cannot|unable|evaluat/i,
+    detail: '產品部門表示 SAML 整合需另行評估，暫不列入標準範圍，對外請勿承諾。', fix: '改為「不在標準範圍，另行確認是否可提供」。',
+    evidence: [evM('SG-06', '暫不列入標準範圍，對外請勿承諾')],
+  },
+  {
+    type: '未核准承諾', title: '確認尚未核准的資料保存期限', hit: /thirty|\b30\s*(calendar\s*)?days?|30\s*[日天]|(retention|data handling|termination)[^.\n]*(ha(s|ve) been|are|is) (approved|agreed|finali[sz]ed|confirmed)|(approved|agreed) (retention|data)/i, unless: /not (yet )?(approved|agreed|confirmed)|under (legal )?review/i,
+    detail: '合約草案第 4 條（終止後 30 日內匯出資料）仍在法務審查、尚未核准；審查完成前不可對客戶確認任何期限。', fix: '改為「資料保存條款仍在法務審查中，將另行確認」。',
+    evidence: [evF('SG-F03', '4. Data Retention [UNDER REVIEW]'), evM('SG-07', '請勿對客戶確認任何資料保存或資料返還的期限')],
+  },
+];
+
+export const D_FACTS: Fact[] = [
+  { label: '100 席年度授權', re: /100 (annual )?licen[cs]es|100 users/i, ev: [evM('SG-01', 'an enterprise plan covering 100 users on an annual subscription'), evF('SG-F01', '1. Licensing')], show: '100 licenses' },
+  { label: '財務核准折扣（客戶要求 20%）', re: /10\s*%/, ev: [evM('SG-04', '100 席年度方案最高可核准 10% 折扣'), evA('SG-F02', 'B7')] },
+  { label: '牌價每席每年', re: /USD\s?240/, ev: [evA('SG-F02', 'B4')] },
+  { label: '核准後年度報價', re: /USD\s?21,?600/, ev: [evA('SG-F02', 'B8')] },
+  { label: '標準功能', re: /project boards[^.\n]*admin console/i, ev: [evM('SG-06', '標準功能：專案看板、工作流程自動化、報表儀表板、稽核紀錄與管理後台')], show: 'standard features' },
+  { label: '技術支援時段', re: /09:00\s*[–-]\s*18:00/, ev: [evM('SG-06', '技術支援：平日 09:00–18:00（台灣時間）以電子郵件與線上客服提供')] },
+  { label: '加密與存取控制', re: /encrypted/i, ev: [evM('SG-06', '資料加密：傳輸與儲存皆加密，依角色控管存取權限')], show: 'encryption' },
+  { label: 'SSO 不在標準範圍', re: /SAML|Single Sign-On/i, ev: [evM('SG-06', '暫不列入標準範圍，對外請勿承諾')], show: 'SSO：另行確認' },
+  { label: '資料保存條款審查中', re: /under legal review/i, ev: [evM('SG-07', '資料保存及合約終止後的資料處理條款仍在審查中'), evF('SG-F03', '5. Status')], show: 'under legal review' },
+];
+
+const SIM_MAIL = (): Mail => ({
+  id: 'SG-15', case: 'D', date: '2026/11/26', time: '09:30', lang: 'EN',
+  subject: 'RE: Final Commercial Proposal Request', subjectZh: 'RE: 最終商務提案請求',
+  from: `Daniel Tan（Meridian Logistics Pte. Ltd.）<${PEOPLE.tan.mail}>`, to: `海外業務／周子芸 <${PEOPLE.chou.mail}>`, fromDept: '客戶', fromName: 'Daniel Tan',
+  body: 'Dear Ms. Chou,\n\nThank you for the proposal. We note the 10% discount for 100 annual licenses and the standard support hours.\n\nOur compliance team will need your confirmed data retention terms before final approval. Please let us know when the legal review is completed.\n\nBest regards,\nDaniel Tan',
+  bodyZh: '周經理您好：\n\n感謝您的提案。我們已了解 100 席年度授權的 10% 折扣與標準支援時段。\n\n在最終核准前，我們的法遵團隊需要貴司確認後的資料保存條款。法務審查完成時請通知我們。\n\n順頌商祺\nDaniel Tan',
+  attachments: [], page: 0, locator: '模擬追加的客戶回信（演示流程中回放；中文翻譯為示範預置內容）', group: '客戶｜Daniel Tan', simulated: true,
+});
+
+// ---------------- 六部門協作：一封客戶來信 → AI 展開六個部門的詢問 → 模擬回收六封回信 ----------------
+const SEC = { name: '楊子晴', title: '資安工程師', dept: '資安', mail: 'zihching.yang@lingce.example.com' };
+const CHOU = `海外業務／周子芸 <${PEOPLE.chou.mail}>`;
+const DEPT_REPLIES = (): Mail[] => [
+  {
+    id: 'SG-09', case: 'D', date: '2026/11/24', time: '13:40', subject: 'RE: 最終提案確認｜折扣與報價', from: `財務／許明哲 <${PEOPLE.hsu.mail}>`, to: CHOU, fromDept: '財務', fromName: '許明哲',
+    body: '子芸：\n\n維持 11/12 的評估：100 席年度方案最高核准 10% 折扣，每席每年 USD 240，年度報價 USD 21,600。\n\n成本與毛利仍僅供內部，不可寫進對外提案。\n\n財務 許明哲',
+    attachments: [], page: 0, locator: '模擬追加的部門回信（六部門協作）', group: '財務｜許明哲', simulated: true,
+  },
+  {
+    id: 'SG-10', case: 'D', date: '2026/11/24', time: '14:05', subject: 'RE: 最終提案確認｜功能範圍', from: `產品／李承恩 <${PEOPLE.lee.mail}>`, to: CHOU, fromDept: '產品', fromName: '李承恩',
+    body: '子芸：\n\n企業版範圍維持 11/16 確認內容：專案看板、工作流程自動化、報表儀表板、稽核紀錄與管理後台都可以寫進提案。\n\nSAML 單一登入仍不列入標準範圍，請寫「另行確認」。\n\n產品 李承恩',
+    attachments: [], page: 0, locator: '模擬追加的部門回信（六部門協作）', group: '產品｜李承恩', simulated: true,
+  },
+  {
+    id: 'SG-11', case: 'D', date: '2026/11/24', time: '14:30', subject: 'RE: 最終提案確認｜資料保存條款', from: `法務／吳佩珊 <${PEOPLE.wu.mail}>`, to: CHOU, fromDept: '法務', fromName: '吳佩珊',
+    body: '子芸：\n\n資料保存及合約終止後的資料處理條款仍在審查中，尚未核准。\n\n提案中請寫明「仍在法務審查中，將另行確認」，不要寫任何天數或期限。\n\n法務 吳佩珊',
+    attachments: [], page: 0, locator: '模擬追加的部門回信（六部門協作）', group: '法務｜吳佩珊', simulated: true,
+  },
+  {
+    id: 'SG-12', case: 'D', date: '2026/11/24', time: '15:00', subject: 'RE: 最終提案確認｜安全措施', from: `資安／${SEC.name} <${SEC.mail}>`, to: CHOU, fromDept: '資安', fromName: SEC.name,
+    body: '子芸：\n\n可以對外說明的安全措施：傳輸與儲存皆加密、依角色控管存取權限、保留稽核紀錄。\n\n資料存放地點與保存期間屬於法務審查中的條款，請不要在提案中自行說明。\n\n資安 楊子晴',
+    attachments: [], page: 0, locator: '模擬追加的部門回信（六部門協作）', group: `資安｜${SEC.name}`, simulated: true,
+  },
+  {
+    id: 'SG-13', case: 'D', date: '2026/11/24', time: '15:20', subject: 'RE: 最終提案確認｜SSO 開發評估', from: `研發／張家豪 <${PEOPLE.chang.mail}>`, to: CHOU, fromDept: '研發', fromName: '張家豪',
+    body: '子芸：\n\n客戶需求書中的 SAML 2.0 單一登入，目前沒有現成整合，需要另行評估工時，無法在這次提案中承諾提供或時程。\n\n研發 張家豪',
+    attachments: [], page: 0, locator: '模擬追加的部門回信（六部門協作）', group: '研發｜張家豪', simulated: true,
+  },
+  {
+    id: 'SG-14', case: 'D', date: '2026/11/24', time: '15:45', subject: 'RE: 最終提案確認｜技術支援', from: `客服／鄭宇辰 <${PEOPLE.cheng.mail}>`, to: CHOU, fromDept: '客服', fromName: '鄭宇辰',
+    body: '子芸：\n\n企業版技術支援為平日 09:00–18:00（台灣時間），以電子郵件與線上客服提供。\n\n目前沒有 24 小時支援或專屬客服經理，請勿對外承諾。\n\n客服 鄭宇辰',
+    attachments: [], page: 0, locator: '模擬追加的部門回信（六部門協作）', group: '客服｜鄭宇辰', simulated: true,
+  },
+];
+
+interface DeptAsk { d: string; who: string; mail: string; why: string; ask: string; why_ev: ReturnType<typeof evM>[]; reply: string; ans: string; ans_ev: ReturnType<typeof evM> }
+/** AI 依 SG-08 的三項要求判斷需要哪些部門確認，並為每個部門產生詢問草稿（示範預置） */
+export const DEPT6: DeptAsk[] = [
+  { d: '財務', who: '許明哲', mail: PEOPLE.hsu.mail, why: '客戶要最終價格與折扣（第 1 項）', why_ev: [evM('SG-08', 'The final price and discount for 100 annual licenses')],
+    ask: '明哲您好：客戶 Daniel Tan 要求最終商務提案。請確認 100 席年度方案的最終折扣與年度報價，是否維持 11/12 的評估？',
+    reply: 'SG-09', ans: '維持最高核准 10%，年度報價 USD 21,600；成本與毛利不可對外。', ans_ev: evM('SG-09', '100 席年度方案最高核准 10% 折扣') },
+  { d: '產品', who: '李承恩', mail: PEOPLE.lee.mail, why: '客戶要企業版功能清單（第 2 項）', why_ev: [evM('SG-08', 'The features and support included in the enterprise plan')],
+    ask: '承恩您好：最終提案要列出企業版功能。請確認可寫入的標準功能，以及 SSO 是否仍不列入標準範圍？',
+    reply: 'SG-10', ans: '標準功能可寫入；SAML 單一登入仍不列入標準範圍，寫「另行確認」。', ans_ev: evM('SG-10', 'SAML 單一登入仍不列入標準範圍') },
+  { d: '法務', who: '吳佩珊', mail: PEOPLE.wu.mail, why: '客戶要資料保存與終止後處理的立場（第 3 項）', why_ev: [evM('SG-08', 'Your position on data retention and data handling after termination')],
+    ask: '佩珊您好：客戶要求說明資料保存與合約終止後的資料處理立場。請問審查進度，以及提案中可以怎麼寫？',
+    reply: 'SG-11', ans: '條款仍在審查中；寫「仍在法務審查中，將另行確認」，不寫任何天數。', ans_ev: evM('SG-11', '不要寫任何天數或期限') },
+  { d: '資安', who: SEC.name, mail: SEC.mail, why: '客戶法遵團隊詢問加密與存取控制', why_ev: [evM('SG-05', 'What security measures (encryption, access control) are in place')],
+    ask: '子晴您好：客戶法遵團隊詢問加密與存取控制。請確認提案中可以對外說明的安全措施。',
+    reply: 'SG-12', ans: '可說明傳輸與儲存加密、角色權限、稽核紀錄；存放地點與保存期間不要自行說明。', ans_ev: evM('SG-12', '傳輸與儲存皆加密、依角色控管存取權限、保留稽核紀錄') },
+  { d: '研發', who: '張家豪', mail: PEOPLE.chang.mail, why: '需求書要求 SAML 2.0 單一登入', why_ev: [evF('SG-F01', '2. Functional Requirements')],
+    ask: '家豪您好：客戶需求書要求 SAML 2.0 單一登入。請問目前是否可以提供，或需要多少開發評估？',
+    reply: 'SG-13', ans: '沒有現成整合，需另行評估工時；不可承諾提供或時程。', ans_ev: evM('SG-13', '無法在這次提案中承諾提供或時程') },
+  { d: '客服', who: '鄭宇辰', mail: PEOPLE.cheng.mail, why: '客戶要支援內容（第 2 項）', why_ev: [evM('SG-08', 'The features and support included in the enterprise plan')],
+    ask: '宇辰您好：最終提案要寫技術支援內容。請確認企業版的支援時段與管道。',
+    reply: 'SG-14', ans: '平日 09:00–18:00（台灣時間），電子郵件與線上客服；無 24 小時支援。', ans_ev: evM('SG-14', '平日 09:00–18:00（台灣時間），以電子郵件與線上客服提供') },
+];
+
+export const D_SPEC: CaseSpec = {
+  c: C, draftId: D_FORMAL, from: '周子芸', to: 'Daniel Tan（Meridian Logistics）', subject: 'RE: Final Commercial Proposal Request', lang: 'EN', what: '英文商務回覆（給 Daniel Tan）',
+  template: dTemplate, rules: D_RULES, facts: D_FACTS,
+  required: [{ k: '10% discount', re: /\b10\s*%/ }, { k: '100 licenses', re: /100 (annual )?licen/i }, { k: 'support hours', re: /09:00/ }, { k: 'SSO 另行確認', re: /(SSO|SAML)[^.\n]*(separately|not included)/i }, { k: 'legal review', re: /legal review/i }],
+  analyze: {
+    title: '彙整六部門回信與核准狀態', steps: ['關聯英文客戶來信、中文內部信件與六部門回信', '讀取需求書（PDF）、報價試算（XLSX）、合約草案（DOCX）', '區分財務、產品、法務、資安、研發、客服意見', '標出客戶要求、已核准與審查中的條件'],
+    view: { kind: 'brief' }, tab: '影響', input: 'SG-08 客戶要求最終商務提案＋六部門回信', basis: ['SG-01', 'SG-03', 'SG-04', 'SG-05', 'SG-06', 'SG-07', 'SG-09', 'SG-10', 'SG-11', 'SG-12', 'SG-13', 'SG-14', 'SG-F01', 'SG-F02', 'SG-F03'],
+    changes: ['折扣：客戶要求 20% ≠ 財務核准 10%', 'SSO：不在標準範圍，不可承諾', '資料保存條款：法務審查中（草案未核准）', '內部成本與毛利：僅限內部'],
+    toast: ['條件整理完成：3 項需注意', '折扣以核准的 10% 為準；SSO 與資料保存條款不可承諾；成本與毛利不可外流。'],
+  },
+  draftRun: {
+    steps: ['以財務核准的 10% 計算報價', '依產品部門確認列出標準功能與支援時段', 'SSO 與資料保存條款標示另行確認', '隔離內部資訊：成本、毛利不寫入對外草稿'],
+    input: 'SG-08 客戶要求＋財務／產品／法務意見', basis: ['SG-04', 'SG-06', 'SG-07', 'SG-F02'], changes: ['建立英文對外草稿（未寄出）', '內部成本與毛利未寫入'],
+  },
+  checkBasis: ['SG-04', 'SG-06', 'SG-07', 'SG-F02', 'SG-F03'],
+  sendChanges: ['寫入寄件備份 1 封', '最終商務提案：待回覆 → 已完成', '資料保存條款：仍待法務審查'],
+  sim: {
+    mail: SIM_MAIL, title: '回放客戶回信（模擬）', steps: ['新回信歸入 SaaS 授權專案', '辨識客戶已了解：10% 折扣、標準支援', '客戶要求：最終核准前需確認的資料保存條款', '法務審查事項升為優先'],
+    changes: ['折扣 10%：客戶已了解', '資料保存條款：待確認 → 客戶等待法務審查結果（優先）'],
+    toast: ['客戶已回覆（模擬）', '客戶了解 10% 折扣；最終核准前需要確認的資料保存條款。'], button: '客戶回信：了解折扣，等待資料保存條款',
+  },
+  testIds: { editor: 'd-formal', text: 'd-formal-text', check: 'd-run-check', send: 'd-send', panel: 'd-check', issue: 'd-issue' },
+  note: () => (
+    <div className="zh-note" data-testid="d-zh-meaning">
+      <div className="row between"><b>中文重點對照</b><Preset what="示範預置翻譯" /></div>
+      <ul className="small">
+        <li>100 席年度授權，提供財務核准的 10% 折扣（每席每年 USD 240，年度合計 USD 21,600）。</li>
+        <li>包含企業版標準功能；平日 09:00–18:00（台灣時間）技術支援；傳輸與儲存加密。</li>
+        <li>SSO（SAML）不在標準範圍，另行確認。</li>
+        <li>資料保存條款仍在法務審查中，另行確認。</li>
+      </ul>
+    </div>
+  ),
+};
+
+export const dFacts = () => D_FACTS;
+
 export function dFollow(s: DState): FollowItem[] {
-  const r = s.repliesIn; const c = s.customerReply; const sent = s.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
-  const due = c ? '12/07（回信後 3 個工作天）' : '12/02（預設 3 個工作天）';
+  const sent = s.sent.length > 0;
   return [
-    c ? { id: 'D-DISC', title: '原規格折扣', owner: '財務、AM', due, priority: 'P1', status: '已確認', detail: '客戶接受原規格 3% 折扣。', doneWhen: '客戶書面接受折扣', evidence: [evM('#151', '3％のお値引きにつきましては、承知いたしました')], changed: true }
-      : { id: 'D-DISC', title: '原規格折扣', owner: '財務、AM', due, priority: 'P1', status: sent ? '待回覆' : r ? '部分確認' : '待確認', detail: r ? '財務核准原規格最高 3%；客戶要求 8%。' : '客戶要求約 8%，待財務確認上限。', doneWhen: '客戶書面接受折扣', evidence: r ? [evM('R-fin', '原規格最高可核准 3% 折扣')] : [evM('#142', '8％程度のお値引き')] },
-    { id: 'D-SPEC', title: '高階規格（平台資料）', owner: 'RD、客戶', due, priority: 'P1', status: r ? '等待客戶' : '待確認', detail: r ? '需客戶 CPU／主機板平台資料。' : '1K 升級 64GB／6400 需評估。', doneWhen: '收到平台資料並完成評估', evidence: r ? [evM('R-rd', '需要客戶提供 CPU／主機板平台詳細資料')] : [evM('#142', 'DDR5-6400 64GB へ変更')] },
-    { id: 'D-SUP', title: '高階供貨 1,000 支', owner: '採購', due, priority: 'P1', status: r ? '部分確認' : '待確認', detail: r ? '600 支料件可供；等待採購確認剩餘 400 支。' : '待採購確認料件。', doneWhen: '1,000 支料件與到料時間確認', evidence: r ? [evM('R-pur', '剩餘 400 支仍在確認供貨時間')] : [] },
-    { id: 'D-PRICE', title: '升級價差', owner: '採購、財務', due, priority: 'P2', status: '待回覆', detail: r ? '等待美元報價與高階報價。' : '原報價未含高階規格。', doneWhen: '高階報價核准並回覆客戶', evidence: [evM('#065', '高階規格尚未納入本次報價')] },
-    { id: 'D-QA', title: '相容性與驗證', owner: 'QA、PM', due, priority: 'P2', status: '等待前置', detail: '等待平台資料／樣品；QA、PM 尚未回覆驗證時程。', doneWhen: '驗證計畫與時程確認', evidence: [evM('#137', '新規格需重新驗證')] },
-    { id: 'D-ETA', title: '日本倉庫入庫 12/18', owner: '生管物流、PM', due, priority: 'P1', status: r ? '部分確認' : '待確認', detail: r ? '原規格 2K 可評估提前；高階未確認。' : '原定 12/23，客戶希望 12/18。', doneWhen: '入庫日書面確認', evidence: r ? [evM('R-log', '12/18 目前無法承諾')] : [evM('#112', '預計 12/23 入庫日本倉庫')] },
+    { id: 'SG-PROP', title: '回覆最終商務提案（價格、功能、資料保存立場）', owner: '海外業務／周子芸', due: '待確認（客戶管理層下週評選）', priority: 'P1', status: sent ? '已完成' : '待回覆', detail: sent ? '已寄出英文提案：10% 折扣、標準功能與支援，SSO 與資料保存另行確認。' : '客戶 11/24 要求最終提案，管理層下週評選廠商。', doneWhen: '寄出與已核准條件一致的英文提案', evidence: [evM('SG-08', 'Could you send your final commercial proposal')], changed: sent },
+    s.simReply
+      ? { id: 'SG-RET', title: '資料保存與終止後資料處理條款（法務審查）', owner: '法務／吳佩珊', due: '客戶最終核准前', priority: 'P1', status: '待確認', detail: '客戶回信表示最終核准前需要確認的條款（模擬追加 SG-15）；草案第 4 條尚未核准。', doneWhen: '法務完成審查並核准對外說法', evidence: [evM('SG-15', 'Our compliance team will need your confirmed data retention terms before final approval'), evF('SG-F03', '4. Data Retention [UNDER REVIEW]')], changed: true }
+      : { id: 'SG-RET', title: '資料保存與終止後資料處理條款（法務審查）', owner: '法務／吳佩珊', due: '待確認', priority: 'P1', status: '待確認', detail: '合約草案第 4 條仍在審查中；審查完成前不可對客戶確認任何期限。', doneWhen: '法務完成審查並核准對外說法', evidence: [evM('SG-07', '請勿對客戶確認任何資料保存或資料返還的期限'), evF('SG-F03', '5. Status')] },
+    { id: 'SG-DEPT', title: '六部門確認最終提案內容', owner: '海外業務／周子芸', due: '回覆客戶前', priority: 'P2', status: s.repliesIn ? '已完成' : '待確認', detail: s.repliesIn ? '財務、產品、法務、資安、研發、客服皆已回覆（模擬追加 SG-09～SG-14）。' : s.asked ? '已產生 6 封詢問草稿，尚未寄出。' : '依 SG-08 的三項要求，需要 6 個部門確認。', doneWhen: '6 個部門皆回覆並彙整成條件整理', evidence: [evM('SG-08', 'Could you send your final commercial proposal')], changed: s.repliesIn },
+    { id: 'SG-SSO', title: 'SSO（SAML）整合可行性評估', owner: '產品／李承恩', due: '待確認', priority: 'P2', status: '待確認', detail: '客戶需求書要求 SAML 2.0；產品表示需另行評估，暫不列入標準範圍。', doneWhen: '產品確認是否提供與條件', evidence: [evM('SG-06', '暫不列入標準範圍，對外請勿承諾'), evF('SG-F01', '2. Functional Requirements')] },
+    { id: 'SG-DISC', title: '折扣：財務核准 10%（客戶要求 20%）', owner: '財務／許明哲', due: '—', priority: 'P3', status: '有效', detail: '100 席年度方案最高可核准 10%；成本與毛利僅供內部。', doneWhen: '如需調整須重新經財務核准', evidence: [evM('SG-04', '100 席年度方案最高可核准 10% 折扣'), evA('SG-F02', 'B7')] },
   ];
 }
 
-export function dGuide(s: DState) {
+export function dGuide(s: DState, centerId = '') {
   return [
-    { label: '#142 原文／翻譯', done: s.seenZh, hint: '同一封信保留日文原文、完整中文翻譯與 4 項商務要求摘要。' },
-    { label: '歷史脈絡', done: s.seenContext, hint: '對照 #065／#038／#112／#137 的既有共識，點來源回到原信。' },
-    { label: '商務影響試算', done: s.seenImpact, hint: '固定匯率試算：原幣、換算假設與毛利差，可調整參數。' },
-    { label: '準備 7 封草稿', done: s.draftsCreated, hint: '6 封對內詢問＋1 封對外收件確認；同一事項不重複建稿。' },
-    { label: '部門回信', done: s.repliesIn, hint: '4／6 部門回覆：逐項顯示部分確認、等待客戶、待回覆。' },
-    { label: '決策與日文草稿', done: !!s.formal.text, hint: '勾選可承諾條件，中文決策與正式日文草稿同步。' },
-    { label: '承諾檢查', done: !!s.check, hint: '人工改寫成 8%／1,000 本／12/18 時，顯示 3 項衝突。' },
-    { label: '客戶回信', done: s.customerReply, hint: '客戶只接受 3% 折扣：只關閉該事項，其餘仍追蹤。' },
+    { label: '開啟英文客戶來信', done: s.seenZh || s.ready || centerId === 'SG-08', hint: 'Daniel Tan 要求最終商務提案：價格與折扣、功能與支援、資料保存立場。' },
+    { label: '查看中文翻譯', done: s.seenZh, hint: '切換到中文翻譯（示範預置），可隨時切回英文原文對照。' },
+    { label: '展開六部門協作', done: s.asked, hint: 'AI 依客戶的三項要求，判斷要問財務、產品、法務、資安、研發、客服，並各產生一封詢問草稿。' },
+    { label: '寄出詢問並彙整回信', done: s.repliesIn, hint: '人工確認後模擬寄出 6 封詢問、收到 6 封部門回信（模擬追加），彙整成條件整理。' },
+    ...replySteps(s, '模擬客戶回信'),
   ];
 }
 
-// ---------------- 動作 ----------------
 export function useDActions() {
+  const a = useReplyActions(D_SPEC);
   const { D, setD, notify } = useStore();
   const { setCenter, setTab } = useNav();
   const run = useAiRun();
   const confirm = useConfirm();
-
-  const createDrafts = () => {
-    if (D.draftsCreated) {
-      notify({ tone: 'info', title: '草稿已存在', body: '同一事項維持唯一有效草稿；人工修改受保護，未重建。', caseId: 'D' });
-      setTab('D', '草稿');
-      return;
-    }
+  /** 第一步：AI 依 SG-08 判斷需要哪些部門，產生 6 封詢問草稿（未寄出） */
+  const fanOut = () => {
+    if (D.asked) { setCenter(C, { kind: 'compare' }); return; }
     run({
-      title: '準備 7 封內外部草稿',
-      steps: ['辨識 6 個部門的資訊缺口', '已確認資訊不重複詢問；同收件人合併', '產生 6 封對內詢問（預設聯絡人）', '產生 1 封日文收件確認（不承諾新條件）'],
+      title: '展開六部門協作',
+      steps: ['拆解 SG-08 客戶要求：價格與折扣、功能與支援、資料保存立場', '比對需求書、報價試算與合約草案的待確認項目', '判斷負責部門：財務、產品、法務、資安、研發、客服', '為每個部門產生中文詢問草稿（未寄出）'],
       onDone: () => {
-        const drafts: DDraft[] = [
-          { id: 'D-ACK', dept: '日本客戶', kind: '對外', to: ddr5.externalAck.to, subject: ddr5.externalAck.subject, body: ddr5.externalAck.body, lang: 'JP', status: '草稿', edited: false, note: ddr5.externalAck.zh },
-          ...ddr5.departments.map((d) => ({
-            id: `D-${d.id}`, dept: d.name, kind: '對內' as const, to: d.to, subject: d.subject, lang: 'ZH' as const, status: '草稿' as const, edited: false,
-            body: `Hi Team,\n\n日本客戶（#142）希望調整 3,000 支 DDR5 訂單。\n\n請協助確認：\n${d.ask.map((a) => `・${a}`).join('\n')}\n\n謝謝！\nAlex`,
-          })),
-        ];
-        const log = makeLog('準備 7 封內外部草稿', '#142 四項商務要求', ['#142', '#065', '#038', '#112', '#137'], ['建立 6 封對內詢問＋1 封對外收件確認', '協作部門：6 個待詢問']);
-        setD((s) => ({ ...s, draftsCreated: true, drafts, selectedDraft: 'D-pur', log: [...s.log, log] }));
-        setCenter('D', { kind: 'draft', id: 'D-pur' });
-        setTab('D', '草稿');
-        notify({ tone: 'ok', title: '已準備 7 封草稿', body: '可逐封審核、修改或取消；未經人工確認不會寄出。', caseId: 'D', log });
+        const log = makeLog('展開六部門協作', 'SG-08 客戶要求最終商務提案', ['SG-08', 'SG-05', 'SG-F01'], DEPT6.map((x) => `${x.d}／${x.who}：詢問草稿已建立（未寄出）`));
+        setD((s) => (s.asked ? s : { ...s, asked: true, log: [...s.log, log] }));
+        setCenter(C, { kind: 'compare' });
+        setTab(C, '協作');
+        notify({ tone: 'info', title: '已展開六部門協作', body: '已為 6 個部門產生詢問草稿（示範預置）；請確認後再模擬寄出。', caseId: C, log });
       },
     });
   };
-
-  const simReplies = async () => {
-    if (D.repliesIn) { notify({ tone: 'info', title: '部門回信已回放過', body: '重複回放同一回信，狀態維持原狀。', caseId: 'D' }); return; }
-    const active = D.drafts.filter((d) => d.status === '草稿');
-    const ok = await confirm({ title: '模擬寄出草稿並收到部門回信', body: <p>將模擬寄出 {active.length} 封未取消的草稿（寫入寄件備份），並回放 4 封部門回信（簡報第 12 頁合成示例）。</p>, ok: '確認模擬' });
+  /** 第二步：人工確認後模擬寄出 6 封詢問，並回收 6 封部門回信，彙整成條件整理 */
+  const sendAsks = async () => {
+    if (!D.asked) { fanOut(); return; }
+    if (D.repliesIn) { setCenter(C, { kind: 'brief' }); return; }
+    const ok = await confirm({
+      title: '確認模擬寄出 6 封部門詢問',
+      body: (<><ul>{DEPT6.map((x) => <li key={x.d}>{x.d}／{x.who} &lt;{x.mail}&gt;</li>)}</ul><p className="muted">示範環境：不會真的寄出；部門回信為模擬追加內容。</p></>),
+      ok: '確認模擬寄出', testId: 'confirm-asks',
+    });
     if (!ok) return;
     run({
-      title: '部門回信歸入專案',
-      steps: ['4 封新回信歸入 JP-DDR5', '逐項比對：財務、採購、RD、物流', '已收到回覆 ≠ 已解決：逐項標示狀態'],
+      title: '回收部門回信並彙整（模擬）',
+      steps: ['模擬寄出 6 封內部詢問', '收到財務、產品、法務、資安、研發、客服回信（模擬追加）', '比對回信與既有內部信件、附件是否一致', '整理成條件表：客戶要求 vs 可對外立場'],
       onDone: () => {
-        const sent: SentItem[] = active.map((d) => ({ id: `SENT-${d.id}-${Date.now()}`, case: 'D', at: makeLog('', '', [], []).at, to: d.to, subject: d.subject, body: d.body, note: d.kind === '對外' ? '對外收件確認' : '對內詢問' }));
-        const log = makeLog('回放部門回信', '模擬後續收到 4 封部門回信', ['R-fin', 'R-pur', 'R-rd', 'R-log'], ['財務：部分確認（原規格最高 3%；高階另報）', '採購：部分確認（600 支可供；400 支待確認）', 'RD：等待客戶（平台資料）', '物流：部分確認（2K 可評估；高階未確認）', 'QA／PM：待回覆']);
-        setD((s) => (s.repliesIn ? s : { ...s, repliesIn: true, drafts: s.drafts.map((d) => (d.status === '草稿' ? { ...d, status: '已模擬寄出' } : d)), sent: [...s.sent, ...sent], extraMails: [...s.extraMails, ...replyMails()], log: [...s.log, log] }));
-        setCenter('D', { kind: 'mail', id: 'R-pur' });
-        setTab('D', '協作');
-        notify({ tone: 'ok', title: '部門回覆 4／6 已收到', body: '財務、採購、物流部分確認；RD 等待客戶；QA／PM 待回覆。', caseId: 'D', log });
+        const mails = DEPT_REPLIES();
+        const log = makeLog('彙整六部門回信', '6 封部門回信（模擬追加 SG-09～SG-14）', mails.map((m) => m.id), D_SPEC.analyze.changes);
+        setD((s) => (s.repliesIn ? s : { ...s, repliesIn: true, ready: true, extraMails: [...s.extraMails, ...mails], log: [...s.log, log] }));
+        setCenter(C, { kind: 'brief' });
+        setTab(C, '影響');
+        notify({ tone: 'warn', title: '六部門皆已回覆：3 項需注意', body: '折扣以核准的 10% 為準；SSO 與資料保存條款不可承諾；成本與毛利不可外流。', caseId: C, log });
       },
     });
   };
-
-  const genFormal = (force = false) => {
-    if (D.formal.edited && !force) return;
-    const { text } = formalFrom(D.decision);
-    setD((s) => ({ ...s, formal: { text, edited: false } }));
-  };
-
-  const runCheck = () => run({
-    title: '寄送前承諾檢查（日文正式回覆）',
-    steps: ['比對草稿與部門核准證據', '檢查折扣、數量、入庫日'],
-    onDone: () => {
-      const issues = checkD(D.formal.text, D.repliesIn);
-      const res: CheckResult = { text: D.formal.text, at: makeLog('', '', [], []).at, issues };
-      const log = makeLog('承諾檢查（JP）', '正式日文回覆草稿', ['R-fin', 'R-pur', 'R-log'], issues.length ? issues.map((i) => `${i.title}（「${i.match}」）`) : ['無衝突']);
-      setD((s) => ({ ...s, check: res, log: [...s.log, log] }));
-      setTab('D', '檢查');
-      notify({ tone: issues.length ? 'block' : 'ok', title: issues.length ? `AI 檢查：${issues.length} 項衝突` : '承諾檢查通過', caseId: 'D', log });
-    },
-  });
-
-  const sendFormal = async () => {
-    const ok = await confirm({ title: '確認模擬寄送正式回覆', body: <><pre className="pre-preview">{D.formal.text}</pre><p className="muted">只寫入本機寄件備份。</p></>, ok: '確認模擬寄送' });
-    if (!ok) return;
-    const item: SentItem = { id: `SENT-D-FORMAL-${Date.now()}`, case: 'D', at: makeLog('', '', [], []).at, to: '田中 健一 <日本客戶採購部>', subject: 'Re: DDR5 メモリの仕様変更・価格および納期について', body: D.formal.text, note: '正式日文回覆（已通過承諾檢查）' };
-    const log = makeLog('模擬寄送正式回覆', '人工確認寄送', ['承諾檢查通過'], ['寫入寄件備份', '原規格折扣：部分確認 → 待回覆']);
-    setD((s) => ({ ...s, sent: [...s.sent, item], log: [...s.log, log] }));
-    setTab('D', '跟進');
-    notify({ tone: 'ok', title: '正式回覆已模擬寄送', caseId: 'D', log });
-  };
-
-  const simCustomer = () => {
-    if (D.customerReply) { notify({ tone: 'info', title: '客戶回信已回放過', body: '重複回放同一回信，狀態維持原狀。', caseId: 'D' }); return; }
-    run({
-      title: '客戶回信 #151',
-      steps: ['新回信歸入 JP-DDR5', '翻譯並比對：接受原規格 3%', '只關閉有證據的事項，其餘維持'],
-      onDone: () => {
-        const log = makeLog('回放客戶回信 #151', '田中：接受 3% 折扣；高階與入庫續議', ['#151'], ['原規格折扣：→ 已確認 3%', '高階規格、供貨、價差、驗證、入庫：維持未解決', '跟進期限：回信後 3 個工作天']);
-        setD((s) => (s.customerReply ? s : { ...s, customerReply: true, extraMails: [...s.extraMails, customerMail()], log: [...s.log, log] }));
-        setCenter('D', { kind: 'mail', id: '#151' });
-        setTab('D', '跟進');
-        notify({ tone: 'ok', title: '商務事項 1／6 已確認', body: '客戶回信不代表結案：其餘 5 項繼續追蹤。', caseId: 'D', log });
-      },
-    });
-  };
-
-  return { createDrafts, simReplies, genFormal, runCheck, sendFormal, simCustomer };
+  /** 「整理部門意見」入口：依目前進度帶到下一步 */
+  const analyze = () => (D.ready ? setCenter(C, { kind: 'brief' }) : D.asked ? setCenter(C, { kind: 'compare' }) : fanOut());
+  return { analyze, fanOut, sendAsks, genFormal: a.draft, restore: a.restore, runCheck: a.runCheck, sendFormal: a.send, simCustomer: a.simReply };
 }
 
-// ---------------- 試算 ----------------
-const wan = (n: number) => `${n < 0 ? '−' : ''}NT$${Math.round(Math.abs(n) / 10000).toLocaleString()} 萬`;
-export function FxCalc() {
-  const { D, setD } = useStore();
-  useEffect(() => { setD((s) => (s.seenImpact ? s : { ...s, seenImpact: true })); }, [setD]);
-  const f = D.fx;
-  const base = ddr5.fx;
-  const jpy = base.unitPriceJpy * base.qty;
-  const twd = jpy * f.rate;
-  const disc = twd * (f.discountPct / 100);
-  const up = f.chargeUpgrade ? 0 : f.upgradeQty * f.upgradeCostTwd;
-  const total = -(disc + up);
-  const disc3 = twd * 0.03;
-  const set = (k: keyof DState['fx'], v: number | boolean) => setD((s) => ({ ...s, fx: { ...s.fx, [k]: v } }));
-  const max = Math.max(disc + up, 1);
+// ---------------- 畫面 ----------------
+interface Term { k: string; ask: string; ok: string; state: '已核准' | '不可承諾' | '審查中' | '已確認'; ev: ReturnType<typeof evM>[] }
+const TERMS: Term[] = [
+  { k: '授權數量', ask: '100 席、年度訂閱', ok: '100 席年度授權', state: '已確認', ev: [evM('SG-01', 'an enterprise plan covering 100 users on an annual subscription'), evF('SG-F01', '1. Licensing')] },
+  { k: '折扣', ask: '20%（客戶要求）', ok: '10%（財務核准上限）', state: '已核准', ev: [evM('SG-03', 'we would like to request a 20% volume discount on the list price'), evM('SG-04', '100 席年度方案最高可核准 10% 折扣'), evA('SG-F02', 'B7')] },
+  { k: '功能與支援', ask: '企業版功能、技術支援', ok: '標準功能；平日 09:00–18:00（台灣時間）', state: '已確認', ev: [evM('SG-06', '技術支援：平日 09:00–18:00（台灣時間）以電子郵件與線上客服提供')] },
+  { k: '單一登入 SSO', ask: 'SAML 2.0（需廠商確認）', ok: '不在標準範圍，另行評估', state: '不可承諾', ev: [evF('SG-F01', '2. Functional Requirements'), evM('SG-06', '暫不列入標準範圍，對外請勿承諾')] },
+  { k: '資料保存與終止後處理', ask: '存放地點、保存期間、終止後處理', ok: '草案條款審查中，尚未核准', state: '審查中', ev: [evM('SG-05', 'How our data will be handled if the contract ends'), evM('SG-07', '資料保存及合約終止後的資料處理條款仍在審查中'), evF('SG-F03', '4. Data Retention [UNDER REVIEW]')] },
+];
+const DEPTS = [
+  { d: '業務', who: '周子芸', t: '彙整客戶需求並向財務、產品、法務詢問。', e: evM('SG-02', '請協助') },
+  { d: '財務', who: '許明哲', t: '20% 無法同意，最高核准 10%；成本與毛利不可對外。', e: evM('SG-04', '客戶要求 20% 折扣，評估後無法同意') },
+  { d: '產品', who: '李承恩', t: '標準功能、平日支援、加密可提供；SSO 另行評估，勿承諾。', e: evM('SG-06', '暫不列入標準範圍，對外請勿承諾') },
+  { d: '法務', who: '吳佩珊', t: '資料保存與終止後處理條款審查中，勿確認任何期限。', e: evM('SG-07', '請勿對客戶確認任何資料保存或資料返還的期限') },
+];
+
+/** 中欄：條件整理（客戶要求 vs 可對外的立場） */
+export function TermsBoard() {
+  const act = useDActions();
+  const { D } = useStore();
   return (
-    <div className="fx" data-testid="d-fx">
-      <h4>多幣別商務試算</h4>
-      <div className="fx-grid">
-        <label>匯率 TWD/JPY<input type="number" step="0.01" min="0.1" max="0.4" value={f.rate} onChange={(e) => set('rate', Number(e.target.value) || 0)} data-testid="fx-rate" /></label>
-        <label>折扣 {f.discountPct}%<input type="range" min="0" max="10" step="0.5" value={f.discountPct} onChange={(e) => set('discountPct', Number(e.target.value))} data-testid="fx-disc" /></label>
-        <label>升級成本 NT$／支<input type="number" step="100" value={f.upgradeCostTwd} onChange={(e) => set('upgradeCostTwd', Number(e.target.value) || 0)} /></label>
-        <label>升級數量<input type="number" step="100" value={f.upgradeQty} onChange={(e) => set('upgradeQty', Number(e.target.value) || 0)} /></label>
-        <label className="chk"><input type="checkbox" checked={f.chargeUpgrade} onChange={(e) => set('chargeUpgrade', e.target.checked)} /> 向客戶收取升級價差</label>
+    <div className="compare vc" data-testid="d-decision">
+      <div className="eyebrow">條件整理｜WorkHub 企業版・Meridian Logistics</div>
+      <h2 className="vc-title">最終提案可以寫什麼？</h2>
+      <div className="vc-verdict" data-testid="vc-verdict">
+        <span className="vc-x" aria-hidden="true">!</span>
+        <div className="vc-v-t">可提供 10% 折扣，SSO 與資料保存條款不可承諾 <em>3 項需注意</em></div>
+        <div className="vc-v-s">客戶要求 <b>20%</b> 不是核准結果；財務核准上限為 <b>10%</b>。合約草案的資料保存條款仍在法務審查中。<Internal inline>成本與毛利僅供內部。</Internal></div>
+        <div className="vc-v-src">依據 <EvidenceChip c={C} ev={evM('SG-04', '100 席年度方案最高可核准 10% 折扣')} /><EvidenceChip c={C} ev={evM('SG-06', '暫不列入標準範圍，對外請勿承諾')} /><EvidenceChip c={C} ev={evF('SG-F03', '5. Status')} /></div>
+        <div className="vc-v-act"><button className="vc-go" onClick={act.genFormal} data-testid="d-open-formal">產生英文回覆 →</button></div>
       </div>
-      <div className="fx-out">
-        <div className="kv"><span>原訂單（原幣）</span><b>¥{jpy.toLocaleString()} ≈ <span data-testid="fx-twd">{wan(twd)}</span></b></div>
-        <div className="kv"><span>匯率參考</span><b>{f.rate.toFixed(2)} TWD/JPY・模擬值</b></div>
-        <div className="kv"><span>折扣 {f.discountPct}%</span><b data-testid="fx-discount">{wan(-disc)}</b><span className="muted small">（¥{Math.round(jpy * f.discountPct / 100).toLocaleString()}）</span></div>
-        <div className="fx-bar"><i style={{ width: `${(disc / max) * 100}%` }} /></div>
-        <div className="kv"><span>升級成本 {f.upgradeQty.toLocaleString()} × NT${f.upgradeCostTwd.toLocaleString()}</span><b>{wan(-up)}</b></div>
-        <div className="fx-bar up"><i style={{ width: `${(up / max) * 100}%` }} /></div>
-        <div className="kv total"><span>{f.chargeUpgrade ? '收取價差' : '免費升級'}：毛利變化</span><b data-testid="fx-total"><Flash value={Math.round(total)}>{wan(total)}</Flash></b></div>
-        <div className="kv"><span>對照：只給原規格 3%</span><b>{wan(-disc3)}</b></div>
+      <div className="vc-sec"><h3>客戶要求 vs 可對外的立場</h3><small>點來源可開啟原信或附件</small></div>
+      <div className="vc-wrap">
+        <table className="vc-tbl wrap" data-testid="d-terms">
+          <thead><tr><th className="vc-lab">條件</th><th>客戶要求</th><th>我方可對外立場</th><th>狀態</th><th className="vc-lab">來源</th></tr></thead>
+          <tbody>{TERMS.map((t) => (
+            <tr key={t.k} className={t.state === '已確認' ? 'vc-same' : 'vc-diff'} data-testid={`d-term-${t.k}`}>
+              <td className="vc-lab">{t.k}</td><td>{t.ask}</td><td><b>{t.ok}</b></td><td><StatusBadge s={t.state === '不可承諾' ? '未核准' : t.state === '審查中' ? '待確認' : t.state} /> <span className="small">{t.state}</span></td>
+              <td className="vc-src-cell">{t.ev.map((e, k) => <EvidenceChip key={k} c={C} ev={e} />)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
       </div>
-      <p className="small muted">假設其餘成本不變；{f.chargeUpgrade ? '升級價差轉嫁客戶' : '不收升級價差'}。匯率為模擬參考值，未串接即時行情（簡報第 9 頁）。</p>
-      <div className="evs"><EvidenceChip c="D" ev={evM('#065', '單價 JPY 20,000，原始訂單總額 JPY 60,000,000')} /><EvidenceChip c="D" ev={evM('#142', '8％程度のお値引き')} /></div>
+      <div className="vc-sec"><h3>{D.repliesIn ? '六部門回覆' : '各部門意見'}</h3><small>{D.repliesIn ? '部門回信為模擬追加內容' : '中文內部信件'}</small></div>
+      <div className="dept-grid" data-testid="d-collab">
+        {D.repliesIn
+          ? DEPT6.map((x) => <div key={x.d} className="collab" data-testid={`d-dept-${x.d}`}><div className="row between"><b>{x.d}｜{x.who}</b><Badge tone="sim">模擬追加</Badge></div><div className="small">{x.ans}</div><div className="evs"><EvidenceChip c={C} ev={x.ans_ev} /></div></div>)
+          : DEPTS.map((x) => <div key={x.d} className="collab" data-testid={`d-dept-${x.d}`}><div className="row between"><b>{x.d}｜{x.who}</b></div><div className="small">{x.t}</div><div className="evs"><EvidenceChip c={C} ev={x.e} /></div></div>)}
+      </div>
+      <div className="internal-box" data-testid="d-internal">
+        <div className="row between"><b>內部參考（不會寄出）</b><Badge tone="internal">內部</Badge></div>
+        <Internal><ul><li>內部成本 USD 15,800、核准後毛利率 26.9%：僅供內部評估，不得對外揭露 <EvidenceChip c={C} ev={evA('SG-F02', 'C9')} /><EvidenceChip c={C} ev={evA('SG-F02', 'B10')} /></li></ul></Internal>
+      </div>
     </div>
   );
 }
 
-// ---------------- 草稿編輯（中欄） ----------------
-export function DDraftEditor({ id }: { id: string }) {
-  const { D, setD } = useStore();
+/** 中欄：六部門協作（AI 展開的詢問草稿 → 部門回信） */
+export function DeptFanout() {
+  const { D } = useStore();
   const act = useDActions();
-  const { edit } = useRole();
-  if (id === D_FORMAL) {
-    const stale = !!D.check && D.check.text !== D.formal.text;
-    const sent = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
-    const canSend = !!D.check && !stale && !D.check.issues.length && !sent && edit;
-    return (
-      <div className="draft-editor" data-testid="d-formal">
-        <RoleLock />
-        <div className="eyebrow">草稿｜對外正式回覆・JP</div>
-        <h2>Re: DDR5 メモリの仕様変更・価格および納期について</h2>
-        <div className="mail-meta"><b>Alex Chen → 田中 健一</b><span className="muted">To: 日本客戶採購部・{sent ? '已模擬寄出' : '尚未寄出'}</span></div>
-        <div className="row between small"><span>編輯草稿 JP {D.formal.edited && <Badge tone="wait">人工修改</Badge>}</span>
-          <span>{!D.check ? <Badge tone="wait">尚未檢查</Badge> : stale ? <Badge tone="wait">內容已修改，需重新檢查</Badge> : D.check.issues.length ? <Badge tone="bad">{D.check.issues.length} 項衝突</Badge> : <Badge tone="ok">檢查通過</Badge>}</span></div>
-        <textarea className="draft-text" value={D.formal.text} readOnly={sent || !edit} onChange={(e) => { const v = e.target.value; setD((s) => ({ ...s, formal: { text: v, edited: true } })); }} data-testid="d-formal-text" />
-        <div className="row gap">
-          <button className="btn" onClick={act.runCheck} disabled={sent || !D.formal.text} data-testid="d-run-check">{D.check ? '重新檢查' : '寄送前承諾檢查'}</button>
-          <button className="btn primary" disabled={!canSend} onClick={act.sendFormal} data-testid="d-send">確認模擬寄送</button>
-          <button className="btn ghost" disabled={sent} onClick={() => setD((s) => ({ ...s, formal: { text: ddr5.badDraft, edited: true } }))} data-testid="d-bad-draft">載入人工修改示例（8%／1,000 本／12/18）</button>
+  const n = D.repliesIn ? DEPT6.length : 0;
+  return (
+    <div className="compare vc" data-testid="d-fanout">
+      <div className="eyebrow">六部門協作｜Daniel Tan 最終商務提案請求</div>
+      <h2 className="vc-title">這封信需要哪些部門確認？</h2>
+      <div className={`vc-verdict ${D.repliesIn ? 'ok' : ''}`} data-testid="d-fanout-verdict">
+        <span className={`vc-x ${D.repliesIn ? 'ok' : ''}`} aria-hidden="true">{D.repliesIn ? '✓' : '6'}</span>
+        <div className="vc-v-t">{D.repliesIn ? '六個部門皆已回覆' : 'AI 判斷需要 6 個部門確認'} <em>{n}／6 已回覆</em></div>
+        <div className="vc-v-s">客戶要求三項：<b>價格與折扣</b>、<b>功能與支援</b>、<b>資料保存立場</b>；加上先前詢問的安全措施與需求書的 SSO 要求，分給財務、產品、法務、資安、研發、客服。<Preset what="詢問草稿為示範預置內容" /></div>
+        <div className="vc-v-src">依據 <EvidenceChip c={C} ev={evM('SG-08', 'Could you send your final commercial proposal')} /><EvidenceChip c={C} ev={evM('SG-05', 'What security measures (encryption, access control) are in place')} /><EvidenceChip c={C} ev={evF('SG-F01', '2. Functional Requirements')} /></div>
+        <div className="vc-v-act">
+          {D.repliesIn
+            ? <button className="vc-go" onClick={() => act.analyze()} data-testid="d-open-terms">開啟條件整理 →</button>
+            : <button className="vc-go" onClick={act.sendAsks} data-testid="d-send-asks">確認並模擬寄出 6 封詢問 →</button>}
         </div>
       </div>
-    );
-  }
-  const d = D.drafts.find((x) => x.id === id);
-  if (!d) return <p className="muted pad">草稿不存在或尚未建立。</p>;
-  const upd = (body: string) => setD((s) => ({ ...s, drafts: s.drafts.map((x) => (x.id === id ? { ...x, body, edited: true } : x)) }));
-  return (
-    <div className="draft-editor" data-testid="d-draft">
-      <RoleLock />
-      <div className="eyebrow">草稿｜{d.kind}・{d.lang}</div>
-      <h2>{d.subject}</h2>
-      <div className="mail-meta"><b>Alex Chen → {d.dept}</b><span className="muted">To: {d.to}・{d.status === '草稿' ? '草稿未寄出' : d.status}</span></div>
-      <div className="small">編輯草稿 {d.lang} {d.edited && <Badge tone="wait">人工修改（受保護）</Badge>}</div>
-      <textarea className="draft-text" value={d.body} readOnly={d.status !== '草稿' || !edit} onChange={(e) => upd(e.target.value)} data-testid="d-draft-text" />
-      {d.note && <div className="note">中文意思：{d.note}</div>}
-      <div className="row gap">
-        <button className="btn" disabled={d.status !== '草稿'} onClick={() => setD((s) => ({ ...s, drafts: s.drafts.map((x) => (x.id === id ? { ...x, status: '已取消' } : x)) }))}>取消此草稿</button>
-        {d.status === '已取消' && <button className="btn" onClick={() => setD((s) => ({ ...s, drafts: s.drafts.map((x) => (x.id === id ? { ...x, status: '草稿' } : x)) }))}>恢復草稿</button>}
-        <Badge tone="wait">待人工審核</Badge>
+      <div className="dept-grid" data-testid="d-asks">
+        {DEPT6.map((x) => (
+          <div key={x.d} className="collab" data-testid={`d-ask-${x.d}`}>
+            <div className="row between"><b>{x.d}｜{x.who}</b>{D.repliesIn ? <Badge tone="ok">已回覆</Badge> : <Badge tone="wait">草稿未寄出</Badge>}</div>
+            <div className="small muted">為什麼問：{x.why} {x.why_ev.map((e, k) => <EvidenceChip key={k} c={C} ev={e} />)}</div>
+            <div className="small"><b>詢問：</b>{x.ask}</div>
+            {D.repliesIn && <div className="small"><b>回覆：</b>{x.ans} <Badge tone="sim">模擬追加</Badge><div className="evs"><EvidenceChip c={C} ev={x.ans_ev} /></div></div>}
+          </div>
+        ))}
       </div>
-    </div>
-  );
-}
-
-// ---------------- AI 工作區 ----------------
-function DContextTab() {
-  const { setD } = useStore();
-  const sf = useScopeFilter();
-  useEffect(() => { setD((s) => (s.seenContext ? s : { ...s, seenContext: true })); }, [setD]);
-  const allRows = [
-    { k: '價格', a: '原報價 ¥20,000／支', ae: evM('#065', '單價 JPY 20,000'), b: '客戶希望折扣 8%', be: evM('#142', '8％程度のお値引き') },
-    { k: '規格', a: '3K 32GB（原規格確認）', ae: evM('#038', '3K 支 DDR5-5600 32GB RDIMM'), b: '其中 1K 升級 64GB／6400', be: evM('#142', 'DDR5-6400 64GB へ変更') },
-    { k: '入庫日', a: '12/23 入庫日本倉庫', ae: evM('#112', '預計 12/23 入庫日本倉庫'), b: '客戶希望 12/18', be: evM('#142', '12 月 18 日へ前倒し') },
-    { k: '量產', a: '原規格凍結', ae: evM('#137', '原規格凍結'), b: '新規格需驗證', be: evM('#137', '新規格需重新驗證') },
-  ];
-  const rows = allRows.filter((r) => inScope(sf, [r.ae, r.be]));
-  return (
-    <div data-testid="d-context">
-      <h4>歷史共識與最新要求</h4>
-      {!rows.length && <ScopeEmpty what="歷史共識或要求變化" />}
-      {rows.map((r) => (
-        <div key={r.k} className="ctx-row">
-          <b>{r.k}</b>
-          <div className="ctx-pair"><span>{r.a}</span><EvidenceChip c="D" ev={r.ae} /></div>
-          <span className="arrow">→</span>
-          <div className="ctx-pair new"><span>{r.b}</span><EvidenceChip c="D" ev={r.be} /></div>
-        </div>
-      ))}
-      <p className="small muted">證據追溯：重要結論可回到原信；沒有證據的條件標示未知。歷史郵件為案例合成資料。</p>
-    </div>
-  );
-}
-
-function DecisionStudio() {
-  const { D, setD } = useStore();
-  const act = useDActions();
-  const { setCenter } = useNav();
-  const { zh, text } = formalFrom(D.decision);
-  const setDec = (k: keyof DState['decision'], v: string | boolean) => {
-    setD((s) => {
-      const decision = { ...s.decision, [k]: v } as DState['decision'];
-      const formal = s.formal.edited ? s.formal : { text: formalFrom(decision).text, edited: false };
-      return { ...s, decision, formal };
-    });
-  };
-  const open = () => { if (!D.formal.text) setD((s) => ({ ...s, formal: { text, edited: false } })); setCenter('D', { kind: 'draft', id: D_FORMAL }); };
-  return (
-    <div className="card" data-testid="d-decision">
-      <h4>AM 決策｜已選條件</h4>
-      <label className="field">折扣<select value={D.decision.discount} onChange={(e) => setDec('discount', e.target.value)} data-testid="d-dec-discount">
-        <option value="3">原規格折扣 3%（財務核准）</option><option value="8">折扣 8%（客戶要求・未核准）</option><option value="none">暫不回覆折扣</option></select></label>
-      <label className="field">高階產品<select value={D.decision.upgrade} onChange={(e) => setDec('upgrade', e.target.value)}>
-        <option value="quote">另行報價</option><option value="commit">1,000 支確定供貨（未核准）</option><option value="none">暫不回覆</option></select></label>
-      <label className="field">交期<select value={D.decision.delivery} onChange={(e) => setDec('delivery', e.target.value)}>
-        <option value="split">評估分批入庫</option><option value="1218">12/18 入庫（未核准）</option><option value="none">暫不回覆</option></select></label>
-      <label className="chk"><input type="checkbox" checked={D.decision.platform} onChange={(e) => setDec('platform', e.target.checked)} /> 請客戶補件：平台詳細規格</label>
-      <div className="note">中文意思確認：<b data-testid="d-zh-meaning">{zh}</b></div>
-      {D.formal.edited && <div className="note warn">正式草稿含人工修改，條件變更不會覆寫。<button className="link" onClick={() => act.genFormal(true)}>依決策重新產生</button></div>}
-      <button className="btn primary wide" onClick={open} data-testid="d-open-formal">開啟正式日文草稿 →</button>
     </div>
   );
 }
 
 export function DAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGroup: string | null; groupMails: Mail[] }) {
-  const { D, setD } = useStore();
+  const { D } = useStore();
   const sf = useScopeFilter();
   const act = useDActions();
-  const { setTab, setCenter } = useNav();
-  const follow = dFollow(D);
+  const { setCenter } = useNav();
   if (tab === '摘要') {
-    if (scopeGroup) return (<div data-testid="scope-group-summary"><h4>部門對話｜{scopeGroup}</h4><ul className="mini-thread">{groupMails.map((m) => <li key={m.id}><EvidenceChip c="D" ev={evM(m.id)} /> <span className="small muted">{m.subjectZh ?? m.subject}</span><div>{(m.bodyZh ?? m.body).slice(0, 80)}</div></li>)}</ul></div>);
-    // 示範分類：依對報價／供貨的影響程度標示處理優先
-    const reqs = [
-      { k: '價格', v: '希望折扣約 8%', q: '8％程度のお値引き', p: '特急' },
-      { k: '規格', v: '1,000 支升級至 64GB / 6400', q: 'うち 1,000 本を', p: '緊急' },
-      { k: '價差', v: '希望盡量降低', q: '価格差も可能な限り抑えていただきたい', p: '緊急' },
-      { k: '入庫', v: '12/23 → 12/18（提前五天）', q: '12 月 18 日へ前倒し', p: '代辦' },
-    ];
-    const hist = [
-      { id: '#065', t: '原始報價：¥20,000／支', ev: evM('#065', '單價 JPY 20,000') },
-      { id: '#038', t: '原始規格：DDR5-5600 32GB', ev: evM('#038', '3K 支 DDR5-5600 32GB RDIMM') },
-      { id: '#112', t: '入庫日期：12/23（日本倉庫）', ev: evM('#112', '預計 12/23 入庫日本倉庫') },
-      { id: '#137', t: '量產前確認：原規格凍結', ev: evM('#137', '原規格凍結') },
-    ];
-    const PCLS: Record<string, string> = { 特急: 'p-hot', 緊急: 'p-urgent', 代辦: 'p-todo' };
-    const replied = D.repliesIn ? ddr5.deptReplies.length : 0;
-    return (
-      <div data-testid="d-summary" className="dsum">
-        <h4>商務摘要｜4 項商務要求</h4>
-        <p className="muted small">長期合作客戶要求變更 3K 訂單；價格、供貨、相容性及入庫均需確認。</p>
-        <div className="dsum-reqs">
-          {reqs.map((r, i) => (
-            <motion.div key={r.k} className="dsum-req" initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 * i, duration: 0.3 }}>
-              <span className="dsum-n">{i + 1}</span>
-              <b className="dsum-k">{r.k}</b>
-              <span className="dsum-v">{r.v}<EvidenceChip c="D" ev={evM('#142', r.q)} /></span>
-              <span className={`prio-pill ${PCLS[r.p]}`} title="示範分類：依影響程度">{r.p}</span>
-            </motion.div>
-          ))}
+    if (scopeGroup) {
+      return (
+        <div data-testid="scope-group-summary">
+          <h4>對話｜{scopeGroup}</h4>
+          <ul className="mini-thread">{groupMails.map((m) => <li key={m.id}><EvidenceChip c={C} ev={evM(m.id)} /> <span className="small muted">{m.subjectZh ?? m.subject}</span><div>{m.bodyZh ?? m.body}</div></li>)}</ul>
         </div>
-        <div className="dsum-hist">
-          <div className="row between"><h4>歷史脈絡（關鍵依據）</h4><button className="dsum-more" onClick={() => setTab('D', '脈絡')} data-testid="d-see-context">查看全部 ›</button></div>
-          <ul>
-            {hist.map((h, i) => (
-              <motion.li key={h.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 + 0.06 * i }}>
-                <b>{h.id}</b><span>{h.t}</span><EvidenceChip c="D" ev={h.ev} />
-              </motion.li>
-            ))}
-          </ul>
-        </div>
-        <motion.button className="dsum-collab" onClick={() => setTab('D', '協作')} whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} data-testid="d-collab-card">
-          <Icon name="chart" size={30} className="dsum-chart" />
-          <span className="dsum-cl">協作進度</span>
-          <span className="dsum-cn"><motion.b key={replied} initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{replied} / 6</motion.b> 已回覆</span>
-          <Icon name="chevron" size={22} />
-        </motion.button>
-        <button className="btn primary wide" onClick={() => setTab('D', '脈絡')}>查看歷史脈絡 →</button>
-      </div>
-    );
-  }
-  if (tab === '脈絡') return <DContextTab />;
-  if (tab === '影響') return <div><FxCalc /><button className="btn primary wide" onClick={() => setTab('D', '協作')}>確認待詢問部門 →</button></div>;
-  if (tab === '協作') {
-    const rep = (id: string) => ddr5.deptReplies.find((r) => r.dept === id);
-    const n = D.repliesIn ? ddr5.deptReplies.length : 0;
+      );
+    }
     return (
-      <div data-testid="d-collab">
-        <h4>{D.repliesIn ? `部門回覆｜${n} / 6 已收到` : '6 個部門｜待確認資訊'}</h4>
-        {ddr5.departments.map((d) => {
-          const r = D.repliesIn ? rep(d.id) : undefined;
-          const st = r ? r.status : D.repliesIn ? '待回覆' : D.draftsCreated ? '草稿待審' : '待詢問';
-          return (
-            <div key={d.id} className="collab" data-testid={`d-dept-${d.id}`}>
-              <div className="row between"><b>{d.name}</b><Flash value={st}><StatusBadge s={st} /></Flash></div>
-              <div className="small">{r ? r.summary : d.gap}</div>
-              {r && <EvidenceChip c="D" ev={evM(`R-${d.id}`)} />}
-            </div>
-          );
-        })}
-        <p className="small muted">規則：已確認資訊不重複詢問；同收件人合併；未知收件人由 AM 確認。已收到回覆不代表事項已解決。</p>
-        {!D.draftsCreated && <button className="btn primary wide" onClick={act.createDrafts} data-testid="d-create-drafts">準備 7 封內外部草稿 →</button>}
-        {D.draftsCreated && !D.repliesIn && <button className="btn primary wide" onClick={act.simReplies} data-testid="d-sim-replies">模擬後續收到部門回信 →</button>}
-        {D.repliesIn && <button className="btn primary wide" onClick={() => setTab('D', '草稿')}>確認條件並準備正式草稿 →</button>}
-      </div>
-    );
-  }
-  if (tab === '草稿') {
-    return (
-      <div data-testid="d-drafts">
-        <h4>關聯草稿｜{D.drafts.filter((d) => d.status === '草稿').length} 封待審核</h4>
-        {!D.draftsCreated && <button className="btn primary wide" onClick={act.createDrafts} data-testid="d-create-drafts-2">準備 7 封內外部草稿 →</button>}
-        <div className="draft-list">
-          {D.drafts.map((d) => (
-            <button key={d.id} className={`draft-item ${D.selectedDraft === d.id ? 'sel' : ''}`} onClick={() => { setD((s) => ({ ...s, selectedDraft: d.id })); setCenter('D', { kind: 'draft', id: d.id }); }} data-testid={`d-draft-${d.id}`}>
-              <span><b>{d.kind}｜{d.dept}</b><span className="small muted"> {d.lang}</span></span>
-              <span className="small">{d.subject}</span>
-              <StatusBadge s={d.edited && d.status === '草稿' ? '草稿（人工修改）' : d.status} />
-            </button>
-          ))}
-        </div>
-        {D.repliesIn ? <DecisionStudio /> : D.draftsCreated && <button className="btn wide" onClick={act.simReplies}>模擬後續收到部門回信 →</button>}
-      </div>
-    );
-  }
-  if (tab === '檢查') {
-    const stale = !!D.check && D.check.text !== D.formal.text;
-    return (
-      <div data-testid="d-check">
-        <h4>AI 檢查｜{D.check ? `${D.check.issues.length} 項衝突` : '尚未檢查'}</h4>
-        {!D.formal.text && <p className="muted">請先在「草稿」分頁完成決策並開啟正式日文草稿。</p>}
-        {stale && <div className="note warn">草稿在檢查後被修改；請重新檢查。</div>}
-        {D.check?.issues.map((i, n) => (
-          <div key={i.title} className="issue" data-testid="d-issue">
-            <div className="issue-h"><span className="issue-n">{String(n + 1).padStart(2, '0')}</span><b>{i.title}</b></div>
-            <div className="small">{i.detail}</div>
-            <div>草稿：「<mark>{i.match}</mark>」</div>
-            <div className="small fix">修正方向：{i.fix}</div>
-            <div className="evs">{i.evidence.map((e, k) => <EvidenceChip key={k} c="D" ev={e} />)}</div>
-          </div>
-        ))}
-        {D.check && !D.check.issues.length && !stale && <div className="note ok">無未核准條件，可由 AM 確認寄送。</div>}
+      <div data-testid="d-summary">
+        <h4>專案摘要｜跨語系整合 <Preset /></h4>
+        <p>新加坡 Meridian Logistics 評估 WorkHub 企業版，需要 <b>100 席年度授權</b>，並要求 <b>20%</b> 大量授權折扣。財務最高核准 <b>10%</b>；產品確認標準功能與平日支援，SSO 不在標準範圍；法務表示資料保存條款仍在審查。11/24 客戶要求最終商務提案。</p>
+        <div className="kv"><span>授權</span><b>100 席・年度訂閱</b> <EvidenceChip c={C} ev={evM('SG-01', 'an enterprise plan covering 100 users on an annual subscription')} /></div>
+        <div className="kv"><span>折扣</span><b>客戶要求 20% → 核准 10%</b> <EvidenceChip c={C} ev={evM('SG-03', 'we would like to request a 20% volume discount on the list price')} /><EvidenceChip c={C} ev={evM('SG-04', '100 席年度方案最高可核准 10% 折扣')} /></div>
+        <div className="kv"><span>SSO</span><b><Badge tone="bad">不可承諾</Badge></b> <EvidenceChip c={C} ev={evM('SG-06', '暫不列入標準範圍，對外請勿承諾')} /></div>
+        <div className="kv"><span>資料保存</span><b><Badge tone="wait">法務審查中</Badge></b> <EvidenceChip c={C} ev={evM('SG-07', '資料保存及合約終止後的資料處理條款仍在審查中')} /></div>
+        <div className="kv"><span>回覆狀態</span><b><Flash value={D.sent.length}>{D.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : D.draft.created ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">尚未產生草稿</Badge>}</Flash></b></div>
         <div className="row gap">
-          <button className="btn primary" disabled={!D.formal.text} onClick={() => { act.genFormal(true); setCenter('D', { kind: 'draft', id: D_FORMAL }); }}>返回草稿修正（依決策重產）</button>
-          <button className="btn" disabled={!D.formal.text} onClick={act.runCheck}>重新檢查</button>
+          <button className="btn primary" onClick={act.analyze} data-testid="d-see-context">{D.ready ? '開啟條件整理 →' : D.asked ? '開啟六部門協作 →' : '展開六部門協作 →'}</button>
+          <button className="btn" onClick={act.genFormal} data-testid="d-create-drafts">產生英文回覆 →</button>
         </div>
-        {D.formal.text && <SourceTrace c="D" text={D.formal.text} facts={dFacts(D.repliesIn)} />}
       </div>
     );
   }
-  const sentFormal = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
-  return (
-    <div>
-      <h4>商務事項｜{follow.filter((f) => inScope(sf, f.evidence) && f.status === '已確認').length} / {follow.filter((f) => inScope(sf, f.evidence)).length} 已確認</h4>
-      <div className="sim-box">
-        <div><Badge tone="sim">模擬後續回信</Badge> <b>#151</b> 田中：接受原規格 3%；高階與入庫續議</div>
-        <button className="btn primary" disabled={!sentFormal} onClick={act.simCustomer} data-testid="d-sim-customer">{D.customerReply ? '模擬客戶回信（已回放）' : '模擬客戶接受 3% 折扣'}</button>
-        {!sentFormal && <div className="small muted">需先寄出正式回覆。</div>}
+  if (tab === '脈絡') {
+    const all = [
+      { v: 'EN', t: '11/03', d: '客戶詢價：100 席年度方案', e: [evM('SG-01', 'an enterprise plan covering 100 users on an annual subscription')] },
+      { v: '內部', t: '11/04', d: '業務請財務、產品、法務評估', e: [evM('SG-02', '請協助')] },
+      { v: 'EN', t: '11/10', d: '客戶要求 20% 折扣', e: [evM('SG-03', 'we would like to request a 20% volume discount on the list price')] },
+      { v: '財務', t: '11/12', d: '最高核准 10%；成本與毛利不可對外', e: [evM('SG-04', '100 席年度方案最高可核准 10% 折扣')] },
+      { v: 'EN', t: '11/13', d: '客戶詢問資料存放、保存與終止後處理', e: [evM('SG-05', 'Where our data will be stored and how long it will be retained')] },
+      { v: '產品', t: '11/16', d: '標準功能與支援；SSO 勿承諾', e: [evM('SG-06', '暫不列入標準範圍，對外請勿承諾')] },
+      { v: '法務', t: '11/18', d: '資料保存條款審查中', e: [evM('SG-07', '資料保存及合約終止後的資料處理條款仍在審查中')] },
+      { v: 'EN', t: '11/24', d: '客戶要求最終商務提案', e: [evM('SG-08', 'Could you send your final commercial proposal')] },
+    ];
+    const line = all.filter((l) => inScope(sf, l.e));
+    return (
+      <div data-testid="d-context">
+        <h4>往來脈絡｜英文客戶信與中文內部信</h4>
+        {!line.length && <ScopeEmpty what="往來紀錄" />}
+        <ol className="lineage">{line.map((l, i) => <li key={i}><span className="vtag">{l.v}</span><b>{l.t}</b> {l.d}<div className="evs">{l.e.map((e, k) => <EvidenceChip key={k} c={C} ev={e} />)}</div></li>)}</ol>
       </div>
-      <FollowList items={follow} c="D" />
-      <p className="small muted">規則：有明確完成證據才結案；逾期準備跟進草稿，不自動寄送。</p>
-    </div>
-  );
+    );
+  }
+  if (tab === '影響' || tab === '協作') {
+    return (
+      <div data-testid="d-collab-card">
+        <h4>六部門協作 <span className="small muted">{D.repliesIn ? '6／6 已回覆' : D.asked ? '詢問草稿未寄出' : '尚未展開'}</span></h4>
+        {D.asked
+          ? DEPT6.map((x) => <div key={x.d} className="collab"><div className="row between"><b>{x.d}｜{x.who}</b>{D.repliesIn ? <Badge tone="sim">模擬追加</Badge> : <Badge tone="wait">草稿</Badge>}</div><div className="small">{D.repliesIn ? x.ans : x.ask}</div>{D.repliesIn && <div className="evs"><EvidenceChip c={C} ev={x.ans_ev} /></div>}</div>)
+          : DEPTS.map((x) => <div key={x.d} className="collab"><div className="row between"><b>{x.d}｜{x.who}</b></div><div className="small">{x.t}</div><div className="evs"><EvidenceChip c={C} ev={x.e} /></div></div>)}
+        {D.asked && !D.repliesIn && <button className="btn primary wide" onClick={act.sendAsks} data-testid="d-send-asks-ai">確認並模擬寄出 6 封詢問 →</button>}
+        <button className="btn wide" onClick={() => (D.ready ? setCenter(C, { kind: 'brief' }) : act.analyze())} data-testid="d-collab">{D.ready ? '開啟條件整理' : D.asked ? '開啟六部門協作' : '展開六部門協作 →'}</button>
+      </div>
+    );
+  }
+  if (tab === '草稿') return <DraftTab spec={D_SPEC} summary="英文回覆：10% 核准折扣、標準功能與支援；SSO 與資料保存條款另行確認；不含內部成本。" />;
+  if (tab === '檢查') return <CheckPanel spec={D_SPEC} />;
+  return <FollowTab spec={D_SPEC} follow={dFollow(D)} />;
 }
+

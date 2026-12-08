@@ -15,7 +15,7 @@ export interface Mail {
   fromName: string;
   body: string;
   bodyZh?: string;
-  lang?: 'JP' | 'ZH';
+  lang?: 'JP' | 'ZH' | 'EN';
   attachments: AttachmentRef[];
   page: number;
   source?: string;
@@ -26,16 +26,15 @@ export interface Mail {
   simulated?: boolean; // 模擬追加事件
 }
 
-export interface XlsxBatch { batch: string; item: string; qty: string; date: string; slot: string; warehouse: string; row: number }
-export interface XlsxData {
-  sheet: string; range: string; merges: string[]; cells: Record<string, string>;
-  title: string; banner: string; batches: XlsxBatch[]; unitPrice: string; freight: string; freightNote: string; docs: string; effective: string;
-}
-export interface PdfField { key: string; value: string }
+/** 試算表：儲存格以 A1 位址為鍵；第 1 列為標題（合併 A1:C1），第 2 列為表頭 */
+export interface XlsxData { sheet: string; range: string; merges: string[]; cells: Record<string, string> }
+export interface DocSection { heading: string; paragraphs: string[] }
+/** PDF／DOCX：依章節呈現；證據以 field（章節標題）定位 */
+export interface DocData { title: string; meta: string; sections: DocSection[] }
 export interface Attachment {
-  id: string; case: 'A' | 'B'; fileName: string; type: 'xlsx' | 'pdf'; url: string; mailId?: string;
+  id: string; case: CaseId; fileName: string; type: 'xlsx' | 'pdf' | 'docx'; url: string; mailId?: string; lang?: 'EN';
   xlsx?: XlsxData;
-  pdf?: { page: number; docId: string; subject: string; meta: string; fields: PdfField[] };
+  doc?: DocData;
 }
 
 /** 證據：可回到原信（反白 quote）或附件（儲存格／欄位） */

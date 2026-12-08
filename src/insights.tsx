@@ -11,7 +11,7 @@ import { Prio, StatusBadge, useNav } from './ui';
 const OPEN = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
 // ---------------- 今日到期／逾期 ----------------
-export const TODAY = 1204; // 示範日 12/4
+export const TODAY = 1202; // 示範日 12/2（三個專案最新來信日）
 export function dueKey(due: string): { k: number | null; time: string } {
   const m = due.match(/(\d{1,2})\/(\d{1,2})(?:\D*?(\d{1,2}:\d{2}))?/);
   if (!m) return { k: null, time: '' };
@@ -33,7 +33,7 @@ export function DueList() {
   const rest = items.filter((x) => x.b === 3).length;
   return (
     <section className="card" data-testid="due-list">
-      <div className="row between"><h3>今日到期／逾期</h3><span className="small muted">示範日 12/4・依期限排序</span></div>
+      <div className="row between"><h3>今日到期／逾期</h3><span className="small muted">示範日 12/2・依期限排序</span></div>
       {groups.map(({ b, list }) => list.length > 0 && (
         <div key={b} className="due-grp">
           <div className={`due-h due-${b}`}>{LABEL[b]}・{list.length}</div>
@@ -41,7 +41,7 @@ export function DueList() {
             <button key={c + f.id} className="todo due-row" onClick={() => openCase(c, undefined, '跟進')} data-testid={`due-${f.id}`}>
               <Prio p={f.priority} />
               <span className="small due-t">{f.due.replace(/（.*?）/, '')}</span>
-              <span className="small due-txt">{CASES[c].code}｜{f.title}<span className="muted">・{f.owner}</span></span>
+              <span className="small due-txt">{CASES[c].short}｜{f.title}<span className="muted">・{f.owner}</span></span>
               <StatusBadge s={f.status} />
             </button>
           ))}

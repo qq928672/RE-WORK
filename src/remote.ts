@@ -1,13 +1,13 @@
 // 雲端資料：開站時從 Cloudflare D1 讀取模擬信件、語意搜尋走 Workers AI＋Vectorize。
 // API 連不上（本機開發、驗收、離線）時沿用打包的 source-data.json，並在介面標示「本機備援」。
-import { aLaterMails, baseMails, ddr5 } from './data';
-import type { CaseId, Mail } from './types';
+import { baseMails } from './data';
+import type { CaseId } from './types';
 
 const API = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '');
 
 export interface MailRow {
-  id: string; case_code: 'A' | 'B' | 'DDR5'; date: string; time: string; subject: string; subject_zh: string | null;
-  from_raw: string; from_dept: string | null; from_name: string | null; to_raw: string | null; lang: 'ZH' | 'JP';
+  id: string; case_code: string; date: string; time: string; subject: string; subject_zh: string | null;
+  from_raw: string; from_dept: string | null; from_name: string | null; to_raw: string | null; lang: 'ZH' | 'JP' | 'EN';
   body: string; body_zh: string | null; thread_group: string | null; stage: 'inbox' | 'after_send'; synthetic: number; source_locator: string | null;
 }
 
@@ -17,39 +17,24 @@ export type DataSource =
 
 export let dataSource: DataSource = { mode: 'local', reason: '尚未連線' };
 
-export const toCaseId = (code: string): CaseId => (code === 'DDR5' ? 'D' : (code as CaseId));
+/** 資料庫專案代碼 → 內部代號（HR＝人資、SG＝SaaS、EC＝電商） */
+export const toCaseId = (code: string): CaseId => (code === 'HR' ? 'B' : code === 'SG' ? 'D' : code === 'EC' ? 'A' : (code as CaseId));
+export const toCaseCode = (c: CaseId) => (c === 'B' ? 'HR' : c === 'D' ? 'SG' : 'EC');
 const nn = <T,>(v: T | null | undefined) => (v === null ? undefined : v);
 
-/** 以資料庫內容覆寫同編號信件的文字欄位；資料庫新增的信件加入收件匣（附件仍為靜態檔） */
+/** 以資料庫內容覆寫同編號信件的文字欄位；資料庫中不屬於目前示範資料的信件一律略過（避免舊案例殘留） */
 function apply(rows: MailRow[]): number {
-  let added = 0;
-  const all = [...baseMails, ...aLaterMails];
+  let n = 0;
   for (const r of rows) {
-    if (r.id === ddr5.customerReply.id) {
-      Object.assign(ddr5.customerReply, { subject: r.subject, body: r.body, zh: r.body_zh ?? ddr5.customerReply.zh, date: r.date, time: r.time });
-      continue;
-    }
-    const m = all.find((x) => x.id === r.id);
-    const text = {
+    const m = baseMails.find((x) => x.id === r.id);
+    if (!m) continue;
+    Object.assign(m, {
       date: r.date, time: r.time, subject: r.subject, subjectZh: nn(r.subject_zh), from: r.from_raw, to: r.to_raw ?? '',
-      body: r.body, bodyZh: nn(r.body_zh),
-    };
-    if (m) {
-      Object.assign(m, text);
-      if (m.case !== 'D') Object.assign(m, { fromDept: r.from_dept ?? m.fromDept, fromName: r.from_name ?? m.fromName });
-      continue;
-    }
-    if (r.stage !== 'inbox') continue;
-    const c = toCaseId(r.case_code);
-    const mail: Mail = {
-      ...text, id: r.id, case: c, fromDept: r.from_dept ?? r.thread_group ?? '其他', fromName: r.from_name ?? r.from_raw,
-      lang: r.lang, attachments: [], page: 0, locator: r.source_locator ?? 'Cloudflare D1 新增的信件',
-      group: r.thread_group ?? r.from_dept ?? '其他', synthetic: !!r.synthetic,
-    };
-    baseMails.push(mail);
-    added++;
+      body: r.body, bodyZh: nn(r.body_zh), fromDept: r.from_dept ?? m.fromDept, fromName: r.from_name ?? m.fromName,
+    });
+    n++;
   }
-  return added;
+  return n;
 }
 
 /** 開站時呼叫：最多等 4 秒，失敗就用本機資料 */
@@ -64,7 +49,9 @@ export async function loadRemoteMails(): Promise<DataSource> {
     if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new Error(`API 回應 ${res.status}`);
     const body = (await res.json()) as { mails: MailRow[]; ms: number };
     if (!Array.isArray(body.mails) || !body.mails.length) throw new Error('資料庫沒有信件');
-    const added = apply(body.mails);
+    const matched = apply(body.mails);
+    if (!matched) throw new Error('資料庫尚未更新為目前示範資料');
+    const added = 0;
     dataSource = { mode: 'remote', count: body.mails.length, ms: Math.round(performance.now() - t0), added, at: new Date().toLocaleTimeString('zh-TW', { hour12: false }) };
   } catch (e) {
     dataSource = { mode: 'local', reason: e instanceof Error && e.name === 'AbortError' ? '連線逾時' : '未連上雲端 API' };
@@ -79,7 +66,7 @@ export interface CloudResult { hits: CloudHit[]; model: string; index: string; d
 
 export async function cloudSearch(q: string, c?: CaseId, k = 6, signal?: AbortSignal): Promise<CloudResult> {
   const p = new URLSearchParams({ q, k: String(k) });
-  if (c) p.set('case', c === 'D' ? 'DDR5' : c);
+  if (c) p.set('case', toCaseCode(c));
   const t0 = performance.now();
   const res = await fetch(`${API}/api/search?${p}`, { signal });
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
@@ -103,7 +90,7 @@ export async function cloudAsk(q: string, c?: CaseId, signal?: AbortSignal, live
   const p = new URLSearchParams({ q });
   // 一律只讀已查核的快取答案；沒有快取時不現場生成（live 保留給管理用途）
   if (live) p.set('live', '1'); else p.set('cache', 'only');
-  if (c) p.set('case', c === 'D' ? 'DDR5' : c);
+  if (c) p.set('case', toCaseCode(c));
   const t0 = performance.now();
   const res = await fetch(`${API}/api/ask?${p}`, { signal });
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`);

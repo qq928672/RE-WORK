@@ -1,0 +1,110 @@
+{
+  "mails": 24,
+  "byCase": {
+    "B": 8,
+    "D": 8,
+    "A": 8
+  },
+  "attachments": [
+    {
+      "id": "HR-F01",
+      "file": "人資系統需求規格_v1.0.pdf",
+      "type": "pdf",
+      "path": "public/sources/v2/HR-F01.pdf",
+      "exists": true,
+      "bytes": 127288,
+      "mail": "HR-02",
+      "linkedFromMail": true,
+      "parsed": "4 個章節"
+    },
+    {
+      "id": "HR-F02",
+      "file": "人資需求訪談會議紀錄.docx",
+      "type": "docx",
+      "path": "public/sources/v2/HR-F02.docx",
+      "exists": true,
+      "bytes": 2405,
+      "mail": "HR-06",
+      "linkedFromMail": true,
+      "parsed": "5 個章節"
+    },
+    {
+      "id": "HR-F03",
+      "file": "人資系統需求規格_v2.0.pdf",
+      "type": "pdf",
+      "path": "public/sources/v2/HR-F03.pdf",
+      "exists": true,
+      "bytes": 139512,
+      "mail": "HR-07",
+      "linkedFromMail": true,
+      "parsed": "6 個章節"
+    },
+    {
+      "id": "SG-F01",
+      "file": "Enterprise_Requirements.pdf",
+      "type": "pdf",
+      "path": "public/sources/v2/SG-F01.pdf",
+      "exists": true,
+      "bytes": 30728,
+      "mail": "SG-01",
+      "linkedFromMail": true,
+      "parsed": "4 個章節"
+    },
+    {
+      "id": "SG-F02",
+      "file": "企業授權報價試算.xlsx",
+      "type": "xlsx",
+      "path": "public/sources/v2/SG-F02.xlsx",
+      "exists": true,
+      "bytes": 17611,
+      "mail": "SG-04",
+      "linkedFromMail": true,
+      "parsed": "30 個儲存格"
+    },
+    {
+      "id": "SG-F03",
+      "file": "Draft_Service_Agreement.docx",
+      "type": "docx",
+      "path": "public/sources/v2/SG-F03.docx",
+      "exists": true,
+      "bytes": 2136,
+      "mail": "SG-07",
+      "linkedFromMail": true,
+      "parsed": "5 個章節"
+    },
+    {
+      "id": "EC-F01",
+      "file": "訂單異常事件紀錄.xlsx",
+      "type": "xlsx",
+      "path": "public/sources/v2/EC-F01.xlsx",
+      "exists": true,
+      "bytes": 17329,
+      "mail": "EC-03",
+      "linkedFromMail": true,
+      "parsed": "24 個儲存格"
+    },
+    {
+      "id": "EC-F02",
+      "file": "客戶服務合約_SLA.pdf",
+      "type": "pdf",
+      "path": "public/sources/v2/EC-F02.pdf",
+      "exists": true,
+      "bytes": 176796,
+      "mail": "EC-05",
+      "linkedFromMail": true,
+      "parsed": "4 個章節"
+    },
+    {
+      "id": "EC-F03",
+      "file": "事件處理與復原計畫.docx",
+      "type": "docx",
+      "path": "public/sources/v2/EC-F03.docx",
+      "exists": true,
+      "bytes": 2223,
+      "mail": "EC-08",
+      "linkedFromMail": true,
+      "parsed": "4 個章節"
+    }
+  ],
+  "mailsWithoutAttachment": 15
+}

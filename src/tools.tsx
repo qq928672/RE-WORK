@@ -1,6 +1,6 @@
 // 共用工具：數值來源追蹤、重要標註、語意搜尋
 import { useEffect, useMemo, useState } from 'react';
-import { attachments, attById, mailById, mailsOf } from './data';
+import { attachments, attById, CASE_ORDER, CASES, mailById, mailsOf } from './data';
 import { cloudAsk, cloudSearch, dataSource, toCaseId, type AskResult, type CloudResult } from './remote';
 import { useStore } from './store';
 import type { CaseId, Evidence, EvidenceRef, FollowItem, Mail } from './types';
@@ -18,7 +18,7 @@ function useExtra(c: CaseId): Mail[] {
 export function describeRef(ref: EvidenceRef, extra: Mail[]): { icon: string; file: string; where: string } {
   if (ref.kind === 'att') {
     const a = attById(ref.id);
-    return { icon: a?.type === 'xlsx' ? '📊' : '📄', file: a ? `${a.id}｜${a.fileName}` : ref.id, where: ref.cell ? `工作表「${a?.xlsx?.sheet ?? ''}」儲存格 ${ref.cell}` : ref.field ? `第 1 頁欄位「${ref.field}」` : '全檔' };
+    return { icon: a?.type === 'xlsx' ? '📊' : '📄', file: a ? `${a.id}｜${a.fileName}` : ref.id, where: ref.cell ? `工作表「${a?.xlsx?.sheet ?? ''}」儲存格 ${ref.cell}` : ref.field ? `章節「${ref.field}」` : '全檔' };
   }
   const m = mailById(ref.id, extra);
   return { icon: '✉', file: m ? `${m.id}｜${m.subjectZh ?? m.subject}` : ref.id, where: m ? `${m.fromName}・${m.date.slice(5)} ${m.time}・${m.locator}` : '' };
@@ -42,7 +42,7 @@ export function SourceLine({ c, ev }: { c: CaseId; ev: Evidence }) {
 export interface Fact { label: string; re: RegExp; ev: Evidence[]; show?: string }
 interface Trace { value: string; label: string; ev: Evidence[] }
 
-const NUM_RE = /NT\$\s?[\d,]+|\d{1,2}\s*月\s*\d{1,2}\s*日|\d{1,2}\/\d{1,2}(?:\s*\d{1,2}:\d{2})?|\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}|[\d,]+\s*(?:件|箱|包|本|支|店)|\d+\s*[％%]/g;
+const NUM_RE = /NT\$\s?[\d,]+|USD\s?[\d,]+|\d{1,2}:\d{2}|\d+\s*(?:席|筆|小時)|\d{1,2}\s*月\s*\d{1,2}\s*日|\d{1,2}\/\d{1,2}(?:\s*\d{1,2}:\d{2})?|\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}|[\d,]+\s*(?:件|箱|包|本|支|店)|\d+\s*[％%]/g;
 
 export function traceText(text: string, facts: Fact[]) {
   const spans: [number, number][] = [];
@@ -162,24 +162,24 @@ export function ImportantTab({ c }: { c: CaseId }) {
 }
 
 // ---------------- 語意搜尋（本機概念詞庫＋字詞相似度） ----------------
+// 概念詞庫：一般商務用語的同義詞（含中英對照，供本機備援搜尋跨語言比對）；不針對特定題目或答案
 const CONCEPTS: { keys: string[]; terms: string[]; name: string }[] = [
-  { name: '費用', keys: ['錢', '費', '成本', '價', '報價', '預算', '多收', '付'], terms: ['費', '運費', '加急', 'NT$', '單價', '價格', '報價', '価格', '上限', '成本', '含運'] },
-  { name: '地點／倉別', keys: ['倉', '送到', '哪裡', '地點', '收貨'], terms: ['倉', '桃園', '收貨', '入庫', '倉庫', '倉別'] },
-  { name: '時間／期限', keys: ['何時', '什麼時候', '哪天', '期限', '截止', '日期', '交期', '到貨', '幾點', '多久'], terms: ['前', '期限', '到貨', '交期', '入庫', '12/', '月', '日', ':00', '納期', '時段'] },
-  { name: '品質', keys: ['漏氣', '品質', '測', '檢驗', '封口', '品保'], terms: ['品保', '漏氣', '複驗', '封口', '抽測', '抽查', '包'] },
-  { name: '法規', keys: ['法規', '標示', '背標', '合規'], terms: ['法規', '背標', '核對', '標示'] },
-  { name: '包裝設計', keys: ['包裝', '設計', '主視覺', '顏色', 'V2', 'V3', 'v2', 'v3'], terms: ['V2', 'V3', '包裝', '主視覺', '設計', '電商圖', '立牌'] },
-  { name: '核准與責任', keys: ['誰', '負責', '批准', '核准', '簽核', '同意', '決定', '拍板'], terms: ['負責', '核准', '簽核', '裁決', '同意', '特批', '主管', '確認'] },
-  { name: '延期', keys: ['延', '改期', '取消', '來不及'], terms: ['延期', '改期', '取消'] },
-  { name: '媒體宣傳', keys: ['媒體', '宣傳', '廣告', '行銷', '社群'], terms: ['媒體', '宣傳', '社群', '電商', '排程'] },
-  { name: '折扣', keys: ['折扣', '打折', '降價', '便宜', '%', '％'], terms: ['折扣', '値引き', '%', '％', '3%'] },
-  { name: '規格', keys: ['規格', '升級', '相容', '平台', '記憶體'], terms: ['規格', '升級', 'DDR5-6400', '64GB', '相容', '互換', '平台', '仕様'] },
-  { name: '數量', keys: ['多少', '幾', '數量', '件', '箱', '支'], terms: ['件', '箱', '包', '本', '支', '店', '數量'] },
-  { name: '印刷', keys: ['印刷', '交印', '印'], terms: ['印刷', '交印', '印刷檔'] },
-  { name: '風險', keys: ['風險', '問題', '衝突', '不一致', '卡', '還沒'], terms: ['不一致', '衝突', '尚未', '未確認', '紅燈', '無法', '待'] },
-  { name: '試賣', keys: ['試賣', '北區', '小規模'], terms: ['試賣', '北區', '20 店'] },
-  { name: '版本', keys: ['版本', '有效', '哪一版', '最新', '訂單'], terms: ['R0', 'R1', 'Q2', 'R2', '有效', '原單', '修訂單', '版本', '取代'] },
-  { name: '內部資訊', keys: ['內部', '機密', '財務'], terms: ['內部', '上限', '財務', '特批'] },
+  { name: '價格／費用', keys: ['錢', '費', '成本', '價', '報價', '預算', '多少錢', 'price', 'cost', 'fee'], terms: ['價', '報價', 'USD', 'NT$', 'price', 'pricing', '定價', '牌價', '費用'] },
+  { name: '折扣／優惠', keys: ['折扣', '打折', '優惠', '降價', '便宜', '%', '％', 'discount'], terms: ['折扣', 'discount', '%', '優惠'] },
+  { name: '時間／期限', keys: ['何時', '什麼時候', '哪天', '期限', '截止', '日期', '幾點', '多久', '時程', 'when', 'date', 'deadline'], terms: ['前', '期限', '日期', ':00', '時程', '時間', 'days', 'date', '下一期', '次日', '明天', '今日'] },
+  { name: '版本／規格', keys: ['版本', '哪一版', '最新', '規格', '舊版', '原本', '最早', 'version'], terms: ['v1.0', 'v2.0', '規格', '版本', '取代', '初版', '確認版'] },
+  { name: '範圍／交付', keys: ['交付', '範圍', '本期', '這一階段', '下一期', '功能', '包含', 'scope', 'feature', 'include'], terms: ['本期', '下一期', '範圍', '交付', '功能', 'features', 'included', 'scope'] },
+  { name: '審核／核准', keys: ['誰', '核准', '同意', '批准', '簽核', '決定', '審核', '關', 'approve', 'approved'], terms: ['核准', '審核', '同意', '主管', 'approved', 'approve', '確認'] },
+  { name: '請假／人事', keys: ['休假', '請假', '假', '員工', '同仁', '人事', '排班', '班表'], terms: ['請假', '假別', '員工', '排班', '班別', '主檔'] },
+  { name: '授權／帳號', keys: ['帳號', '授權', '席', '使用者', '人數', 'license', 'user', 'seat'], terms: ['授權', '席', 'licenses', 'users', '使用者'] },
+  { name: '資料／隱私', keys: ['資料', '保存', '隱私', '匯出', '帶走', '刪除', '安全', '加密', 'data', 'retention', 'privacy'], terms: ['資料', '保存', 'data', 'retention', 'retained', 'export', 'encryption', '加密', 'delete'] },
+  { name: '合約／條款', keys: ['合約', '條款', '協議', '法務', '結束', '終止', 'contract', 'agreement', 'terms'], terms: ['合約', '條款', 'Agreement', 'termination', 'clause', '法務', 'legal'] },
+  { name: '承諾', keys: ['答應', '承諾', '保證', '說過', 'promise', 'commit'], terms: ['承諾', '會在', '前完成', '保證', '答應'] },
+  { name: '補償／賠償', keys: ['補償', '賠償', '損失', '退款', 'compensation'], terms: ['補償', '賠償', '審查', 'compensation'] },
+  { name: '異常／修復', keys: ['故障', '異常', '修復', '恢復', '修好', '事故', '問題', '狀況', 'outage', 'fix'], terms: ['異常', '修復', '恢復', '同步', '排查', '事件'] },
+  { name: '數量', keys: ['多少', '幾', '數量', '筆', '件', '個'], terms: ['筆', '件', '席', '人', '數'] },
+  { name: '進度／通知', keys: ['進度', '通知', '更新', '回報', 'update', 'status'], terms: ['進度', '更新', '通知', 'update'] },
+  { name: '內部資訊', keys: ['內部', '機密', '毛利'], terms: ['內部', '成本', '毛利', '不得對外'] },
 ];
 const STOP = /[？?。，,！!、\s]|什麼|哪些|哪個|哪|是否|有沒有|嗎|的|了|我|要|請|怎麼|目前|現在|會|被|如果|需要|可以|能|呢/g;
 
@@ -193,11 +193,18 @@ export function buildDocs(c: CaseId, extra: Mail[], follow: FollowItem[]): Doc[]
       }
     }
   }
-  if (c === 'B' || c === 'A') {
-    for (const a of attachments.filter((x) => x.case === c)) {
-      if (a.xlsx) for (const [addr, v] of Object.entries(a.xlsx.cells)) if (v && v.trim().length >= 2) docs.push({ id: `${a.id}:${addr}`, c, text: v, title: `${a.id}｜${a.fileName} ${addr}`, kind: '試算表', ref: { kind: 'att', id: a.id, cell: addr } });
-      if (a.pdf) for (const f of a.pdf.fields) docs.push({ id: `${a.id}:${f.key}`, c, text: `${f.key}：${f.value}`, title: `${a.id}｜${a.fileName}`, kind: 'PDF', ref: { kind: 'att', id: a.id, field: f.key } });
+  // 附件正文：試算表以「列」為單位（項目＋數值＋說明），PDF／DOCX 以章節為單位
+  for (const a of attachments.filter((x) => x.case === c)) {
+    if (a.xlsx) {
+      const rows = new Map<string, [string, string][]>();
+      for (const [addr, v] of Object.entries(a.xlsx.cells)) { const r = addr.replace(/[A-Z]+/, ''); rows.set(r, [...(rows.get(r) ?? []), [addr, v]]); }
+      for (const [, cells] of rows) {
+        const text = cells.map(([, v]) => v).join('｜');
+        const at = cells.find(([addr]) => addr.startsWith('B'))?.[0] ?? cells[0][0];
+        if (text.length >= 2) docs.push({ id: `${a.id}:${at}`, c, text, title: `${a.id}｜${a.fileName} ${at}`, kind: '試算表', ref: { kind: 'att', id: a.id, cell: at } });
+      }
     }
+    if (a.doc) for (const sec of a.doc.sections) docs.push({ id: `${a.id}:${sec.heading}`, c, text: `${sec.heading}：${sec.paragraphs.join(' ')}`, title: `${a.id}｜${a.fileName}`, kind: a.type.toUpperCase(), ref: { kind: 'att', id: a.id, field: sec.heading } });
   }
   for (const f of follow) if (f.evidence[0]) docs.push({ id: `F:${c}:${f.id}`, c, text: `${f.title}。${f.detail}`, title: `跟進事項｜${f.owner}・期限 ${f.due}`, kind: '跟進', ref: f.evidence[0].ref, follow: f });
   return docs;
@@ -270,9 +277,9 @@ function findValueChanges(conceptNames: string[], docs: Doc[]): ValueChange[] {
       const vals = (d.text.match(rule) ?? []).map((v) => v.replace(/\s/g, '').replace('％', '%'));
       if (!vals.length) continue;
       const prev = byMail.get(d.mail.id);
-      // 同一封信的日文原文與中文翻譯合併計算；引用優先取中文句
+      // 同一封信的原文與中文翻譯合併計算；引用優先取中文句
       const merged = [...new Set([...(prev ? prev.value.split('、') : []), ...vals])].sort().join('、');
-      byMail.set(d.mail.id, { mailId: d.mail.id, date: d.mail.date, time: d.mail.time, value: merged, doc: prev && !/[぀-ヿ]/.test(prev.doc.text) ? prev.doc : d, group: d.mail.group });
+      byMail.set(d.mail.id, { mailId: d.mail.id, date: d.mail.date, time: d.mail.time, value: merged, doc: prev && /[\u4e00-\u9fff]/.test(prev.doc.text) ? prev.doc : d, group: d.mail.group });
     }
     const groups = new Map<string, ValueStep[]>();
     for (const st of byMail.values()) groups.set(st.group, [...(groups.get(st.group) ?? []), st]);
@@ -345,14 +352,14 @@ function useCloudSearch(q: string, c: CaseId | undefined, keep: (caseId: CaseId,
 }
 
 function CloudResults({ cloud, c, onOpen }: { cloud: CloudState; c?: CaseId; onOpen: (caseId: CaseId, ref: EvidenceRef) => void }) {
-  const CODE: Record<CaseId, string> = { A: 'A', B: 'B', D: 'DDR5' };
+  const CODE: Record<CaseId, string> = { A: CASES.A.short, B: CASES.B.short, D: CASES.D.short };
   // 雲端未連線或失敗時不顯示說明，直接列出本機比對結果
   if (cloud.status === 'off' || cloud.status === 'fallback') return null;
   const { res, hits } = cloud;
   return (
     <div className="cloud-res" data-testid="cloud-results">
       <div className="cloud-h"><b>雲端語意搜尋</b><span className="small">Cloudflare Workers AI・Vectorize・D1</span></div>
-      {cloud.status === 'loading' && <p className="small muted" data-testid="cloud-loading">產生查詢向量、比對{c ? ` ${CODE[c]} 專案` : '全部專案'}的信件段落中…</p>}
+      {cloud.status === 'loading' && <p className="small muted" data-testid="cloud-loading">產生查詢向量、比對{c ? `「${CODE[c]}」` : '全部專案'}的信件與附件段落中…</p>}
       {hits.map(({ h, cc, ref }, i) => (
         <button key={h.chunkId} className="sr cloud-hit" onClick={() => onOpen(cc, ref)} data-testid="cloud-hit">
           <span className="sr-top"><span className="sr-n">{i + 1}</span>{!c && <Badge tone="neutral">{CODE[cc]}</Badge>}<span className="small muted sr-title">{h.kind === 'att' ? <><Badge tone="neutral">附件</Badge>{h.mailId}・{h.cell ?? h.field}</> : <>{h.mailId}｜{h.subject}</>}</span>
@@ -428,19 +435,19 @@ function AiAnswer({ ask, onOpen, canOpen }: { ask: AskState; onOpen: (caseId: Ca
   );
 }
 
+// 情境提示詞：只放一般操作範例，不使用驗收題庫的題目
 export const SEARCH_EXAMPLES: Record<CaseId, string[]> = {
-  // 依各專案最關鍵的決策排序（總覽頁的 Ctrl+K 只取前 2 個）
-  A: ['V3 首年費用有沒有超過核准上限？', '哪些項目延後、不在這次簽回範圍？', '正式環境最早什麼時候能上線？', '簽回前要確認哪些條件？'],
-  B: ['現在真正有效的是哪一版訂單？', '第一批要送到哪個倉庫？', '供應商要多收多少運費？', '加急費誰可以核准？'],
-  D: ['客戶想要多少折扣？', '財務最多能核准幾 % 折扣？', '12/18 入庫能不能承諾？', '高階 1,000 支能不能如期供貨？'],
+  B: ['本期確定交付的功能有哪些？', '最新版規格是哪一份？', '排班功能是誰提出的？', '開發進度有沒有確定日期？'],
+  D: ['客戶在問哪些合約條款？', '技術支援提供到幾點？', 'SSO 可以提供嗎？', '法務對合約有什麼意見？'],
+  A: ['異常的原因是什麼？', '目前的暫時處理方式？', '合約對修復時間怎麼規定？', '誰確認了對外回覆原則？'],
 };
 
-/** 跨語言實測（DDR5 專案原信為日文）：用日文、英文提問，看能否找到中文與日文原文 */
+/** 跨語言實測（SaaS 專案客戶信為英文、內部信為中文）：用英文查中文、用中文查英文 */
 export const CROSS_LANG_EXAMPLES: Partial<Record<CaseId, { lang: string; q: string }[]>> = {
   D: [
-    { lang: '日', q: '入庫日を前倒しできますか' },
-    { lang: 'EN', q: 'Can the warehouse delivery date be moved earlier?' },
-    { lang: '日', q: '割引率はどのくらいですか' },
+    { lang: 'EN', q: 'What are the support hours?' },
+    { lang: 'EN', q: 'Is single sign-on included?' },
+    { lang: '中', q: '客戶的法遵團隊關心哪些事？' },
   ],
 };
 
@@ -457,13 +464,13 @@ export function SearchPalette({ onClose, follow, initial }: { onClose: () => voi
   const { openEvidence, nav } = useNav();
   // 在專案工作區時，提示詞只列目前專案的；在總覽等頁面則每個專案各列 2 個
   const here = nav.page === 'inbox' && nav.inboxCase && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' ? nav.inboxCase : null;
-  const examples = here ? SEARCH_EXAMPLES[here].map((p) => ({ c: here, p })) : (['A', 'B', 'D'] as CaseId[]).flatMap((c) => SEARCH_EXAMPLES[c].slice(0, 2).map((p) => ({ c, p })));
-  const docs = useMemo(() => [...buildDocs('A', A.extraMails, follow.A), ...buildDocs('B', B.extraMails, follow.B), ...buildDocs('D', D.extraMails, follow.D)], [A.extraMails, B.extraMails, D.extraMails, follow]);
+  const examples = here ? SEARCH_EXAMPLES[here].map((p) => ({ c: here, p })) : CASE_ORDER.flatMap((c) => SEARCH_EXAMPLES[c].slice(0, 2).map((p) => ({ c, p })));
+  const docs = useMemo(() => [...buildDocs('B', B.extraMails, follow.B), ...buildDocs('D', D.extraMails, follow.D), ...buildDocs('A', A.extraMails, follow.A)], [A.extraMails, B.extraMails, D.extraMails, follow]);
   const [q, setQ] = useState(initial ?? '');
   const [ran, setRan] = useState((initial ?? '').trim());
   const res = useMemo(() => (ran ? semanticSearch(ran, docs, 8) : null), [ran, docs]);
   const run = (v: string) => { setQ(v); setRan(v.trim()); };
-  const CODE: Record<CaseId, string> = { A: 'A', B: 'B', D: 'DDR5' };
+  const CODE: Record<CaseId, string> = { A: CASES.A.short, B: CASES.B.short, D: CASES.D.short };
   const extraOf = (cc: CaseId) => (cc === 'A' ? A.extraMails : cc === 'B' ? B.extraMails : D.extraMails);
   const canOpen = (cc: CaseId, ref: EvidenceRef) => (ref.kind === 'att' ? !!attById(ref.id) : ref.kind === 'mail' && !!mailById(ref.id, extraOf(cc)));
   const cloud = useCloudSearch(ran, undefined, canOpen, 4);
@@ -485,7 +492,7 @@ export function SearchPalette({ onClose, follow, initial }: { onClose: () => voi
           <div className="search-res" data-testid="palette-results">
             <AiAnswer ask={ask} canOpen={canOpen} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />
             <CloudResults cloud={cloud} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />
-            {showLocal && !res.results.length && <NoResult cases={['A', 'B', 'D']} onPick={run} />}
+            {showLocal && !res.results.length && <NoResult cases={CASE_ORDER} onPick={run} />}
             {showLocal && <ValueChangeNote list={res.conflicts} onOpen={(cc, ref) => { openEvidence(cc, ref); onClose(); }} />}
             {showLocal && res.results.map(({ d, hitTerms, overlap }, i) => (
               <button key={d.id} className="sr" onClick={() => { openEvidence(d.c, d.ref); onClose(); }} data-testid="palette-hit">
@@ -519,7 +526,7 @@ export function SearchTab({ c, follow }: { c: CaseId; follow: FollowItem[] }) {
     <div data-testid="search-tab">
       <h4>語意搜尋｜用描述找資訊</h4>
       <form className="search-box" onSubmit={(e) => { e.preventDefault(); run(q); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="例如：供應商要多收多少運費？" data-testid="search-input" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="例如：最新版規格是哪一份？" data-testid="search-input" />
         <button className="btn primary" type="submit" data-testid="search-run">搜尋</button>
       </form>
       <div className="search-ex">

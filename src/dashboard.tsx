@@ -1,18 +1,18 @@
 // 工作總覽（V15 新版）：郵件概況、待辦與協作、專案狀態、緊急處理、專案進度。
 // 所有數字皆由目前情境狀態與信件資料（開站時由 Cloudflare D1 載入，失敗時為本機備援）計算，不使用示意數值。
 import { useState } from 'react';
-import { CASES, mailsOf } from './data';
+import { CASE_ORDER, CASES, mailsOf } from './data';
 import { useStore, type AState, type BState, type DState } from './store';
 import type { CaseId, FollowItem } from './types';
 import { useNav } from './ui';
-import { aFollow, aGuideView, PLAN_LABEL } from './caseA';
+import { aFollow } from './caseA';
 import { useGuide } from './Workspace';
 import { bFollow } from './caseB';
 import { dFollow } from './caseD';
 import { dueKey, TODAY } from './insights';
 import { CLOSED_CASES } from './archive';
 
-const IDS: CaseId[] = ['A', 'B', 'D'];
+const IDS: CaseId[] = CASE_ORDER;
 export const PROJECT_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
 export const isOpen = (f: FollowItem) => !['已確認', '已完成', '有效'].includes(f.status);
 
@@ -32,35 +32,33 @@ export const CAT_COLOR: Record<Cat, { c: string; t: string }> = {
   others: { c: '#6F8BA8', t: '#44607E' },
 };
 
-/** 專案進度軸沿用各案「情境進度」的步驟；B、C 另給短名稱（A 用 aGuideView 的 shorts） */
-const SHORTS: Record<'B' | 'D', string[]> = {
-  B: ['開啟 B-10', '版本比對', '附件來源', '回覆草稿', '承諾檢查', '模擬寄送', '回放 B-SIM'],
-  D: ['#142 原文', '歷史脈絡', '影響試算', '7 封草稿', '部門回信', '日文草稿', '承諾檢查', '客戶回信'],
+/** 專案進度軸沿用各案「情境進度」的步驟，另給短名稱 */
+const SHORTS: Record<CaseId, string[]> = {
+  B: ['客戶詢問', '版本比對', '追溯來源', '回覆草稿', '寄送前檢查', '模擬寄送', '客戶回信'],
+  D: ['英文原信', '中文翻譯', '六部門詢問', '部門回信', '英文回覆', '寄送前檢查', '模擬寄送', '客戶回信'],
+  A: ['客戶追問', '承諾比對', '原承諾來源', '回覆草稿', '寄送前檢查', '模擬寄送', '客戶回信'],
 };
 
 function stateOf(c: CaseId, A: AState, B: BState, D: DState): Pick<Proj, 'steps' | 'stage' | 'owner' | 'block' | 'headline' | 'risk'> {
-  if (c === 'A') {
-    const steps = ['需求確認', '報價比較', '內部審核', '正式簽回', '結案'];
-    const confirmed = A.decision.status === 'confirmed';
-    const plan = A.decision.plan ? PLAN_LABEL[A.decision.plan] : '';
-    if (A.simFinal) return { steps, stage: 4, owner: 'mine', block: '雙方已用印，追蹤演練與上線條件', headline: `已簽回 ${plan}，雙方用印 FINAL 已回傳`, risk: '12/11 前置準備、12/18 演練與正式上線條件仍待追蹤' };
-    if (A.sent.length) return { steps, stage: 3, owner: 'others', block: '等待供應商回傳雙方簽章版', headline: `簽回信已模擬寄出（${plan}）`, risk: '雙方簽章完成前不可寫成已確定導入' };
-    if (confirmed) return { steps, stage: 3, owner: 'mine', block: '待產生並檢查簽回信', headline: `已確認簽回 ${plan}`, risk: '上線日期仍須通過介面測試' };
-    return { steps, stage: 3, owner: 'mine', block: A.decision.status === 'draft' ? '簽回草案待確認' : '等待版本核准', headline: 'D-13 防詐模組 V3 正式報價待簽回（有效至 12/11）', risk: '上線日期仍須通過介面測試' };
-  }
+  const steps = SHORTS[c];
   if (c === 'B') {
-    const steps = ['提出變更', '版本分析', '條件確認', '工單更新', '結案'];
-    if (B.simSupplier) return { steps, stage: 2, owner: 'others', block: '供應商已確認第 1 批倉別，其餘條件待回覆', headline: 'B-10 回信已寄出，供應商部分確認', risk: '加急費仍超出內部上限' };
-    if (B.sent.length) return { steps, stage: 2, owner: 'others', block: '等待供應商逐項書面確認', headline: 'B-10 回信已模擬寄出', risk: '加急費超出內部上限' };
-    return { steps, stage: B.draftCreated ? 2 : 1, owner: 'mine', block: B.draftCreated ? '回覆草稿待檢查與寄出' : '待比對 Q2／R2 版本並回覆供應商', headline: 'B-10 PO-261125-07 能否照 Q2 更新工單', risk: '加急費超出內部上限' };
+    const risk = '薪資匯出不在本期；進度與測試時間尚未確認，不可自行補造';
+    if (B.simReply) return { steps, stage: 0, owner: 'mine', block: '客戶預計 12/9 前提供資料；測試時程待我方確認', headline: '客戶已確認本期範圍與規格 v2.0 一致', risk };
+    if (B.sent.length) return { steps, stage: 0, owner: 'others', block: '等待客戶提供資料準備清單', headline: '已回覆客戶本期功能與需準備資料', risk };
+    return { steps, stage: 0, owner: 'mine', block: B.draft.created ? '回覆草稿待檢查與寄出' : '客戶詢問本期功能、進度與需準備的資料', headline: 'HR-08 客戶詢問開發進度（規格以 v2.0 為準）', risk };
   }
-  const steps = ['需求接收', '需求拆解', '部門確認', '客戶回覆', '結案'];
-  const formalSent = D.sent.some((x) => x.id.startsWith('SENT-D-FORMAL'));
-  if (D.customerReply) return { steps, stage: 3, owner: 'mine', block: '客戶已接受 3%，其餘事項持續追蹤', headline: '日本客戶 #142 已回覆', risk: '不可承諾未確認的交付條件' };
-  if (formalSent) return { steps, stage: 3, owner: 'others', block: '等待客戶回覆', headline: '#142 正式日文回覆已模擬寄出', risk: '不可承諾未確認的交付條件' };
-  if (D.repliesIn) return { steps, stage: 3, owner: 'mine', block: '部門已回覆，等待我方回覆客戶', headline: '日本客戶 #142（DDR5）待正式回覆', risk: '不可承諾未確認的交付條件' };
-  if (D.draftsCreated) return { steps, stage: 2, owner: 'others', block: '等待財務／研發／採購／物流回覆', headline: '#142 已向各部門詢問', risk: '不可承諾未確認的交付條件' };
-  return { steps, stage: 1, owner: 'mine', block: '待拆解客戶要求並詢問部門', headline: '日本客戶 #142：8% 折扣、規格升級、12/18 入庫', risk: '不可承諾未確認的交付條件' };
+  if (c === 'D') {
+    const risk = '客戶要求 20% 不是核准結果；SSO 與資料保存條款不可承諾';
+    if (D.simReply) return { steps, stage: 0, owner: 'mine', block: '客戶等待資料保存條款的法務審查結果', headline: '客戶已了解 10% 折扣', risk };
+    if (D.sent.length) return { steps, stage: 0, owner: 'others', block: '等待客戶管理層評選', headline: '英文商務提案已模擬寄出', risk };
+    // 部門回信收齊前，球在六個部門手上：待他方處理（藍燈）
+    if (!D.repliesIn && !D.draft.created) return { steps, stage: 0, owner: 'others', block: '等待六部門確認最終提案內容（財務、產品、法務、資安、研發、客服）', headline: 'SG-08 Meridian Logistics 要求最終商務提案', risk };
+    return { steps, stage: 0, owner: 'mine', block: D.draft.created ? '英文回覆待檢查與寄出' : '六部門皆已回覆，待產生英文回覆', headline: 'SG-08 Meridian Logistics 要求最終商務提案', risk };
+  }
+  const risk = '原 18:00 修復承諾已無法達成；修復日期與補償不可承諾';
+  if (A.simReply) return { steps, stage: 0, owner: 'mine', block: '12/3 10:00 前更新進度；根因修復與補償審查進行中', headline: '客戶同意人工同步暫時方案', risk };
+  if (A.sent.length) return { steps, stage: 0, owner: 'others', block: '等待客戶回覆；12/3 10:00 前更新進度', headline: '已回覆客戶並提供暫時方案', risk };
+  return { steps, stage: 0, owner: 'mine', block: A.draft.created ? '回覆草稿待檢查與寄出' : '客戶追問未如期修復、恢復時間與補償', headline: 'EC-07 品悅生活電商追問修復進度與補償', risk };
 }
 
 const STATUS_LABEL: Record<Owner, string> = { mine: '待我方處理', others: '待他方處理', closed: '已結案' };
@@ -88,15 +86,14 @@ export function useProjects(): Proj[] {
       const s = stateOf(c, A, B, D);
       const g = guides[c];
       const first = g.findIndex((x) => !x.done);
-      const steps = c === 'A' ? aGuideView(A).shorts : SHORTS[c];
-      Object.assign(s, { steps, stage: first < 0 ? g.length : first });
+      Object.assign(s, { stage: first < 0 ? g.length : first });
       const follow = follows[c];
       const open = follow.filter(isOpen);
       const urgent = open.filter((f) => { const k = dueKey(f.due).k; return f.priority === 'P1' && k !== null && k <= TODAY; });
       const mails = mailsOf(c, extra[c]);
       const groups = [...new Set(mails.map((m) => m.group))];
       const owner: Owner = open.length === 0 ? 'closed' : s.owner;
-      return { c, ...s, done: g.map((x) => x.done), full: g.map((x) => x.label), owner, status: STATUS_LABEL[owner], label: c === 'D' ? 'C' : CASES[c].code, name: c === 'D' ? CASES[c].project + ' 日本客戶' : CASES[c].short, follow, open, urgent, mails: mails.length, groups };
+      return { c, ...s, done: g.map((x) => x.done), full: g.map((x) => x.label), owner, status: STATUS_LABEL[owner], label: CASES[c].short, name: CASES[c].title, follow, open, urgent, mails: mails.length, groups };
     });
   })();
 }
@@ -132,7 +129,7 @@ export function Dashboard() {
           <div className="dash-flex">
             <Ring n={totalMail} label="所有信件" parts={projects.map((p) => ({ v: p.mails, color: PROJECT_COLOR[p.c] }))} />
             <div className="dash-legend">
-              {projects.map((p) => <span key={p.c}><i style={{ background: PROJECT_COLOR[p.c] }} />{p.label}｜{p.name} {p.mails} 封</span>)}
+              {projects.map((p) => <span key={p.c}><i style={{ background: PROJECT_COLOR[p.c] }} />{p.name} {p.mails} 封</span>)}
               <button className="btn" onClick={() => setNav((n) => ({ ...n, page: 'inbox' }))} data-testid="dash-all-mail">查看所有信件 ↗</button>
             </div>
           </div>
@@ -161,7 +158,7 @@ export function Dashboard() {
         {urgent.map((p) => (
           <section key={p.c} className="dash-card dash-urgent" data-testid={`dash-urgent-${p.c}`}>
             <div style={{ flex: 1 }}>
-              <h3>{p.label}｜{p.headline}</h3>
+              <h3 className="dash-urgent-t">{p.label}｜{p.headline}</h3>
               <span className="small muted">{p.block}・{p.urgent.map((f) => `${f.title}（${f.due.replace(/（.*?）/, '')}）`).join('、')}</span>
             </div>
             <button className="btn primary" onClick={() => openCase(p.c, { kind: 'mail', id: CASES[p.c].entry }, '跟進')}>立即處理 →</button>
@@ -178,7 +175,7 @@ export function Dashboard() {
       {rows.map((p) => (
         <article key={p.c} className="dash-card dash-proj" style={{ '--pc': PROJECT_COLOR[p.c], '--n': p.steps.length, '--cat': CAT_COLOR[catOf(p)].c, '--cat-t': CAT_COLOR[catOf(p)].t } as React.CSSProperties} data-testid={`dash-proj-${p.c}`}>
           <div>
-            <div className="small muted">專案 {p.label}・{p.mails} 封・未結 {p.open.length} 項</div>
+            <div className="small muted">{CASES[p.c].type}・{CASES[p.c].stage}・{p.mails} 封・未結 {p.open.length} 項</div>
             <h3>{p.name}</h3>
             <div className="dash-status">{p.urgent.length > 0 ? `緊急・${p.status}` : p.status}</div>
             <div className="small muted dash-risk">⚠ {p.risk}</div>
@@ -200,7 +197,7 @@ export function Dashboard() {
       {closedN > 0 && (
         <details className="dash-card dash-archive">
           <summary>✓ 已結案專案（{closedN}）</summary>
-          {closed.map((p) => <p key={p.c}>{p.label}｜{p.name}　<span className="muted small">跟進事項皆已完成</span> <button className="btn" onClick={() => go(p)} data-testid={`go-${p.c}`}>查看歷史紀錄 →</button></p>)}
+          {closed.map((p) => <p key={p.c}>{p.name}　<span className="muted small">跟進事項皆已完成</span> <button className="btn" onClick={() => go(p)} data-testid={`go-${p.c}`}>查看歷史紀錄 →</button></p>)}
           {CLOSED_CASES.map((k) => <p key={k.id}>{k.name}　<span className="muted small">{k.closedAt.slice(5).replace('-', '/')} 結案・{k.summary}</span> <button className="btn" onClick={() => openClosed(k.id)} data-testid={`dash-closed-${k.id}`}>查看歷史紀錄 →</button></p>)}
         </details>
       )}
