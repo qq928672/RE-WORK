@@ -109,6 +109,20 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
   );
 }
 
+/** 即時時鐘：中文日期＋星期，時間到秒、每秒更新 */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(id); }, []);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const week = '日一二三四五六'[now.getDay()];
+  return (
+    <span className="top-clock" data-testid="top-clock" title={`${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日`}>
+      <span className="tc-date">{now.getMonth() + 1} 月 {now.getDate()} 日・週{week}</span>
+      <span className="tc-time"><i aria-hidden="true" />{p(now.getHours())}:{p(now.getMinutes())}:{p(now.getSeconds())}</span>
+    </span>
+  );
+}
+
 function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
   const { nav, setNav } = useNav();
   const [q, setQ] = useState('');
@@ -129,14 +143,26 @@ function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
   const role = inCase ? CASES[c].role : '業務經理';
   const urgent = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter((f) => isOpen(f) && f.priority === 'P1').length;
   return (
-    <header className="top">
+    <header className={`top ${nav.page !== 'inbox' ? 'has-ai' : ''}`}>
       {/* 收件匣已有 AI 智能搜尋，頂列不再放搜尋框（Ctrl K 仍可開啟） */}
-      <div className="crumb" data-testid="crumb" style={nav.page === 'inbox' ? { flex: 1 } : undefined}>{crumb}</div>
+      {nav.page === 'overview' ? (
+        <>
+          {/* 兩行：標題為主，日期時間與刷新為輔 */}
+          <div className="top-today">
+            <div className="crumb" data-testid="crumb">今日工作總覽</div>
+            <div className="tt-meta">
+              <Clock />
+              <button className="top-refresh" onClick={() => window.location.reload()} title="重新讀取最新信件與資料（已做的操作會保留）" data-testid="top-refresh">⟳ 一鍵刷新</button>
+            </div>
+          </div>
+        </>
+      ) : <div className="crumb" data-testid="crumb" style={nav.page === 'inbox' ? { flex: 1 } : undefined}>{crumb}</div>}
       {/* 與收件匣「AI 智能搜尋」同款：輸入後開啟語意搜尋面板，聚焦時列出常用查詢 */}
       {nav.page !== 'inbox' && (
         <form className="xw-search top-ai" onSubmit={(e) => { e.preventDefault(); onSearch(q.trim()); }}>
           <b>AI 智能搜尋</b>
-          <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSug(true)} onBlur={() => setSug(false)} onKeyDown={(e) => { if (e.key === 'Escape') setSug(false); }} placeholder="搜尋專案、郵件或商務條件…（語意搜尋）" data-testid="open-palette" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSug(true)} onBlur={() => setSug(false)} onKeyDown={(e) => { if (e.key === 'Escape') setSug(false); }} placeholder="搜尋專案、郵件或商務條件…" title="語意搜尋：用一句話描述要找的資訊" data-testid="open-palette" />
+          <kbd>Ctrl K</kbd>
           <button aria-label="搜尋">↗</button>
           {sug && (
             <div className="iw-sug" data-testid="top-suggest">
