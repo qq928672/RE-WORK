@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CASES, dataProblems, mailById, mailsOf } from './data';
 import { StoreProvider, useStore } from './store';
-import { describeRef, SearchPalette, traceText } from './tools';
+import { describeRef, SEARCH_EXAMPLES, SearchPalette, traceText } from './tools';
 import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem } from './types';
 import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, useConfirm, useNav, type Nav, type Page } from './ui';
 import { motion, MotionConfig } from 'motion/react';
@@ -14,7 +14,6 @@ import { aFacts, aFollow, FollowList, PLAN_LABEL } from './caseA';
 import { bFacts, bFollow, B_DRAFT_ID } from './caseB';
 import { dFacts, dFollow, D_FORMAL } from './caseD';
 import { ddr5 } from './data';
-import { dataSource } from './remote';
 
 const NAV_KEY = 'rework.demo.v1.nav';
 
@@ -110,16 +109,11 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
   );
 }
 
-/** 信件資料來源：Cloudflare D1（雲端）或打包的本機資料（備援） */
-function DataSourceTag() {
-  const s = dataSource;
-  return s.mode === 'remote'
-    ? <span className="db-tag on" data-testid="data-source" title={`開站時（${s.at}）由 Cloudflare D1 讀取 ${s.count} 封信件，來回 ${s.ms} ms${s.added ? `；含資料庫新增 ${s.added} 封` : ''}。語意搜尋走 Workers AI＋Vectorize。`}><i />Cloudflare D1・{s.count} 封・{s.ms} ms</span>
-    : <span className="db-tag" data-testid="data-source" title={`${s.reason}，改用網站內建的本機資料。`}><i />本機備援資料</span>;
-}
-
-function Topbar({ onSearch }: { onSearch: () => void }) {
+function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
   const { nav, setNav } = useNav();
+  const [q, setQ] = useState('');
+  const [sug, setSug] = useState(false);
+  const hints = (['A', 'B', 'D'] as CaseId[]).map((x) => SEARCH_EXAMPLES[x][0]);
   const { A, B, D } = useStore();
   const c = nav.caseId;
   const label = NAV_ITEMS.find(([p]) => p === nav.page)?.[1] ?? '收件匣';
@@ -131,17 +125,28 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
     : nav.page === 'other' ? '收件匣 / 其他 / 非專案郵件' : nav.page === 'closed' ? '收件匣 / 已結案 / 歷史紀錄'
     : `${label} / 2026.12.03 / 示範專案`;
   const inCase = nav.page === 'inbox' && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' && !!nav.inboxCase;
-  const who = inCase ? CASES[c].persona : '示範工作帳號';
-  const role = inCase ? CASES[c].role : '3 個專案';
+  const who = inCase ? CASES[c].persona : 'Peter';
+  const role = inCase ? CASES[c].role : '業務經理';
   const urgent = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter((f) => isOpen(f) && f.priority === 'P1').length;
   return (
     <header className="top">
       {/* 收件匣已有 AI 智能搜尋，頂列不再放搜尋框（Ctrl K 仍可開啟） */}
       <div className="crumb" data-testid="crumb" style={nav.page === 'inbox' ? { flex: 1 } : undefined}>{crumb}</div>
-      {nav.page !== 'inbox' && <button className="top-search" onClick={onSearch} data-testid="open-palette"><Icon name="search" size={17} /><span>搜尋全域專案、郵件或關鍵字</span><kbd>Ctrl K</kbd></button>}
-      <DataSourceTag />
+      {/* 與收件匣「AI 智能搜尋」同款：輸入後開啟語意搜尋面板，聚焦時列出常用查詢 */}
+      {nav.page !== 'inbox' && (
+        <form className="xw-search top-ai" onSubmit={(e) => { e.preventDefault(); onSearch(q.trim()); }}>
+          <b>AI 智能搜尋</b>
+          <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSug(true)} onBlur={() => setSug(false)} onKeyDown={(e) => { if (e.key === 'Escape') setSug(false); }} placeholder="搜尋專案、郵件或商務條件…（語意搜尋）" data-testid="open-palette" />
+          <button aria-label="搜尋">↗</button>
+          {sug && (
+            <div className="iw-sug" data-testid="top-suggest">
+              <span>常用查詢</span>
+              {hints.map((h) => <button type="button" key={h} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(h); setSug(false); onSearch(h); }} data-testid="top-hint">{h}</button>)}
+            </div>
+          )}
+        </form>
+      )}
       {nav.page === 'inbox' && <GuideBar key={c} c={c} inline />}
-      <span className="demo-tag">示範環境</span>
       <button className="top-bell" onClick={() => setNav((n) => ({ ...n, page: 'follow' }))} title={`${urgent} 項 P1 未結事項`} aria-label={`通知：${urgent} 項 P1 未結事項`} data-testid="top-bell">
         <Icon name="bell" size={20} />{urgent > 0 && <motion.i className="bell-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} />}
       </button>
@@ -277,11 +282,11 @@ function ComposeDialog({ onClose }: { onClose: () => void }) {
 function Shell() {
   const { nav } = useNav();
   const [compose, setCompose] = useState(false);
-  const [palette, setPalette] = useState(false);
+  const [palette, setPalette] = useState<string | null>(null);
   const follow = useAllFollow();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => (p === null ? '' : null)); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -292,8 +297,8 @@ function Shell() {
     <div className="app">
       <Sidebar onCompose={() => setCompose(true)} />
       <main className="main">
-        <Topbar onSearch={() => setPalette(true)} />
-        {palette && <SearchPalette onClose={() => setPalette(false)} follow={follow} />}
+        <Topbar onSearch={(q) => setPalette(q ?? '')} />
+        {palette !== null && <SearchPalette initial={palette || undefined} onClose={() => setPalette(null)} follow={follow} />}
         <div className="content">
           {nav.page === 'overview' && <Dashboard />}
           {nav.page === 'inbox' && <InboxPage />}

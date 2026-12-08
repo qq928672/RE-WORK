@@ -1379,3 +1379,4 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .top-demo { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .top-demo:hover { border-color: var(--lime-deep); }
 .top-demo.on { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+.top-ai { flex: none; margin-left: auto; width: min(440px, 38vw); background: #1d201a; }

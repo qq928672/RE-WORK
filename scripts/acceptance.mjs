@@ -84,7 +84,7 @@ try {
   await step('總覽（V15）：郵件概況、待辦與協作、專案狀態、緊急處理、專案進度', async () => {
     await T('nav-settings').click(); await T('reset-all').click(); await confirmOk();
     await T('overview').waitFor();
-    for (const id of ['dash-mail', 'dash-todo', 'dash-projects', 'dash-source', 'dash-proj-A', 'dash-proj-B', 'dash-proj-D']) await T(id).waitFor();
+    for (const id of ['dash-mail', 'dash-todo', 'dash-projects', 'dash-proj-A', 'dash-proj-B', 'dash-proj-D']) await T(id).waitFor();
     expect(await T('scenario-progress').count() === 0, '總覽不應再顯示情境進度卡');
     expect(await T('impact-summary').count() === 0 && await T('impact-card').count() === 0, '總覽不應再顯示導入成效');
     expect(await T('role-select').count() === 0, '頂列不應再顯示檢視身分');

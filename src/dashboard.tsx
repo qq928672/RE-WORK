@@ -10,7 +10,6 @@ import { useGuide } from './Workspace';
 import { bFollow } from './caseB';
 import { dFollow } from './caseD';
 import { dueKey, TODAY } from './insights';
-import { dataSource } from './remote';
 import { CLOSED_CASES } from './archive';
 
 const IDS: CaseId[] = ['A', 'B', 'D'];
@@ -119,14 +118,12 @@ export function Dashboard() {
   const others = active.filter((p) => p.owner === 'others').length;
   const urgent = active.filter((p) => p.urgent.length > 0);
   const rows = active.filter((p) => filter === 'all' || (filter === 'urgent' ? p.urgent.length > 0 : p.owner === filter));
-  const src = dataSource.mode === 'remote' ? `Cloudflare D1・${dataSource.count} 封` : '本機備援資料';
   const go = (p: Proj) => openCase(p.c, { kind: 'mail', id: CASES[p.c].entry });
 
   return (
     <div className="dash" data-testid="overview">
       <div className="dash-head">
-        <div><h1>工作總覽</h1><p>掌握專案進度、處理責任與下一步行動</p></div>
-        <span className="small muted" data-testid="dash-source">資料來源：{src}</span>
+        <div><h1>工作總覽</h1></div>
       </div>
 
       <div className="dash-metrics">
@@ -160,7 +157,7 @@ export function Dashboard() {
       </div>
 
       {urgent.length > 0 && <>
-        <div className="dash-sec"><h2 className="dash-red">緊急處理</h2><span className="small muted">{pad(urgent.length)} 項優先事項・P1 今日到期或逾期</span></div>
+        <div className="dash-sec"><h2 className="dash-red">緊急處理</h2></div>
         {urgent.map((p) => (
           <section key={p.c} className="dash-card dash-urgent" data-testid={`dash-urgent-${p.c}`}>
             <div style={{ flex: 1 }}>
@@ -172,7 +169,7 @@ export function Dashboard() {
         ))}
       </>}
 
-      <div className="dash-sec"><h2>專案進度</h2><span className="small muted">目前步驟以分類色標示・緊急優先</span></div>
+      <div className="dash-sec"><h2>專案進度</h2></div>
       <div className="dash-filters">
         {([['all', '全部'], ['mine', '待我方處理'], ['others', '待他方處理'], ['urgent', '緊急']] as const).map(([k, t]) => (
           <button key={k} className={`btn ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)} data-testid={`dash-filter-${k}`}>{k !== 'all' && <i className="fdot" style={{ background: CAT_COLOR[k].c }} />}{t}</button>
