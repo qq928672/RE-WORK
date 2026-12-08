@@ -13,7 +13,8 @@
     "render-brief": "node scripts/render_pages.mjs ../REWORK_Public_Product_Brief_V1.7.pdf docs/brief-pages 4 6 11 14",
     "build:cf": "tsc -b && tsc -p worker/tsconfig.json && vite build --base=/",
     "deploy:cf": "npm run build:cf && wrangler deploy",
-    "db:seed": "node scripts/build_d1_seed.mjs && wrangler d1 execute rework --remote --file=cloudflare/schema.sql && wrangler d1 execute rework --remote --file=cloudflare/seed.sql"
+    "db:seed": "node scripts/build_d1_seed.mjs && wrangler d1 execute rework --remote --file=cloudflare/schema.sql && wrangler d1 execute rework --remote --file=cloudflare/seed.sql",
+    "data:v2": "node scripts/v2/build.mjs && node scripts/v2/verify.mjs"
   },
   "dependencies": {
     "motion": "^14.14.0",
