@@ -374,7 +374,8 @@ export function GuideBar({ c }: { c: CaseId; inline?: boolean }) {
   };
   return (
     <>
-      <DemoFab on={demo} onClick={toggleDemo} title={demo ? '結束演示' : `自動演示：${CASES[c].short}（可拖曳移動）`} />
+      {/* 演示進行中隱藏浮動按鈕，避免擋住控制列；結束或暫停改用控制列上的 ✕、⏸ */}
+      {!demo && <DemoFab on={demo} onClick={toggleDemo} title={`自動演示：${CASES[c].short}（可拖曳移動）`} />}
       {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
     </>
   );

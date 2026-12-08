@@ -262,10 +262,15 @@ export function Tour({ c, steps, cur, go, onExit, onReplay }: Props) {
     return null;
   }, []);
 
-  /** 先平滑捲動到目標、等位置穩定，再把聚光燈移過去 */
+  /** 移到新目標：聚光燈立刻改追新目標（不再跟著上一個目標滑走）、游標停在原地等捲動結束；
+   *  目標已完整在可視範圍內（避開頂列與底部控制列）就不捲動，避免整頁來回晃動 */
   const focusOn = useCallback(async (el: HTMLElement) => {
     const t = token.current;
-    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: rm ? 'auto' : 'smooth' });
+    targetRef.current = el;
+    cursorEl.current = null;
+    const r0 = el.getBoundingClientRect();
+    const inView = r0.top >= 64 && r0.bottom <= window.innerHeight - 96 && r0.left >= 0 && r0.right <= window.innerWidth;
+    if (!inView) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: rm ? 'auto' : 'smooth' });
     let last = ''; let stable = 0; const end = Date.now() + 1200;
     const t0 = Date.now();
     while (Date.now() < end && (stable < 3 || Date.now() - t0 < 300)) {

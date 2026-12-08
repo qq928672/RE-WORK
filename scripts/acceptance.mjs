@@ -362,10 +362,11 @@ try {
     const b2 = await T('demo-toggle').boundingBox();
     expect(Math.abs(b2.x - b1.x) < 2 && Math.abs(b2.y - b1.y) < 2, '重整後應保留位置');
   });
-  await step('自動演示（SaaS）：聚光燈、說明卡、暫停／繼續，走到六部門協作後退出', async () => {
+  await step('自動演示（SaaS）：聚光燈、說明卡、暫停／繼續，走到六部門協作後退出；演示中隱藏浮動按鈕', async () => {
     await openCase('D');
     await T('demo-toggle').click();
     await T('demo-bar').waitFor();
+    expect(await T('demo-toggle').count() === 0, '演示進行中應隱藏浮動按鈕，避免擋住控制列');
     await T('spotlight').waitFor({ timeout: 10000 });
     const call = await text('spot-callout');
     expect(call.includes('目的') && call.includes('預期'), '說明卡應含目的與預期');
@@ -377,6 +378,7 @@ try {
     await T('tour-exit').click();
     const left = await page.locator('[data-testid="spotlight"], .spot-mask, [data-testid="v-cursor"], [data-testid="spot-callout"], [data-testid="demo-bar"]').count();
     expect(left === 0, `退出後不應殘留演示元素（剩 ${left}）`);
+    await T('demo-toggle').waitFor({ timeout: 3000 });
   });
   await step('小視窗：AI 工作區、信件列表與內容改為上下排列', async () => {
     await page.setViewportSize({ width: 900, height: 820 });

@@ -54,6 +54,7 @@ export interface CaseSpec {
   what: string;
   template: () => string;
   rules: Rule[];
+  /** 回覆必須提到的重點；寄送前檢查時缺少任一項即列為「缺漏必要內容」警示並停用寄送 */
   required: { k: string; re: RegExp }[];
   facts: Fact[];
   analyze: { title: string; steps: string[]; view: CenterView; tab: AiTab; input: string; basis: string[]; changes: string[]; toast: [string, string] };
@@ -121,6 +122,7 @@ export function useReplyActions(spec: CaseSpec) {
       steps: ['逐句比對草稿與已核准的來源', '檢查是否承諾未核准的條件', '檢查是否帶出內部資訊或自行補造資訊'],
       onDone: () => {
         const issues = runRules(text, spec.rules);
+        for (const r of spec.required) if (!r.re.test(text)) issues.push({ type: '缺漏必要內容', title: `缺少「${r.k}」`, detail: `草稿未提到「${r.k}」，回覆客戶的內容不完整。`, match: '（草稿中找不到此項）', fix: `補回「${r.k}」相關說明，或按「還原預置草稿」。`, evidence: [] });
         const res: CheckResult = { text, at: makeLog('', '', [], []).at, issues };
         const log = makeLog('寄送前檢查', `草稿 ${text.length} 字`, spec.checkBasis, issues.length ? issues.map((i) => `${i.type}：${i.title}（「${i.match}」）`) : ['無警示，可由人員確認模擬寄送']);
         set((s) => ({ ...s, check: res, log: [...s.log, log] }));
