@@ -313,7 +313,7 @@ async function summarizeLive(env: Env, caseCode: string, stage: string, facts: s
   // 外文信以中文翻譯為主（摘要以中文撰寫），標題保留寄件人與日期
   for (const m of mails) add({ kind: 'mail', id: m.id, title: `信件｜${m.date} ${m.time}｜${m.from_name ?? m.from_raw}｜${m.subject_zh ?? m.subject}`, text: (m.body_zh ?? m.body).slice(0, 1500), date: m.date });
   for (const a of atts) add({ kind: 'att', id: a.att_id, title: `附件｜${a.file_name}｜${a.cell ? '儲存格 ' + a.cell : '章節 ' + a.field}`, text: a.text, cell: a.cell, field: a.field, fileName: a.file_name });
-  for (const x of extra) add({ kind: x.kind === 'sent' ? 'sent' : 'extra', id: x.id || (x.kind === 'sent' ? '寄件備份' : '模擬回信'), title: `${x.kind === 'sent' ? '已模擬寄出的回覆' : '模擬追加的回信'}｜${x.date} ${x.time}｜${x.from}｜${x.subject}`, text: x.body, date: x.date });
+  for (const x of extra) add({ kind: x.kind === 'sent' ? 'sent' : 'extra', id: x.id || (x.kind === 'sent' ? '寄件備份' : '模擬回信'), title: `${x.kind === 'sent' ? '已模擬寄出的回覆' : '模擬追加的回信'}｜${[`${x.date} ${x.time}`.trim(), x.from, x.subject].filter(Boolean).join('｜')}`, text: x.body, date: x.date });
   if (facts.length) add({ kind: 'state', id: '目前進度', title: '系統記錄的目前進度', text: facts.join('\n') });
   const data = src.map((s) => `〔${s.n}〕${s.title}\n${s.text}`).join('\n\n');
   const base = { case: caseCode, stage, model: LLM, sources: src.length };

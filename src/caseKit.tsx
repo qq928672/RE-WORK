@@ -316,13 +316,14 @@ export function summaryPayload(s: ReplyState, follow: FollowItem[], o: { analyze
   const facts = [
     `${o.analyzed}：${s.ready ? '已完成' : '尚未完成'}`,
     ...(o.extraFacts ?? []),
-    `回覆草稿：${sent ? `已於 ${sent.at} 模擬寄出` : s.draft.created ? '已產生，尚未寄出' : '尚未產生'}`,
+    // 不放實際寄送時間：摘要以進度內容為快取鍵，放了時間會讓重置後重走同一步永遠讀不到已存摘要
+    `回覆草稿：${sent ? '已模擬寄出' : s.draft.created ? '已產生，尚未寄出' : '尚未產生'}`,
     `對方回信：${s.simReply ? '已收到（模擬追加）' : sent ? '等待對方回覆' : '尚未寄出回覆'}`,
     ...follow.filter((f) => f.status !== '已完成').slice(0, 8).map((f) => `未結事項：${f.title}（負責：${f.owner}；期限：${f.due}；狀態：${f.status}）`),
   ];
   const extra: SummaryPayload['extra'] = [
     ...s.extraMails.map((m) => ({ id: m.id, kind: 'mail' as const, from: m.fromName || m.from, date: m.date, time: m.time, subject: m.subjectZh ?? m.subject, body: m.bodyZh ?? m.body })),
-    ...s.sent.map((x) => ({ id: '寄件備份', kind: 'sent' as const, from: `寄給 ${x.to}`, date: x.at.slice(0, 10), time: x.at.slice(11, 16), subject: x.subject, body: x.body })),
+    ...s.sent.map((x) => ({ id: '寄件備份', kind: 'sent' as const, from: `寄給 ${x.to}`, date: '', time: '', subject: x.subject, body: x.body })),
   ];
   const stage = [s.ready ? '已分析' : '未分析', o.stageExtra, sent ? '已寄出' : s.draft.created ? '有草稿' : '無草稿', s.simReply ? '已回信' : ''].filter(Boolean).join('・');
   return { stage, facts, extra };
