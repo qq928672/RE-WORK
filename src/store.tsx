@@ -4,7 +4,7 @@ import type { CaseId, Evidence, LogEntry, Mail, SentItem } from './types';
 // ---------------- 各案狀態 ----------------
 // 三個專案共用「分析 → 回覆草稿 → 寄送前檢查 → 人工確認模擬寄送 → 模擬對方回信」流程
 export interface Issue {
-  type: '未核准承諾' | '內部資訊外洩' | '條件衝突' | '虛構資訊' | '缺漏必要內容';
+  type: '未核准承諾' | '對外信夾帶內部資料' | '內部資訊外洩' | '條件衝突' | '虛構資訊' | '缺漏必要內容';
   title: string;
   detail: string;
   match: string;

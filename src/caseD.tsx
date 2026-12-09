@@ -38,7 +38,7 @@ export function dTemplate(): string {
 
 const D_RULES: Rule[] = [
   {
-    type: '內部資訊外洩', title: '帶出內部成本或毛利', hit: /15,?800|26\.9\s*%|\bcost\b|\bmargin\b|成本|毛利/i, unless: /cost-effective/i,
+    type: '對外信夾帶內部資料', title: '帶出內部成本或毛利', hit: /15,?800|26\.9\s*%|\bcost\b|\bmargin\b|成本|毛利/i, unless: /cost-effective/i,
     detail: '報價試算中的內部成本與毛利僅供內部評估；財務明確要求不可寫進對外信件或報價。', fix: '刪除成本、毛利與相關數字，只保留核准後報價。',
     evidence: [evA('SG-F02', 'C9'), evM('SG-04', '附件中的成本與毛利欄位僅供內部評估')],
   },

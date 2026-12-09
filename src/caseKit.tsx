@@ -212,6 +212,9 @@ export function DraftEditor({ spec }: { spec: CaseSpec }) {
   );
 }
 
+/** 「對外信夾帶內部資料」舊名「內部資訊外洩」：瀏覽器裡存過的舊檢查結果仍可能是舊名；data-testid 維持舊名不變 */
+const LEAK = new Set<string>(['對外信夾帶內部資料', '內部資訊外洩']);
+
 export function CheckPanel({ spec }: { spec: CaseSpec }) {
   const [S] = useCaseState(spec.c);
   const act = useReplyActions(spec);
@@ -223,7 +226,7 @@ export function CheckPanel({ spec }: { spec: CaseSpec }) {
       <p className="small muted">依已核准的來源逐句比對（規則檢查，結果固定、可重現）；寄出仍需人員確認。</p>
       {stale && <div className="note warn">草稿在檢查後被修改，結果已失效；模擬寄送已停用，請重新檢查。</div>}
       {S.check?.issues.map((i, n) => (
-        <div key={i.title} className={`issue ${i.type === '內部資訊外洩' ? 'leak' : ''}`} data-testid={`${spec.testIds.issue}-${i.type}`}>
+        <div key={i.title} className={`issue ${LEAK.has(i.type) ? 'leak' : ''}`} data-testid={`${spec.testIds.issue}-${LEAK.has(i.type) ? '內部資訊外洩' : i.type}`}>
           <div className="issue-h"><span className="issue-n">{String(n + 1).padStart(2, '0')}</span><b>{i.type}｜{i.title}</b></div>
           <div>草稿：「<mark>{i.match}</mark>」</div>
           <div className="small">{i.detail}</div>
