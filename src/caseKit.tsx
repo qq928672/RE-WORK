@@ -7,6 +7,7 @@ import { makeLog, useRole, useStore, type CheckResult, type Issue, type ReplySta
 import type { AiTab, CaseId, CenterView, Evidence, FollowItem, Mail, SentItem } from './types';
 import { Badge, EvidenceChip, Flash, inScope, Prio, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
 import { SourceTrace, type Fact } from './tools';
+import { mailsOf } from './data';
 
 export const evM = (id: string, quote?: string, label = ''): Evidence => ({ label, ref: { kind: 'mail', id, quote } });
 export const evA = (id: string, cell?: string, label = ''): Evidence => ({ label, ref: { kind: 'att', id, cell } });
@@ -42,6 +43,43 @@ export function runRules(text: string, rules: Rule[]): Issue[] {
       out.push({ type: r.type, title: r.title, detail: r.detail, match: l.length > 70 ? l.slice(0, 70) + '…' : l, fix: r.fix, evidence: r.evidence });
       break;
     }
+  }
+  return out;
+}
+
+/** 數字與日期白名單：草稿裡的金額、百分比、日期、時間、天數，必須出自「已核准的預置回覆」或「客戶自己的來信」。
+ *  不必事先列出錯話的寫法，沒列進規則的數字（例：12/5 完成修復、保留 30 天）也會被抓到。 */
+const NUM_RE = /\d[\d,]*(?:\.\d+)?(?:\s*[/:：]\s*\d+)*\s*[%％]?/g;
+const splitLines = (t: string) => t.split(/\n|(?<=[。！？；])|(?<=[.!?;])\s+/).map((l) => l.trim()).filter(Boolean);
+const normNum = (s: string) => s.replace(/[\s,]/g, '').replace(/：/g, ':').replace(/％/g, '%').replace(/(^|[/:.])0+(?=\d)/g, '$1');
+/** 行首的條列編號（1. 2、 (3)）不算數字 */
+const numsIn = (line: string) => [...line.replace(/^\(?\d{1,2}[.、)）]\s*/, '').matchAll(NUM_RE)].map((m) => normNum(m[0])).filter((n) => /\d/.test(n));
+const allowCache = new Map<CaseId, Set<string>>();
+function allowedNums(spec: CaseSpec): Set<string> {
+  let s = allowCache.get(spec.c);
+  if (!s) {
+    const customer = mailsOf(spec.c).filter((m) => m.fromDept === '客戶').map((m) => [m.subject, m.subjectZh, m.body, m.bodyZh].filter(Boolean).join('\n'));
+    s = new Set([spec.template(), ...customer].flatMap((t) => splitLines(t).flatMap(numsIn)));
+    allowCache.set(spec.c, s);
+  }
+  return s;
+}
+export function checkNumbers(text: string, spec: CaseSpec, already: Issue[]): Issue[] {
+  const ok = allowedNums(spec);
+  const flagged = already.map((i) => i.match.replace(/…$/, '')).filter(Boolean);
+  const out: Issue[] = [];
+  for (const l of splitLines(text)) {
+    if (flagged.some((m) => l.startsWith(m))) continue; // 同一句已被其他規則擋下，不重複列
+    // 比對用正規化後的值，警示顯示草稿裡原本的寫法（保留千分位）
+    const raw = [...l.replace(/^\(?\d{1,2}[.、)）]\s*/, '').matchAll(NUM_RE)].map((m) => m[0].trim()).filter((r) => /\d/.test(r));
+    const bad = [...new Set(raw.filter((r) => !ok.has(normNum(r))))];
+    if (!bad.length) continue;
+    out.push({
+      type: '未經確認的數字', title: `沒有出處的數字：${bad.join('、')}`,
+      detail: '草稿裡的金額、百分比、日期與時間，必須出自已核准的回覆內容或客戶來信；這句的數字兩邊都找不到。',
+      match: l.length > 70 ? l.slice(0, 70) + '…' : l,
+      fix: '確認數字的來源；尚未核准請改為「待確認」或刪除，或按「還原預置草稿」。', evidence: [],
+    });
   }
   return out;
 }
@@ -123,6 +161,7 @@ export function useReplyActions(spec: CaseSpec) {
       steps: ['逐句比對草稿與已核准的來源', '檢查是否承諾未核准的條件', '檢查是否帶出內部資訊或自行補造資訊'],
       onDone: () => {
         const issues = runRules(text, spec.rules);
+        issues.push(...checkNumbers(text, spec, issues));
         for (const r of spec.required) if (!r.re.test(text)) issues.push({ type: '缺漏必要內容', title: `缺少「${r.k}」`, detail: `草稿未提到「${r.k}」，回覆客戶的內容不完整。`, match: '（草稿中找不到此項）', fix: `補回「${r.k}」相關說明，或按「還原預置草稿」。`, evidence: [] });
         const res: CheckResult = { text, at: makeLog('', '', [], []).at, issues };
         const log = makeLog('寄送前檢查', `草稿 ${text.length} 字`, spec.checkBasis, issues.length ? issues.map((i) => `${i.type}：${i.title}（「${i.match}」）`) : ['無警示，可由人員確認模擬寄送']);
