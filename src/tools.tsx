@@ -465,7 +465,8 @@ export function SearchPalette({ onClose, follow, initial }: { onClose: () => voi
   // 在專案工作區時，提示詞只列目前專案的；在總覽等頁面則每個專案各列 2 個
   const here = nav.page === 'inbox' && nav.inboxCase && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' ? nav.inboxCase : null;
   const examples = here ? SEARCH_EXAMPLES[here].map((p) => ({ c: here, p })) : CASE_ORDER.flatMap((c) => SEARCH_EXAMPLES[c].slice(0, 2).map((p) => ({ c, p })));
-  const docs = useMemo(() => [...buildDocs('B', B.extraMails, follow.B), ...buildDocs('D', D.extraMails, follow.D), ...buildDocs('A', A.extraMails, follow.A)], [A.extraMails, B.extraMails, D.extraMails, follow]);
+  // 收件匣已篩選某個專案時，只搜尋該專案的信件、附件與跟進事項
+  const docs = useMemo(() => [...buildDocs('B', B.extraMails, follow.B), ...buildDocs('D', D.extraMails, follow.D), ...buildDocs('A', A.extraMails, follow.A)].filter((d) => !here || d.c === here), [A.extraMails, B.extraMails, D.extraMails, follow, here]);
   const [q, setQ] = useState(initial ?? '');
   const [ran, setRan] = useState((initial ?? '').trim());
   const res = useMemo(() => (ran ? semanticSearch(ran, docs, 8) : null), [ran, docs]);
@@ -473,14 +474,14 @@ export function SearchPalette({ onClose, follow, initial }: { onClose: () => voi
   const CODE: Record<CaseId, string> = { A: CASES.A.short, B: CASES.B.short, D: CASES.D.short };
   const extraOf = (cc: CaseId) => (cc === 'A' ? A.extraMails : cc === 'B' ? B.extraMails : D.extraMails);
   const canOpen = (cc: CaseId, ref: EvidenceRef) => (ref.kind === 'att' ? !!attById(ref.id) : ref.kind === 'mail' && !!mailById(ref.id, extraOf(cc)));
-  const cloud = useCloudSearch(ran, undefined, canOpen, 4);
-  const ask = useCloudAsk(ran, undefined);
+  const cloud = useCloudSearch(ran, here ?? undefined, canOpen, 4);
+  const ask = useCloudAsk(ran, here ?? undefined);
   const showLocal = cloud.status === 'off' || cloud.status === 'fallback';
   return (
     <div className="palette-back" onClick={onClose} role="presentation">
       <div className="palette" role="dialog" aria-label="跨專案搜尋" onClick={(e) => e.stopPropagation()} data-testid="palette">
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); run(q); }}>
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }} placeholder="跨 3 個專案搜尋：用一句話描述要找的資訊…" data-testid="palette-input" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }} placeholder={here ? `在「${CASES[here].short}」搜尋：用一句話描述要找的資訊…` : '跨 3 個專案搜尋：用一句話描述要找的資訊…'} data-testid="palette-input" />
           <button className="btn primary" type="submit">搜尋</button>
         </form>
         {!res && (

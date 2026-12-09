@@ -227,7 +227,7 @@ function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
           )}
         </form>
       )}
-      {nav.page === 'inbox' && <GuideBar key={c} c={c} inline />}
+      <GuideBar />
       <NotifyBell />
       <div className="who"><span className="avatar">{who.slice(0, 1)}</span><span className="who-t"><b>{who}</b><span>{role}</span></span></div>
     </header>

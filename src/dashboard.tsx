@@ -110,7 +110,6 @@ export function Dashboard() {
   const closed = projects.filter((p) => p.owner === 'closed');
   const closedN = closed.length + CLOSED_CASES.length;
   const openClosed = (id: string) => setNav((n) => ({ ...n, page: 'closed', closedId: id }));
-  const totalMail = projects.reduce((n, p) => n + p.mails, 0);
   const mine = active.filter((p) => p.owner === 'mine').length;
   const others = active.filter((p) => p.owner === 'others').length;
   const urgent = active.filter((p) => p.urgent.length > 0);
@@ -124,13 +123,14 @@ export function Dashboard() {
       </div>
 
       <div className="dash-metrics">
-        <section className="dash-card" data-testid="dash-mail">
-          <h3>郵件概況</h3>
+        <section className="dash-card" data-testid="dash-projects">
+          <h3>專案狀態</h3>
           <div className="dash-flex">
-            <Ring n={totalMail} label="所有信件" parts={projects.map((p) => ({ v: p.mails, color: PROJECT_COLOR[p.c] }))} />
+            <Ring n={projects.length + CLOSED_CASES.length} label="專案總數" parts={[{ v: active.length, color: '#c5f36b' }, { v: closedN, color: '#dfe3d9' }]} />
             <div className="dash-legend">
-              {projects.map((p) => <span key={p.c}><i style={{ background: PROJECT_COLOR[p.c] }} />{p.name} {p.mails} 封</span>)}
-              <button className="btn" onClick={() => setNav((n) => ({ ...n, page: 'inbox' }))} data-testid="dash-all-mail">查看所有信件 ↗</button>
+              <span><i style={{ background: '#c5f36b' }} />進行中 {active.length}</span>
+              <span><i style={{ background: '#dfe3d9' }} />已結案 {closedN}</span>
+              <span className="dash-red">緊急處理 {urgent.length}（含於進行中）</span>
             </div>
           </div>
         </section>
@@ -140,14 +140,13 @@ export function Dashboard() {
           <button className={`dash-mbtn secondary ${filter === 'others' ? 'on' : ''}`} onClick={() => setFilter(filter === 'others' ? 'all' : 'others')} data-testid="dash-others"><b>{pad(others)}</b><span>待他方處理<br /><small>等待協作或回覆</small></span></button>
           <small className="muted">以進行中專案數統計・未結跟進事項 {projects.reduce((n, p) => n + p.open.length, 0)} 項</small>
         </section>
-        <section className="dash-card" data-testid="dash-projects">
-          <h3>專案狀態</h3>
+        <section className="dash-card" data-testid="dash-mail">
+          <h3>專案概況</h3>
           <div className="dash-flex">
-            <Ring n={projects.length + CLOSED_CASES.length} label="專案總數" parts={[{ v: active.length, color: '#c5f36b' }, { v: closedN, color: '#dfe3d9' }]} />
+            <Ring n={projects.length} label="進行中專案" parts={projects.map((p) => ({ v: 1, color: PROJECT_COLOR[p.c] }))} />
             <div className="dash-legend">
-              <span><i style={{ background: '#c5f36b' }} />進行中 {active.length}</span>
-              <span><i style={{ background: '#dfe3d9' }} />已結案 {closedN}</span>
-              <span className="dash-red">緊急處理 {urgent.length}（含於進行中）</span>
+              {projects.map((p) => <span key={p.c}><i style={{ background: PROJECT_COLOR[p.c] }} />{p.name}</span>)}
+              <button className="btn" onClick={() => setNav((n) => ({ ...n, page: 'inbox' }))} data-testid="dash-all-mail">查看所有信件 ↗</button>
             </div>
           </div>
         </section>
@@ -168,7 +167,7 @@ export function Dashboard() {
 
       <div className="dash-sec"><h2>專案進度</h2></div>
       <div className="dash-filters">
-        {([['all', '全部'], ['mine', '待我方處理'], ['others', '待他方處理'], ['urgent', '緊急']] as const).map(([k, t]) => (
+        {([['all', '全部'], ['urgent', '緊急'], ['mine', '待我方處理'], ['others', '待他方處理']] as const).map(([k, t]) => (
           <button key={k} className={`btn ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)} data-testid={`dash-filter-${k}`}>{k !== 'all' && <i className="fdot" style={{ background: CAT_COLOR[k].c }} />}{t}</button>
         ))}
       </div>

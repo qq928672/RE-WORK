@@ -74,6 +74,8 @@ export function InboxPage() {
   const [zhFor, setZhFor] = useState<string | null>(null);
   // 下方右欄：center＝信件、證據或 AI 產出（摘要、比對）；ai＝目前分頁的 AI 工作內容
   const [view, setView] = useState<'center' | 'ai'>('center');
+  // 儀表板收合：只由右上按鈕收合／展開，讓下方內容往上浮
+  const [shrink, setShrink] = useState(false);
 
   const isStar = (m: Mail) => stars[m.case].includes(`mail:${m.id}`) || m.attachments.some((a) => stars[m.case].some((k) => k === `att:${a.id}` || k.startsWith(`att:${a.id}@@`)));
   const list = all.filter((m) => filter === 'all' || (filter === 'star' ? isStar(m) : m.case === filter));
@@ -157,7 +159,7 @@ export function InboxPage() {
   return (
     <div className="xpage" data-testid="inbox-page">
       {palette !== null && <SearchPalette initial={palette} follow={follow} onClose={() => setPalette(null)} />}
-      <section className="xw iw" data-testid="inbox-ai" style={{ '--pc': PROJECT_COLOR[c], '--cat': cat.c } as React.CSSProperties}>
+      <section className={`xw iw ${shrink ? 'shrink' : ''}`} data-testid="inbox-ai" style={{ '--pc': PROJECT_COLOR[c], '--cat': cat.c } as React.CSSProperties}>
         <div className="xw-top">
           <h2>✧ AI WORKSPACE</h2>
           <form className="xw-search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) setPalette(q.trim()); }}>
@@ -171,6 +173,7 @@ export function InboxPage() {
               </div>
             )}
           </form>
+          <button className="iw-fold" onClick={() => setShrink((x) => !x)} aria-expanded={!shrink} data-testid="inbox-fold">{shrink ? '展開儀表板 ▾' : '收合儀表板 ▴'}</button>
         </div>
         <div className="xw-body">
           <div className="xw-left">

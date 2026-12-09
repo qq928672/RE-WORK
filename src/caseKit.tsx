@@ -302,6 +302,7 @@ export function FollowTab({ spec, follow }: { spec: CaseSpec; follow: FollowItem
   );
 }
 
+/** 負責人以「部門＋姓名」醒目標示：逐項追蹤時要能一眼看出該通知哪個部門、找誰 */
 export function FollowList({ items: all, c }: { items: FollowItem[]; c: CaseId }) {
   // AI 工作區選「部門對話」時，只列出證據出自該對話的事項
   const sf = useScopeFilter();
@@ -312,7 +313,7 @@ export function FollowList({ items: all, c }: { items: FollowItem[]; c: CaseId }
       {items.map((it) => (
         <div key={it.id} className={`fi ${it.changed ? 'changed' : ''}`} data-testid={`fi-${it.id}`}>
           <div className="fi-head"><Prio p={it.priority} /><b>{it.title}</b><Flash value={it.status}><StatusBadge s={it.status} testId={`fs-${it.id}`} /></Flash></div>
-          <div className="fi-meta"><span>負責 {it.owner}</span><span>期限 {it.due}</span></div>
+          <div className="fi-meta"><span className="fi-owners" data-testid={`fo-${it.id}`}>{it.owner.split('、').map((o) => { const [d, n] = o.includes('／') ? o.split('／') : ['', o]; return <span key={o} className="fi-owner">{d && <em>{d}</em>}<b>{n}</b></span>; })}</span><span>期限 {it.due}</span></div>
           <div className="fi-detail">{it.detail}</div>
           <div className="fi-done">完成條件：{it.doneWhen}</div>
           <div className="evs">{it.evidence.map((e, i) => <EvidenceChip key={i} c={c} ev={e} />)}</div>

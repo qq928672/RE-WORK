@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // 海外 SaaS 平台企業授權合作：英文客戶來信＋中文內部信件，整合各部門意見，區分客戶要求、已核准與待審條件，產生英文商務回覆。
 import { PEOPLE } from './data';
 import { makeLog, useStore, type DState } from './store';
@@ -214,7 +215,16 @@ export function useDActions() {
     run({
       title: '展開六部門協作',
       steps: ['拆解 SG-08 客戶要求：價格與折扣、功能與支援、資料保存立場', '比對需求書、報價試算與合約草案的待確認項目', '判斷負責部門：財務、產品、法務、資安、研發、客服', '為每個部門產生中文詢問草稿（未寄出）'],
-      onDone: () => {
+      onDone: async () => {
+        // 先以彈窗列出 AI 判斷的部門，人工逐一勾選確認後才建立詢問草稿、顯示在下方
+        let picked = new Set(DEPT6.map((x) => x.d));
+        const ok = await confirm({
+          title: 'AI 判斷需要詢問 6 個部門',
+          body: <DeptPicker onChange={(p) => { picked = p; }} />,
+          ok: '確定，建立詢問草稿', testId: 'confirm-fanout',
+        });
+        if (!ok) return;
+        if (picked.size < DEPT6.length) { notify({ tone: 'warn', title: '尚未全部勾選', body: `這封信的三項要求需要 6 個部門確認；目前只勾選 ${picked.size} 個，請重新展開並全部勾選。`, caseId: C }); return; }
         const log = makeLog('展開六部門協作', 'SG-08 客戶要求最終商務提案', ['SG-08', 'SG-05', 'SG-F01'], DEPT6.map((x) => `${x.d}／${x.who}：詢問草稿已建立（未寄出）`));
         setD((s) => (s.asked ? s : { ...s, asked: true, log: [...s.log, log] }));
         setCenter(C, { kind: 'compare' });
@@ -308,6 +318,25 @@ export function TermsBoard() {
   );
 }
 
+/** 展開六部門協作的彈窗：列出 AI 判斷的部門與原因，人工勾選確認 */
+function DeptPicker({ onChange }: { onChange: (p: Set<string>) => void }) {
+  const [sel, setSel] = useState<Set<string>>(() => new Set(DEPT6.map((x) => x.d)));
+  const toggle = (d: string) => { const n = new Set(sel); if (n.has(d)) n.delete(d); else n.add(d); onChange(n); setSel(n); };
+  return (
+    <div className="dpick" data-testid="d-picker">
+      <p className="small muted">依 SG-08 客戶的三項要求與需求書，AI 判斷需要以下部門確認。請逐一確認後按「確定」，詢問草稿才會建立並顯示在下方（不會寄出）。</p>
+      {DEPT6.map((x) => (
+        <label key={x.d} className={`dpick-row ${sel.has(x.d) ? 'on' : ''}`} data-testid={`d-pick-${x.d}`}>
+          <input type="checkbox" checked={sel.has(x.d)} onChange={() => toggle(x.d)} />
+          <span className="dpick-who"><em>{x.d}</em><b>{x.who}</b></span>
+          <span className="dpick-why">{x.why}</span>
+        </label>
+      ))}
+      <div className={`dpick-count ${sel.size === DEPT6.length ? 'ok' : ''}`}>已勾選 {sel.size}／{DEPT6.length}{sel.size < DEPT6.length && '・需全部勾選才能建立詢問'}</div>
+    </div>
+  );
+}
+
 /** 中欄：六部門協作（AI 展開的詢問草稿 → 部門回信） */
 export function DeptFanout() {
   const { D } = useStore();
@@ -328,13 +357,14 @@ export function DeptFanout() {
             : <button className="vc-go" onClick={act.sendAsks} data-testid="d-send-asks">確認並模擬寄出 6 封詢問 →</button>}
         </div>
       </div>
-      <div className="dept-grid" data-testid="d-asks">
+      <div className="ask-grid" data-testid="d-asks">
         {DEPT6.map((x) => (
-          <div key={x.d} className="collab" data-testid={`d-ask-${x.d}`}>
-            <div className="row between"><b>{x.d}｜{x.who}</b>{D.repliesIn ? <Badge tone="ok">已回覆</Badge> : <Badge tone="wait">草稿未寄出</Badge>}</div>
-            <div className="small muted">為什麼問：{x.why} {x.why_ev.map((e, k) => <EvidenceChip key={k} c={C} ev={e} />)}</div>
-            <div className="small"><b>詢問：</b>{x.ask}</div>
-            {D.repliesIn && <div className="small"><b>回覆：</b>{x.ans} <Badge tone="sim">模擬追加</Badge><div className="evs"><EvidenceChip c={C} ev={x.ans_ev} /></div></div>}
+          <div key={x.d} className="ask-card" data-testid={`d-ask-${x.d}`}>
+            <div className="ask-head"><span className="ask-who"><em>{x.d}</em><b>{x.who}</b></span>{D.repliesIn ? <Badge tone="ok">已回覆</Badge> : <Badge tone="wait">草稿未寄出</Badge>}</div>
+            <div className="ask-why"><span className="ask-k">為什麼問</span>{x.why}</div>
+            <div className="ask-src">{x.why_ev.map((e, k) => <EvidenceChip key={k} c={C} ev={e} />)}</div>
+            <div className="ask-q"><span className="ask-k">詢問</span>{x.ask}</div>
+            {D.repliesIn && <div className="ask-a"><span className="ask-k">回覆 <Badge tone="sim">模擬追加</Badge></span>{x.ans}<div className="evs"><EvidenceChip c={C} ev={x.ans_ev} /></div></div>}
           </div>
         ))}
       </div>

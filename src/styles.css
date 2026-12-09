@@ -1491,3 +1491,81 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .ls-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-bottom: 8px; }
 .linklike { border: 0; background: none; padding: 0; color: #2d5f17; font-weight: 700; text-decoration: underline; cursor: pointer; font-size: inherit; }
 .linklike:disabled { color: #9a9e94; cursor: default; text-decoration: none; }
+
+/* 收件匣：查看跟進時儀表板往內收合（只留專案名稱與分頁），下方跟進事項往上浮 */
+.xw.iw .xw-body, .xw.iw .xw-left { transition: height .45s cubic-bezier(.2,.8,.2,1), gap .45s; }
+.xw.iw .iw-steps, .xw.iw .iw-stage, .xw.iw .xw-instant, .xw.iw .xw-status { transition: max-height .45s cubic-bezier(.2,.8,.2,1), opacity .25s, margin .45s; max-height: 400px; }
+.xw.iw.shrink .xw-body { height: 52px; }
+.xw.iw.shrink .xw-left { gap: 0; overflow: hidden; }
+.xw.iw.shrink .iw-steps, .xw.iw.shrink .iw-stage, .xw.iw.shrink .xw-instant, .xw.iw.shrink .xw-status { max-height: 0; opacity: 0; overflow: hidden; margin: 0; pointer-events: none; }
+.xw.iw.shrink .xw-tabs { margin-bottom: 0; }
+.iw-fold { flex: none; background: transparent; border: 1px solid #4a5143; color: #e1e5da; border-radius: 16px; padding: 6px 14px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.iw-fold:hover { border-color: var(--lime); color: var(--lime); }
+@media (max-width: 900px) { .xw.iw.shrink .xw-body { height: auto; } .xw.iw.shrink .xw-left { border-bottom: 0; padding-bottom: 0; } }
+
+/* 跟進事項：負責的「部門＋姓名」醒目標示 */
+.fi-meta { align-items: center; flex-wrap: wrap; }
+.fi-owners { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.fi-owner { display: inline-flex; align-items: stretch; border: 1.5px solid #e08a1e; border-radius: 6px; overflow: hidden; font-size: 12.5px; line-height: 1; }
+.fi-owner em { font-style: normal; font-weight: 800; background: #e08a1e; color: #fff; padding: 4px 7px; }
+.fi-owner b { font-weight: 800; color: var(--ink); background: #fff6ea; padding: 4px 8px; }
+
+/* 六部門協作：勾選彈窗 */
+.dpick { display: grid; gap: 8px; }
+.dpick > p { margin: 0 0 4px; }
+.dpick-row { display: grid; grid-template-columns: auto 132px 1fr; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 13px; transition: background .15s, border-color .15s; }
+.dpick-row.on { border-color: var(--lime-deep); background: var(--lime-soft); }
+.dpick-row input { width: 16px; height: 16px; accent-color: #5a7a12; }
+.dpick-who { display: inline-flex; gap: 6px; align-items: baseline; }
+.dpick-who em, .ask-who em { font-style: normal; font-weight: 800; }
+.dpick-why { color: var(--muted); }
+.dpick-count { font-size: 12.5px; font-weight: 700; color: #b5651d; }
+.dpick-count.ok { color: #4d6b0f; }
+.modal:has(.dpick) { width: 600px; }
+
+/* 六部門協作：詢問卡片（3 欄等高，內容對齊） */
+.ask-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.ask-card { display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.ask-who { display: inline-flex; gap: 6px; align-items: baseline; font-size: 15px; }
+.ask-who em { color: var(--muted); font-size: 13px; }
+.ask-k { display: block; font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: .04em; margin-bottom: 2px; }
+.ask-why { font-size: 13px; }
+.ask-src { display: flex; flex-wrap: wrap; gap: 4px; }
+.ask-src .ev-chip, .ask-src button { max-width: 100%; }
+.ask-q { font-size: 13px; line-height: 1.6; background: #f6f7f2; border-radius: 8px; padding: 8px 10px; margin-top: auto; }
+.ask-a { font-size: 13px; line-height: 1.6; background: var(--lime-soft); border-radius: 8px; padding: 8px 10px; }
+.vc:has(> .ask-grid) { container-type: inline-size; }
+@container (max-width: 720px) { .ask-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 460px) { .ask-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .dpick-row { grid-template-columns: auto 1fr; } .dpick-why { grid-column: 2; } }
+
+/* 自動演示：段落標示 */
+.spot-callout .sc-sec { font-size: 11.5px; font-weight: 800; color: #5a7a12; letter-spacing: .04em; margin-bottom: 4px; }
+.tour-dots i.sec-start { margin-left: 7px; }
+.actor-tag.tour-nav { background: #eef0ea; color: #4a5143; }
+
+/* 自動演示：說明卡內容太長時可捲動；確認視窗上方空間不夠時縮短 */
+.spot-callout { max-height: min(320px, 48vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.spot-callout.tight .sc-beats, .spot-callout.tight .sc-why, .spot-callout.tight .sc-body, .spot-callout.tight .sc-impact .sc-before { display: none; }
+.spot-callout .sc-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.spot-callout .sc-pain { font-size: 10.5px; font-weight: 700; letter-spacing: 0; color: #9a4a1c; background: #fbe9dc; border-radius: 10px; padding: 1px 7px; }
+.tour-bar .tcase { max-width: 150px; font-weight: 700; }
+
+/* 演示控制列：兩列排版（上：專案與功能／下：進度與播放），次要設定收進「⋯」 */
+.tour-bar:not(.mini) { padding: 8px 10px 8px 8px; gap: 6px; align-items: stretch; }
+.tour-bar:not(.mini) .tour-grip { align-self: center; }
+.tb-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.tb-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tb-feat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 13.5px; }
+.tb-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; padding-left: 12px; }
+.tbtn.sm { width: 28px; height: 28px; font-size: 13px; }
+.tbtn.wide { width: 100%; padding: 0 10px; justify-content: start; display: flex; align-items: center; font-size: 12.5px; white-space: nowrap; }
+.tb-more { position: relative; }
+.tb-pop { position: absolute; right: 0; bottom: calc(100% + 10px); display: flex; flex-direction: column; gap: 6px; min-width: 160px; padding: 10px; background: var(--side); border: 1px solid #44483f; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.35); z-index: 2; }
+.tour-bar.moved .tb-pop { bottom: auto; top: calc(100% + 10px); }
+.tb-pop label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #c9cbc2; }
+.tour-bar .tour-prog { flex: 1 1 auto; }
+.tour-bar .tour-prog .small { max-width: 260px; }
+.tour-bar .tour-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tour-bar .tour-ctl { padding-left: 12px; }

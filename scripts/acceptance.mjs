@@ -207,8 +207,12 @@ try {
   });
   await step('一封信展開六部門協作：6 封詢問草稿 → 人工確認 → 6 封部門回信（模擬追加）', async () => {
     await T('see-context').click();
-    await T('d-fanout').waitFor({ timeout: 15000 });
     const depts = ['財務', '產品', '法務', '資安', '研發', '客服'];
+    await T('confirm-fanout').waitFor({ timeout: 15000 });
+    expect(await page.locator('[data-testid="d-fanout"]').count() === 0, '勾選確認前不應顯示部門詢問');
+    for (const d of depts) expect(await page.locator(`[data-testid="d-pick-${d}"] input`).isChecked(), `彈窗應預先勾選 ${d}`);
+    await confirmOk();
+    await T('d-fanout').waitFor({ timeout: 15000 });
     for (const d of depts) expect((await text(`d-ask-${d}`)).includes('草稿未寄出'), `${d} 詢問應為草稿未寄出`);
     expect((await caseState('D')).extraMails.length === 0, '確認前不應有部門回信');
     await shot('05_D_fanout.png');
@@ -362,18 +366,26 @@ try {
     const b2 = await T('demo-toggle').boundingBox();
     expect(Math.abs(b2.x - b1.x) < 2 && Math.abs(b2.y - b1.y) < 2, '重整後應保留位置');
   });
-  await step('自動演示（SaaS）：聚光燈、說明卡、暫停／繼續，走到六部門協作後退出；演示中隱藏浮動按鈕', async () => {
+  await step('自動演示（SaaS）：下拉選專案、從工作總覽開始、空白鍵暫停／繼續、→ 快轉到六部門協作後退出；演示中隱藏浮動按鈕', async () => {
     await openCase('D');
     await T('demo-toggle').click();
     await T('demo-bar').waitFor();
     expect(await T('demo-toggle').count() === 0, '演示進行中應隱藏浮動按鈕，避免擋住控制列');
+    expect(await T('tour-case').inputValue() === 'D', '應演示目前專案（SaaS）');
     await T('spotlight').waitFor({ timeout: 10000 });
+    expect(await page.locator('[data-testid="overview"]').count() > 0, '演示應從工作總覽開始');
     const call = await text('spot-callout');
     expect(call.includes('目的') && call.includes('預期'), '說明卡應含目的與預期');
-    await T('tour-pause').click();
-    expect((await text('demo-bar')).includes('已暫停'), '應顯示已暫停');
-    await T('tour-resume').click();
-    await T('d-fanout').waitFor({ timeout: 90000 });
+    await page.keyboard.press('Space');
+    expect((await text('demo-bar')).includes('已暫停'), '空白鍵應暫停');
+    await page.keyboard.press('Space');
+    expect(!(await text('demo-bar')).includes('已暫停'), '空白鍵應繼續');
+    // → 快轉目前這步，直到第 4 段的部門卡片出現
+    for (let k = 0; k < 8 && !(await page.locator('[data-testid="d-fanout"]').count()); k++) {
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(2500);
+    }
+    await T('d-fanout').waitFor({ timeout: 30000 });
     await shot('12_demo_fanout.png');
     await T('tour-exit').click();
     const left = await page.locator('[data-testid="spotlight"], .spot-mask, [data-testid="v-cursor"], [data-testid="spot-callout"], [data-testid="demo-bar"]').count();

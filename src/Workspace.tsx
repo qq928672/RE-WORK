@@ -54,20 +54,44 @@ function keyPoints(body: string, max = 3): string[] {
   return (hits.length ? hits : sents).slice(0, max);
 }
 
-/** 部門對話窗：同一部門的往來信件依時間排成對話 */
+/** 部門對話窗：同一部門的往來信件依時間排成對話。
+ *  客戶對話另外帶入我方寄給該客戶的信與模擬寄出的回覆，左右對稱呈現（左＝客戶、右＝我方）。 */
 function ThreadView({ c, group }: { c: CaseId; group: string }) {
-  const mails = useCaseMails(c).filter((m) => m.group === group).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const all = useCaseMails(c);
+  const own = all.filter((m) => m.group === group);
+  const customer = own.some((m) => m.fromDept === '客戶');
+  const extMails = customer ? [...new Set(own.filter((m) => m.fromDept === '客戶').map((m) => m.from.match(/<([^>]+)>/)?.[1]).filter((x): x is string => !!x))] : [];
+  const ours = customer ? all.filter((m) => m.group !== group && m.fromDept !== '客戶' && extMails.some((e) => m.to.includes(e))) : [];
+  const mails = [...own, ...ours].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const sent = useStore()[c].sent;
   const { setCenter } = useNav();
   const me = CASES[c].persona;
   const people = [...new Set(mails.map((m) => m.fromName))];
-  const isMine = (m: Mail) => m.fromName === me || m.from.includes(me);
-  const lastMine = mails.map(isMine).lastIndexOf(true);
+  const isMine = (m: Mail) => customer ? m.fromDept !== '客戶' : m.fromName === me || m.from.includes(me);
+  // 模擬寄出的回覆排在對方模擬回信之前；尚無模擬回信時排在最後
+  const simAt = customer ? mails.findIndex((m) => m.simulated && !isMine(m)) : -1;
+  const sentAt = !customer || !sent.length ? -1 : simAt >= 0 ? simAt : mails.length;
+  // 模擬寄出的回覆也算我方已回覆：寄出前的來信不再標為待回覆
+  const lastMine = Math.max(mails.map(isMine).lastIndexOf(true), sentAt - 1);
   // 尚未回覆：我最後一次發信之後，別人寄來的信；若我從未在此對話發信，只標最新一封
   const unreplied = new Set(lastMine >= 0 ? mails.slice(lastMine + 1).filter((m) => !isMine(m)).map((m) => m.id) : mails.length && !isMine(mails[mails.length - 1]) ? [mails[mails.length - 1].id] : []);
   const latest = mails[mails.length - 1];
   const latestName = splitSender(latest?.fromName || latest?.from || '');
   const points = latest ? keyPoints(latest.bodyZh ?? latest.body) : [];
   let lastDay = '';
+  const sentBubbles = sent.map((x) => (
+    <div key={x.id}>
+      <div className="day-sep">— 模擬寄出 {x.at.slice(5, 16)} —</div>
+      <div className="bubble-row me">
+        <div className="bubble" data-testid={`bubble-sent-${c}`}>
+          <div className="bubble-meta"><b>{me}</b><Badge tone="sim">已模擬寄出</Badge></div>
+          <div className="bubble-subj">{x.subject}</div>
+          <div className="bubble-body">{x.body}</div>
+          <div className="bubble-foot"><span className="small muted">{x.note}</span></div>
+        </div>
+      </div>
+    </div>
+  ));
   return (
     <div className="mail thread-view" data-testid={`thread-${group}`}>
       <div className="thread-head">
@@ -76,7 +100,7 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
           <h2 className="mail-subject" style={{ margin: 0 }}>{group}</h2>
           <div className="small muted">{mails.length} 封・參與者：{people.join('、')}</div>
         </div>
-        <span className="small muted">右側＝{me}（你）</span>
+        <span className="small muted">{customer ? '左側＝客戶・右側＝我方回覆' : `右側＝${me}（你）`}</span>
       </div>
       {latest && (
         <div className="thread-sum" data-testid="thread-summary">
@@ -102,13 +126,14 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
             : <div className="ts-status ok"><span className="ts-ico">✓</span>最新一封由你發出，等待對方回覆</div>}
         </div>
       )}
-      {mails.map((m) => {
+      {mails.map((m, i) => {
         const day = m.date.slice(5);
         const sep = day !== lastDay; lastDay = day;
         const mine = isMine(m);
         const body = m.bodyZh ?? m.body;
         return (
           <div key={m.id}>
+            {i === sentAt && sentBubbles}
             {sep && <div className="day-sep">— {day} —</div>}
             <div className={`bubble-row ${mine ? 'me' : ''}`}>
               <div className={`bubble ${m.simulated ? 'sim' : ''} ${unreplied.has(m.id) ? 'todo' : ''}`} data-testid={`bubble-${m.id}`}>
@@ -125,6 +150,7 @@ function ThreadView({ c, group }: { c: CaseId; group: string }) {
           </div>
         );
       })}
+      {sentAt === mails.length && sentBubbles}
     </div>
   );
 }
@@ -335,48 +361,17 @@ export function useGuide(c: CaseId) {
   return c === 'A' ? aGuide(s.A, cid) : c === 'B' ? bGuide(s.B, cid) : dGuide(s.D, cid);
 }
 
-/** 收件匣頂列的「自動演示」按鈕：逐步操作介面並說明 */
-export function GuideBar({ c }: { c: CaseId; inline?: boolean }) {
-  const steps = useGuide(c);
-  const { resetCase, notify } = useStore();
-  const { setNav, setCenter, setTab } = useNav();
-  const aAct = useAActions();
-  const bAct = useBActions();
-  const dAct = useDActions();
-  const cur = steps.findIndex((st) => !st.done);
-  const [demo, setDemo] = useState(false);
-  const [tourKey, setTourKey] = useState(0);
-  const draftId = c === 'A' ? A_SPEC.draftId : c === 'B' ? B_SPEC.draftId : D_SPEC.draftId;
-  const toDraft = () => { setCenter(c, { kind: 'draft', id: draftId }); setTab(c, '檢查'); };
-  // 每一步的「帶我去」：切到對應畫面，必要時直接執行 AI 動作
-  const go = (i: number) => {
-    const tail = [c === 'A' ? aAct.createNotice : c === 'B' ? bAct.draft : dAct.genFormal, toDraft, toDraft, () => setTab(c, '跟進')];
-    const head: Record<CaseId, (() => void)[]> = {
-      A: [() => setCenter('A', { kind: 'mail', id: 'EC-07' }), aAct.prepare, () => setCenter('A', { kind: 'mail', id: 'EC-02', quote: '我們會在今日 18:00 前完成修復' })],
-      B: [() => setCenter('B', { kind: 'mail', id: 'HR-08' }), bAct.compare, () => setCenter('B', { kind: 'att', id: 'HR-F03', field: '3. 請假管理' })],
-      D: [() => setCenter('D', { kind: 'mail', id: 'SG-08' }), () => setCenter('D', { kind: 'mail', id: 'SG-08' }), dAct.fanOut, dAct.sendAsks],
-    };
-    [...head[c], ...tail][i]?.();
-  };
-  const resetNow = () => {
-    resetCase(c);
-    setNav((n) => ({ ...n, center: { ...n.center, [c]: { kind: 'mail', id: CASES[c].entry } }, tab: { ...n.tab, [c]: '摘要' }, scope: { ...n.scope, [c]: 'project' } }));
-  };
-  const replay = () => {
-    resetNow();
-    window.scrollTo({ top: 0 });
-    notify({ tone: 'info', title: `重新演示：${CASES[c].short}`, body: '已重置此專案的演示狀態，從第 1 步開始。' });
-    window.setTimeout(() => setTourKey((k) => k + 1), 250);
-  };
-  const toggleDemo = () => {
-    if (!demo && cur < 0) { replay(); setDemo(true); return; }
-    setDemo(!demo);
-  };
+/** 「自動演示」浮動按鈕：一次演示一個專案（控制列可下拉切換），每次都從工作總覽開始 */
+export function GuideBar() {
+  const { nav } = useNav();
+  const [demo, setDemo] = useState<CaseId | null>(null);
+  const [key, setKey] = useState(0);
+  const start = (c: CaseId) => { setDemo(c); setKey((k) => k + 1); };
   return (
     <>
       {/* 演示進行中隱藏浮動按鈕，避免擋住控制列；結束或暫停改用控制列上的 ✕、⏸ */}
-      {!demo && <DemoFab on={demo} onClick={toggleDemo} title={`自動演示：${CASES[c].short}（可拖曳移動）`} />}
-      {demo && <Tour key={`${c}-${tourKey}`} c={c} steps={steps} cur={cur} go={go} onExit={() => setDemo(false)} onReplay={replay} />}
+      {!demo && <DemoFab on={false} onClick={() => start(nav.caseId)} title="自動演示：目前專案的功能亮點（控制列可切換專案；可拖曳移動）" />}
+      {demo && <Tour key={`${demo}-${key}`} c={demo} onPick={start} onExit={() => setDemo(null)} />}
     </>
   );
 }
