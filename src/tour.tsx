@@ -567,6 +567,7 @@ export function Tour({ c, onPick, onExit }: Props) {
   const safeBottom = barAtBottom ? (barPos ? barPos.y : vh - barH) - 16 : vh - 16;
   const ch = calloutH || 180;
   let callout: { left: number; top: number } | null = null;
+  let calloutMaxH: number | undefined;
   if (hole) {
     const clampX = (x: number) => Math.min(Math.max(12, x), vw - calloutW - 12);
     const clampY = (y: number) => Math.min(Math.max(8, y), Math.max(8, safeBottom - ch));
@@ -575,10 +576,15 @@ export function Tour({ c, onPick, onExit }: Props) {
     else if (hole.top - 14 - ch >= 8) callout = { left: clampX(hole.left), top: hole.top - 14 - ch };
     else if (hr + 16 + calloutW <= vw - 12) callout = { left: hr + 16, top: clampY(hole.top) };
     else if (hole.left - 16 - calloutW >= 12) callout = { left: hole.left - 16 - calloutW, top: clampY(hole.top) };
+    // 範圍很寬、上下都放不下整張卡：放在空間較大的一側，卡片縮短並可捲動，不蓋住範圍
+    else if (Math.max(safeBottom - hb - 14, hole.top - 22) >= 120) {
+      const below = safeBottom - hb - 14, above = hole.top - 22;
+      if (below >= above) { callout = { left: clampX(hole.left), top: hb + 14 }; calloutMaxH = below; }
+      else { calloutMaxH = above; callout = { left: clampX(hole.left), top: Math.max(8, hole.top - 14 - Math.min(ch, above)) }; }
+    }
     else callout = { left: clampX(hr - calloutW - 12), top: clampY(hole.top + 12) };
   }
   // 確認視窗開著時：說明卡浮在視窗上層，依序放在視窗右側 → 左側 → 上方，空間不夠時縮短並可捲動
-  let calloutMaxH: number | undefined;
   if (modalBox) {
     const mr = modalBox.x + modalBox.w;
     if (mr + 16 + calloutW <= vw - 12) callout = { left: mr + 16, top: Math.max(12, modalBox.y) };
@@ -592,7 +598,8 @@ export function Tour({ c, onPick, onExit }: Props) {
   const secs = [...new Map(steps.map((x) => [x.sec, x.secName])).entries()];
 
   useLayoutEffect(() => {
-    const h1 = calloutRef.current?.offsetHeight ?? 0; const h2 = barRef.current?.offsetHeight ?? 64;
+    // 量卡片完整內容的高度（縮短顯示時不重量，避免位置來回跳動）
+    const el = calloutRef.current; const h1 = el && !el.classList.contains('tight') ? el.scrollHeight : 0; const h2 = barRef.current?.offsetHeight ?? 64;
     if (h1 && Math.abs(h1 - calloutH) > 2) setCalloutH(h1);
     if (Math.abs(h2 - barH) > 2) setBarH(h2);
   });

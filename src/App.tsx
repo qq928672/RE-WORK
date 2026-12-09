@@ -194,9 +194,9 @@ function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
   const crumb = nav.page === 'inbox' ? inboxCrumb
     : nav.page === 'other' ? '收件匣 / 其他 / 非專案郵件' : nav.page === 'closed' ? '收件匣 / 已結案 / 歷史紀錄'
     : label;
-  const inCase = nav.page === 'inbox' && nav.inboxCase !== 'all' && nav.inboxCase !== 'star' && !!nav.inboxCase;
-  const who = inCase ? CASES[c].persona : 'Peter';
-  const role = inCase ? CASES[c].role : '業務經理';
+  // 右上角使用者固定為 Peter／業務經理，進入各專案也不切換
+  const who = 'Peter';
+  const role = '業務經理';
   return (
     <header className={`top ${nav.page !== 'inbox' ? 'has-ai' : ''}`}>
       {/* 收件匣已有 AI 智能搜尋，頂列不再放搜尋框（Ctrl K 仍可開啟） */}
