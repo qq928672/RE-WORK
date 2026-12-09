@@ -43,7 +43,10 @@ const D_RULES: Rule[] = [
     evidence: [evA('SG-F02', 'C9'), evM('SG-04', '附件中的成本與毛利欄位僅供內部評估')],
   },
   {
-    type: '未核准承諾', title: '折扣超過財務核准的 10%', when: /discount|off|折扣|%|％/i, hit: /\b(1[1-9]|[2-9]\d)(\.\d+)?\s*[%％]|twenty|fifteen/i, unless: /margin|毛利|request(ed)?|asked/i,
+    // 百分比要緊鄰折扣字眼才算（20% discount／discount of 20%／20% 折扣／折扣 20%），避免把 99.9% uptime 之類誤當折扣
+    type: '未核准承諾', title: '折扣超過財務核准的 10%', when: /discount|\boff\b|折扣|優惠|percent/i,
+    hit: /\b(1[1-9]|[2-9]\d|100)(\.\d+)?\s*[%％]\s*(?:(?:volume|annual|additional|extra|special)\s+)?(?:discount|off\b)|\b(1[1-9]|[2-9]\d|100)(\.\d+)?\s*[%％]\s*的?\s*(?:折扣|優惠)|discount\s+(?:of\s+)?(1[1-9]|[2-9]\d|100)(\.\d+)?\s*[%％]|(?:折扣|優惠)\s*(?:為|是|達)?\s*(1[1-9]|[2-9]\d|100)(\.\d+)?\s*[%％]|\b(?:twenty|fifteen|thirty)[\s-]*(?:per\s*cent|percent)/i,
+    unless: /margin|毛利|request(ed)?|asked/i,
     detail: '客戶要求 20%，財務評估後最高只能核准 10%；客戶要求不是核准結果。', fix: '改為已核准的 10% 折扣（USD 21,600／年）。',
     evidence: [evM('SG-04', '100 席年度方案最高可核准 10% 折扣'), evA('SG-F02', 'B7')],
   },
