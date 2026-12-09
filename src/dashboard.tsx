@@ -45,20 +45,20 @@ function stateOf(c: CaseId, A: AState, B: BState, D: DState): Pick<Proj, 'steps'
     const risk = '薪資匯出不在本期；進度與測試時間尚未確認，不可自行補造';
     if (B.simReply) return { steps, stage: 0, owner: 'mine', block: '客戶預計 12/9 前提供資料；測試時程待我方確認', headline: '客戶已確認本期範圍與規格 v2.0 一致', risk };
     if (B.sent.length) return { steps, stage: 0, owner: 'others', block: '等待客戶提供資料準備清單', headline: '已回覆客戶本期功能與需準備資料', risk };
-    return { steps, stage: 0, owner: 'mine', block: B.draft.created ? '回覆草稿待檢查與寄出' : '客戶詢問本期功能、進度與需準備的資料', headline: 'HR-08 客戶詢問開發進度（規格以 v2.0 為準）', risk };
+    return { steps, stage: 0, owner: 'mine', block: B.draft.created ? '回覆草稿待檢查與寄出' : '客戶詢問本期功能、進度與需準備的資料', headline: '客戶詢問開發進度（規格以 v2.0 為準）', risk };
   }
   if (c === 'D') {
     const risk = '客戶要求 20% 不是核准結果；SSO 與資料保存條款不可承諾';
     if (D.simReply) return { steps, stage: 0, owner: 'mine', block: '客戶等待資料保存條款的法務審查結果', headline: '客戶已了解 10% 折扣', risk };
     if (D.sent.length) return { steps, stage: 0, owner: 'others', block: '等待客戶管理層評選', headline: '英文商務提案已模擬寄出', risk };
     // 部門回信收齊前，球在六個部門手上：待他方處理（藍燈）
-    if (!D.repliesIn && !D.draft.created) return { steps, stage: 0, owner: 'others', block: '等待六部門確認最終提案內容（財務、產品、法務、資安、研發、客服）', headline: 'SG-08 Meridian Logistics 要求最終商務提案', risk };
-    return { steps, stage: 0, owner: 'mine', block: D.draft.created ? '英文回覆待檢查與寄出' : '六部門皆已回覆，待產生英文回覆', headline: 'SG-08 Meridian Logistics 要求最終商務提案', risk };
+    if (!D.repliesIn && !D.draft.created) return { steps, stage: 0, owner: 'others', block: '等待六部門確認最終提案內容（財務、產品、法務、資安、研發、客服）', headline: 'Meridian Logistics 要求最終商務提案', risk };
+    return { steps, stage: 0, owner: 'mine', block: D.draft.created ? '英文回覆待檢查與寄出' : '六部門皆已回覆，待產生英文回覆', headline: 'Meridian Logistics 要求最終商務提案', risk };
   }
   const risk = '原 18:00 修復承諾已無法達成；修復日期與補償不可承諾';
   if (A.simReply) return { steps, stage: 0, owner: 'mine', block: '12/3 10:00 前更新進度；根因修復與補償審查進行中', headline: '客戶同意人工同步暫時方案', risk };
   if (A.sent.length) return { steps, stage: 0, owner: 'others', block: '等待客戶回覆；12/3 10:00 前更新進度', headline: '已回覆客戶並提供暫時方案', risk };
-  return { steps, stage: 0, owner: 'mine', block: A.draft.created ? '回覆草稿待檢查與寄出' : '客戶追問未如期修復、恢復時間與補償', headline: 'EC-07 品悅生活電商追問修復進度與補償', risk };
+  return { steps, stage: 0, owner: 'mine', block: A.draft.created ? '回覆草稿待檢查與寄出' : '客戶追問未如期修復、恢復時間與補償', headline: '品悅生活電商追問修復進度與補償', risk };
 }
 
 const STATUS_LABEL: Record<Owner, string> = { mine: '待我方處理', others: '待他方處理', closed: '已結案' };

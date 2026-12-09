@@ -341,13 +341,20 @@ export function LiveSummary({ c, title, payload, fallback }: { c: CaseId; title:
     if (!live && summaryMemo.has(key)) { setSt({ key, res: summaryMemo.get(key) }); return; }
     const ctl = new AbortController();
     setSt({ key, loading: true, live });
+    // 90 秒逾時：模型卡住時不要一直停在產生中（伺服器端若之後完成仍會存檔，重新產生時可直接讀到）
+    let timedOut = false;
+    const limit = window.setTimeout(() => { timedOut = true; ctl.abort(); }, 90_000);
     const id = window.setTimeout(() => {
       cloudSummary(c, JSON.parse(key) as SummaryPayload, live, ctl.signal).then(
-        (res) => { if (res.answer) summaryMemo.set(key, res); setSt({ key, res }); },
-        (e) => { if (!ctl.signal.aborted) setSt({ key, err: e instanceof Error ? e.message : String(e) }); },
+        (res) => { window.clearTimeout(limit); if (res.answer) summaryMemo.set(key, res); setSt({ key, res }); },
+        (e) => {
+          window.clearTimeout(limit);
+          if (timedOut) setSt({ key, err: '等候超過 90 秒仍未完成' });
+          else if (!ctl.signal.aborted) setSt({ key, err: e instanceof Error ? e.message : String(e) });
+        },
       );
     }, 250);
-    return () => { window.clearTimeout(id); ctl.abort(); };
+    return () => { window.clearTimeout(id); window.clearTimeout(limit); ctl.abort(); };
   }, [c, key, nonce, remote]);
 
   const r = st.key === key ? st.res : undefined;
@@ -366,7 +373,7 @@ export function LiveSummary({ c, title, payload, fallback }: { c: CaseId; title:
     return (
       <>
         <h4>{title} <Preset /></h4>
-        {remote && st.key === key && st.loading && <div className="note info small" data-testid="live-summary-loading">AI 正在依目前進度產生摘要（{payload.stage}）…首次約 5～15 秒，完成前先顯示示範預置內容。</div>}
+        {remote && st.key === key && st.loading && <div className="note info small" data-testid="live-summary-loading">AI 正在依目前進度產生摘要（{payload.stage}）…首次約 20～60 秒（最多等 90 秒），完成前先顯示示範預置內容。</div>}
         {reason && <div className="small muted" data-testid="live-summary-off">{reason}；以下為示範預置內容。{remote && <button className="linklike" onClick={() => setNonce((n) => n + 1)} data-testid="live-summary-retry">重新產生</button>}</div>}
         {fallback}
       </>
