@@ -321,10 +321,9 @@ export function Tour({ c, onPick, onExit }: Props) {
           ops: [fold(true, '按「收合儀表板」')], result: ['[data-testid="follow-A"]'] },
         { secName: F3, actor: '導覽', label: '部門＋負責人', hint: '逐項追蹤的重點是快速通知各部門，所以「部門＋負責人」醒目標示。', expect: '每項列出優先級、部門＋負責人、期限、完成條件。',
           before: '不知道該找哪個部門、找誰', after: '部門＋負責人一眼看出，馬上知道要通知誰',
-          ops: [
-            { sel: ['[data-testid="follow-A"] .fi-owners'], do: 'point', note: '部門＋負責人' },
-            { sel: ['[data-testid="follow-A"] .fi-done'], do: 'point', note: '完成條件' },
-          ], result: ['[data-testid="follow-A"] .fi'], hold: 1500 },
+          // 指向尚未完成、需要通知部門處理的事項（向客戶更新處理進度）
+          ops: [{ sel: ['[data-testid="fo-EC-UPDATE"]', '[data-testid="follow-A"] .fi-owners'], do: 'point', note: '待處理事項的部門＋負責人：客服｜蔡佳蓉' }],
+          result: ['[data-testid="fi-EC-UPDATE"]', '[data-testid="follow-A"] .fi'], hold: 1500 },
         { secName: F3, actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項，其他項目維持原狀。', expect: '客戶同意暫時方案、要求 12/3 10:00 前更新進度；補償仍待審查。',
           before: '客戶回信要自己對照哪幾件事有變', after: '回信內容自動對應到相關跟進事項',
           ops: [{ sel: ['[data-testid="sim-reply-A"]', '[data-testid="inbox-sim"]'], note: '回放客戶回信（模擬）', run: () => live.current.aAct.simQA() }], result: ['[data-testid="fi-EC-UPDATE"]', '[data-testid="follow-A"]'], hold: 1500 },
@@ -408,6 +407,10 @@ export function Tour({ c, onPick, onExit }: Props) {
     if (op.do === 'confirm') {
       if (!fast) setPhase('modal');
       await waitUntil(modalOpen, 8000);
+      // 視窗一打開就把框線與游標移到視窗的確定鈕，不留在視窗後方上一個按鈕
+      const okEl = await waitUntil(() => !!visibleEl(op.sel), 3000) ? visibleEl(op.sel) : null;
+      if (okEl) { targetRef.current = okEl; if (!fast) await moveCursor(okEl); }
+      else targetRef.current = null;
       await sleep(1600); // 讓觀眾讀確認視窗
     } else if (!fast) {
       setPhase(modalOpen() ? 'modal' : 'act');
@@ -469,6 +472,9 @@ export function Tour({ c, onPick, onExit }: Props) {
   /** 重設三個專案的示範狀態與畫面，回到第 1 步之前 */
   const resetDemo = useCallback(async () => {
     const { store: s, nav: n } = live.current;
+    // 上一輪中途被打斷時可能留下確認視窗，先關掉再重設
+    const back = document.querySelector<HTMLElement>('.modal-back');
+    if (back) { back.click(); await sleepRaw(150); }
     s.resetCase(c);
     window.dispatchEvent(new Event('rework-reset'));
     n.setNav(() => initialNav());
