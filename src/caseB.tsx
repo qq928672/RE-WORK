@@ -4,7 +4,7 @@ import { useStore, type BState } from './store';
 import type { AiTab, Evidence, FollowItem, Mail } from './types';
 import { Badge, EvidenceChip, Flash, inScope, ScopeEmpty, StatusBadge, useNav, useScopeFilter } from './ui';
 import { lit, type Fact } from './tools';
-import { CheckPanel, DraftTab, evF, evM, FollowTab, Preset, replySteps, useReplyActions, type CaseSpec, type Rule } from './caseKit';
+import { CheckPanel, DraftTab, evF, evM, FollowTab, LiveSummary, replySteps, summaryPayload, useReplyActions, type CaseSpec, type Rule } from './caseKit';
 
 export const B_TABS: AiTab[] = ['摘要', '脈絡', '影響', '協作', '草稿', '檢查', '跟進', '重要', '搜尋'];
 export const B_DRAFT_ID = 'HR-REPLY';
@@ -230,8 +230,7 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     }
     return (
       <div data-testid="b-summary">
-        <h4>專案摘要｜跨信件整合 <Preset /></h4>
-        <p>禾豐食品（約 320 人、桃園與台中兩廠區）委託開發人資系統。需求從員工主檔、請假管理開始，之後追加排班、調整審核流程；客戶 11/26 確認<b>規格 v2.0</b> 為最終版本。12/2 陳怡君詢問本期功能、進度與要準備的資料。</p>
+        <LiveSummary c={C} title="專案摘要｜跨信件整合" payload={summaryPayload(B, bFollow(B), { analyzed: '規格版本比對' })} fallback={<p>禾豐食品（約 320 人、桃園與台中兩廠區）委託開發人資系統。需求從員工主檔、請假管理開始，之後追加排班、調整審核流程；客戶 11/26 確認<b>規格 v2.0</b> 為最終版本。12/2 陳怡君詢問本期功能、進度與要準備的資料。</p>} />
         <div className="kv"><span>現行規格</span><b>v2.0 <StatusBadge s="有效" /></b> <EvidenceChip c={C} ev={evF('HR-F03', '6. 版本說明')} /></div>
         <div className="kv"><span>本期功能</span><b>員工主檔、請假管理、月班表、班別管理</b> <EvidenceChip c={C} ev={evF('HR-F03', '1. 專案範圍（本期）')} /></div>
         <div className="kv"><span>請假審核</span><b>雙層（直屬主管 → 部門主管）</b> <EvidenceChip c={C} ev={evF('HR-F03', '3. 請假管理')} /></div>

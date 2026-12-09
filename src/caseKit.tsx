@@ -1,7 +1,8 @@
 // 三個專案共用的回覆流程：AI 分析 → 產生回覆草稿 → 寄送前檢查 → 人工確認模擬寄送 → 回放對方模擬回信。
 // 各案只提供自己的資料（CaseSpec）：分析畫面、草稿範本、檢查規則、跟進事項與模擬回信。
 // 「AI 處理中」動畫與草稿內容皆為示範預置，不是即時 AI 運算；畫面上以「示範預置內容」標示。
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { cloudSummary, dataSource, type SummaryPayload, type SummaryResult } from './remote';
 import { makeLog, useRole, useStore, type CheckResult, type Issue, type ReplyState } from './store';
 import type { AiTab, CaseId, CenterView, Evidence, FollowItem, Mail, SentItem } from './types';
 import { Badge, EvidenceChip, Flash, inScope, Prio, RoleLock, ScopeEmpty, StatusBadge, useAiRun, useConfirm, useNav, useScopeFilter } from './ui';
@@ -304,3 +305,99 @@ export const replySteps = (s: ReplyState, sim: string): GuideStep[] => [
   { label: '確認模擬寄送', done: s.sent.length > 0, hint: '由人員確認後才寫入寄件備份；不會自動寄出實際郵件。' },
   { label: sim, done: s.simReply, hint: '回放對方的模擬回信，只更新回信中確認的事項。' },
 ];
+
+// ---------------- 專案摘要：依目前進度由 AI 產生（連上雲端時） ----------------
+/** 同一份進度的摘要在本次瀏覽中只取一次（切換分頁不重抓） */
+const summaryMemo = new Map<string, SummaryResult>();
+
+/** 把案件狀態整理成送給 AI 的「目前進度」：只放已發生的事實（不含未寄出的草稿內文，避免每次打字都重新產生） */
+export function summaryPayload(s: ReplyState, follow: FollowItem[], o: { analyzed: string; extraFacts?: string[]; stageExtra?: string }): SummaryPayload {
+  const sent = s.sent.at(-1);
+  const facts = [
+    `${o.analyzed}：${s.ready ? '已完成' : '尚未完成'}`,
+    ...(o.extraFacts ?? []),
+    `回覆草稿：${sent ? `已於 ${sent.at} 模擬寄出` : s.draft.created ? '已產生，尚未寄出' : '尚未產生'}`,
+    `對方回信：${s.simReply ? '已收到（模擬追加）' : sent ? '等待對方回覆' : '尚未寄出回覆'}`,
+    ...follow.filter((f) => f.status !== '已完成').slice(0, 8).map((f) => `未結事項：${f.title}（負責：${f.owner}；期限：${f.due}；狀態：${f.status}）`),
+  ];
+  const extra: SummaryPayload['extra'] = [
+    ...s.extraMails.map((m) => ({ id: m.id, kind: 'mail' as const, from: m.fromName || m.from, date: m.date, time: m.time, subject: m.subjectZh ?? m.subject, body: m.bodyZh ?? m.body })),
+    ...s.sent.map((x) => ({ id: '寄件備份', kind: 'sent' as const, from: `寄給 ${x.to}`, date: x.at.slice(0, 10), time: x.at.slice(11, 16), subject: x.subject, body: x.body })),
+  ];
+  const stage = [s.ready ? '已分析' : '未分析', o.stageExtra, sent ? '已寄出' : s.draft.created ? '有草稿' : '無草稿', s.simReply ? '已回信' : ''].filter(Boolean).join('・');
+  return { stage, facts, extra };
+}
+
+/** 摘要段落：連上雲端時由 AI 依目前進度產生（附引用、可回到來源）；未連線、產生中或查核未通過時顯示示範預置內容並說明原因 */
+export function LiveSummary({ c, title, payload, fallback }: { c: CaseId; title: string; payload: SummaryPayload; fallback: ReactNode }) {
+  const remote = dataSource.mode === 'remote';
+  const key = JSON.stringify(payload);
+  const [st, setSt] = useState<{ key: string; res?: SummaryResult; err?: string; loading?: boolean; live?: boolean }>(() => ({ key, res: summaryMemo.get(key) }));
+  const [nonce, setNonce] = useState(0);
+  const { openEvidence } = useNav();
+  useEffect(() => {
+    if (!remote) return;
+    const live = nonce > 0;
+    if (!live && summaryMemo.has(key)) { setSt({ key, res: summaryMemo.get(key) }); return; }
+    const ctl = new AbortController();
+    setSt({ key, loading: true, live });
+    const id = window.setTimeout(() => {
+      cloudSummary(c, JSON.parse(key) as SummaryPayload, live, ctl.signal).then(
+        (res) => { if (res.answer) summaryMemo.set(key, res); setSt({ key, res }); },
+        (e) => { if (!ctl.signal.aborted) setSt({ key, err: e instanceof Error ? e.message : String(e) }); },
+      );
+    }, 250);
+    return () => { window.clearTimeout(id); ctl.abort(); };
+  }, [c, key, nonce, remote]);
+
+  const r = st.key === key ? st.res : undefined;
+  const ok = remote && !!r?.answer;
+  const reason = !remote ? (dataSource.mode === 'local' ? `未連上雲端（${dataSource.reason}）` : '未連上雲端')
+    : st.key === key && st.loading ? null
+    : st.err ? `AI 摘要取得失敗：${st.err}` : r && !r.answer ? `AI 摘要未通過查核：${r.reason ?? '沒有內容'}` : null;
+  const openCite = (x: SummaryResult['citations'][number]) => {
+    if (x.kind === 'mail' || x.kind === 'extra') openEvidence(c, { kind: 'mail', id: x.id });
+    else if (x.kind === 'att') openEvidence(c, { kind: 'att', id: x.id, ...(x.cell ? { cell: x.cell } : {}), ...(x.field ? { field: x.field } : {}) });
+  };
+  const byN = new Map((r?.citations ?? []).map((x) => [x.n, x]));
+  const label = (x: SummaryResult['citations'][number]) => (x.kind === 'state' ? '系統進度' : x.kind === 'sent' ? '寄件備份' : x.title.split('｜').slice(2).join('｜') || x.title);
+
+  if (!ok) {
+    return (
+      <>
+        <h4>{title} <Preset /></h4>
+        {remote && st.key === key && st.loading && <div className="note info small" data-testid="live-summary-loading">AI 正在依目前進度產生摘要（{payload.stage}）…首次約 5～15 秒，完成前先顯示示範預置內容。</div>}
+        {reason && <div className="small muted" data-testid="live-summary-off">{reason}；以下為示範預置內容。{remote && <button className="linklike" onClick={() => setNonce((n) => n + 1)} data-testid="live-summary-retry">重新產生</button>}</div>}
+        {fallback}
+      </>
+    );
+  }
+  // 連續引用之間的頓號、空白拿掉（〔1〕、〔3〕→ 1 3），行尾空白一併清掉
+  const parts = r!.answer!.replace(/〕[、,，\s]*〔/g, '〕〔').replace(/[ \t]+\n/g, '\n').split(/(〔\d+〕)/);
+  return (
+    <>
+      <h4>{title} <span className="live-tag" title="由語言模型依目前進度產生，並通過引用與數字查核" data-testid="live-summary-tag">AI 依目前進度產生</span></h4>
+      <p className="live-summary" data-testid="live-summary">
+        {parts.map((p, i) => {
+          const m = p.match(/^〔(\d+)〕$/);
+          if (!m) return <span key={i}>{p}</span>;
+          const x = byN.get(Number(m[1]));
+          if (!x) return null;
+          const link = x.kind === 'mail' || x.kind === 'extra' || x.kind === 'att';
+          return link
+            ? <button key={i} className="ls-cite" onClick={() => openCite(x)} title={`回到來源：${x.title}`}>{m[1]}</button>
+            : <span key={i} className="ls-cite off" title={x.title}>{m[1]}</span>;
+        })}
+      </p>
+      <div className="ls-src">{r!.citations.map((x) => (
+        <span key={x.n} className="ls-src-i"><b>{x.n}</b>{x.kind === 'att' ? `附件 ${x.title.split('｜')[1] ?? ''}・${x.cell ?? x.field ?? ''}` : label(x)}</span>
+      ))}</div>
+      <div className="ls-meta small muted" data-testid="live-summary-meta">
+        <span>進度：{r!.stage || payload.stage}</span>
+        <span>{r!.cached ? `已存摘要（產生於 ${r!.cachedAt}）` : `即時產生 ${((r!.timing?.total ?? r!.roundTrip) / 1000).toFixed(1)} 秒`}</span>
+        <span>{r!.model}・已查核引用與數字</span>
+        <button className="linklike" onClick={() => setNonce((n) => n + 1)} disabled={st.loading} data-testid="live-summary-regen">{st.loading ? '產生中…' : '重新產生'}</button>
+      </div>
+    </>
+  );
+}

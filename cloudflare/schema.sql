@@ -57,3 +57,13 @@ create table if not exists ask_cache (
   created_at text not null,                       -- 產生時間（台北）
   primary key (q, case_code)
 );
+
+-- 專案摘要快取（2026-12-09 起）：/api/summary 依「該案信件＋前端送來的目前進度」產生、通過查核（引用存在、數字出自原文）才寫入；
+-- key＝輸入內容的 SHA-256，只有完全相同的進度才會讀到同一份摘要；「重新產生」會以新結果覆寫
+create table if not exists summary_cache (
+  key        text primary key,
+  case_code  text not null,                       -- HR／SG／EC
+  stage      text not null default '',            -- 進度代號（顯示與查詢用）
+  payload    text not null,                       -- 查核通過的完整摘要 JSON（摘要、引用、耗時）
+  created_at text not null                        -- 產生時間（台北）
+);

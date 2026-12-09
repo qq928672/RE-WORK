@@ -97,3 +97,19 @@ export async function cloudAsk(q: string, c?: CaseId, signal?: AbortSignal, live
   const body = (await res.json()) as Omit<AskResult, 'roundTrip'>;
   return { ...body, roundTrip: Math.round(performance.now() - t0) };
 }
+
+/** 專案摘要：依該案信件與目前進度由語言模型產生（同一份進度只產生一次，存在 D1）；live＝略過已存摘要、重新產生 */
+export interface SummaryCitation { n: number; kind: 'mail' | 'att' | 'extra' | 'sent' | 'state'; id: string; title: string; text: string; cell: string | null; field: string | null }
+export interface SummaryResult {
+  answer: string | null; reason?: string; grounded?: boolean; model: string; stage: string; sources?: number;
+  citations: SummaryCitation[]; cached?: boolean; cachedAt?: string; generatedAt?: string;
+  timing?: { d1: number; llm: number; total: number }; roundTrip: number;
+}
+export interface SummaryPayload { stage: string; facts: string[]; extra: { id: string; kind: 'mail' | 'sent'; from: string; date: string; time: string; subject: string; body: string }[] }
+export async function cloudSummary(c: CaseId, p: SummaryPayload, live = false, signal?: AbortSignal): Promise<SummaryResult> {
+  const t0 = performance.now();
+  const res = await fetch(`${API}/api/summary`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ case: toCaseCode(c), ...p, live }) });
+  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+  const body = (await res.json()) as Omit<SummaryResult, 'roundTrip'>;
+  return { ...body, roundTrip: Math.round(performance.now() - t0) };
+}

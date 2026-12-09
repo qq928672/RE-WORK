@@ -4,7 +4,7 @@ import { useStore, type AState } from './store';
 import type { AiTab, FollowItem, Mail } from './types';
 import { Badge, EvidenceChip, Flash, inScope, ScopeEmpty, StatusBadge, useNav, useScopeFilter } from './ui';
 import { lit, type Fact } from './tools';
-import { CheckPanel, DraftTab, evA, evF, evM, FollowTab, Preset, replySteps, useReplyActions, type CaseSpec, type Rule } from './caseKit';
+import { CheckPanel, DraftTab, evA, evF, evM, FollowTab, LiveSummary, replySteps, summaryPayload, useReplyActions, type CaseSpec, type Rule } from './caseKit';
 
 export { FollowList } from './caseKit';
 export const A_TABS: AiTab[] = ['摘要', '脈絡', '影響', '協作', '草稿', '檢查', '跟進', '重要', '搜尋'];
@@ -202,8 +202,7 @@ export function AAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     }
     return (
       <div data-testid="a-summary">
-        <h4>專案摘要｜承諾與進度 <Preset /></h4>
-        <p>12/1 雙 12 預熱活動開跑後，品悅生活電商的訂單未同步到倉儲系統。客服當天承諾 <b>18:00 前修復</b>，但研發確認無法達成、也無法給出新時間。主管已核准每 2 小時人工同步，並將於 <b>12/3 10:00 前更新進度</b>；修復日期與補償尚未確認。</p>
+        <LiveSummary c={C} title="專案摘要｜承諾與進度" payload={summaryPayload(A, aFollow(A), { analyzed: '承諾比對' })} fallback={<p>12/1 雙 12 預熱活動開跑後，品悅生活電商的訂單未同步到倉儲系統。客服當天承諾 <b>18:00 前修復</b>，但研發確認無法達成、也無法給出新時間。主管已核准每 2 小時人工同步，並將於 <b>12/3 10:00 前更新進度</b>；修復日期與補償尚未確認。</p>} />
         <div className="kv"><span>原承諾</span><b>12/1 18:00 前修復 <Badge tone="bad">已無法達成</Badge></b> <EvidenceChip c={C} ev={evM('EC-02', '我們會在今日 18:00 前完成修復')} /></div>
         <div className="kv"><span>暫時方案</span><b>每 2 小時人工同步 <Badge tone="ok">已核准</Badge></b> <EvidenceChip c={C} ev={evF('EC-F03', '二、暫時方案（已核准）')} /></div>
         <div className="kv"><span>12/3 10:00</span><b>進度更新時間（不是修復時間）</b> <EvidenceChip c={C} ev={evF('EC-F03', '三、進度更新')} /></div>
