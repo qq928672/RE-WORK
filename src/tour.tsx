@@ -18,13 +18,6 @@ export const actorCls = (a: Actor) => (a === 'AI' ? 'ai' : a === '人' ? 'human'
 
 /** 依字數估算閱讀時間（毫秒），讓觀眾讀得完 */
 const readMs = (text: string, min: number, max: number) => Math.min(max, Math.max(min, text.length * 110));
-const HOW: Record<Actor, string> = {
-  AI: '系統自動處理，每個結論都附原文證據',
-  人: '這一步需要人來決定（演示中代為操作）',
-  'AI→人': '系統先檢查，通過後由人按下寄送',
-  模擬: '模擬對方回信，觀察追蹤狀態如何變化',
-  導覽: '帶你看這個畫面上的重點',
-};
 
 type Op = {
   sel: string[];
@@ -37,6 +30,8 @@ type Op = {
   run?: () => void;
   prefer?: boolean;
   skipIf?: () => boolean;
+  /** 聚光燈範圍延伸到這個元件（從 sel 到 to 的聯集） */
+  to?: string[];
 };
 /** 腳本的一步：屬於哪一段、目的、預期結果與之前→之後 */
 interface ShowStep {
@@ -85,7 +80,12 @@ const modalOpen = () => !!document.querySelector('.modal-back');
 const shrunk = () => !!document.querySelector('.xw.iw.shrink');
 
 interface Rect { x: number; y: number; w: number; h: number }
-const pointOf = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + Math.min(r.height / 2, 22) }; };
+/** 游標位置：小元件指在中間偏左；大區塊（卡片、整排）指在左上角外緣，不蓋住裡面的文字 */
+const pointOf = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  if (r.height > 80) return { x: r.left - 4, y: r.top - 4 };
+  return { x: r.left + Math.min(r.width / 2, 60), y: r.top + Math.min(r.height / 2, 22) };
+};
 type Phase = 'intro' | 'act' | 'modal' | 'ai' | 'result' | 'paused' | 'done' | 'stuck' | 'ff';
 
 export function Tour({ c, onPick, onExit }: Props) {
@@ -103,6 +103,15 @@ export function Tour({ c, onPick, onExit }: Props) {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false); pausedRef.current = paused;
   const [spotOn, setSpotOn] = useState(true);
+  /** 手動：每一步的「做什麼」與「結果」都停住，按 → 才往下；自動：依閱讀時間自己往下 */
+  const [mode, setMode] = useState<'manual' | 'auto'>('manual');
+  const modeRef = useRef(mode); modeRef.current = mode;
+  /** 手動模式正在等觀眾按 → */
+  const [waiting, setWaiting] = useState(false);
+  const waitingRef = useRef(false);
+  const advRef = useRef(false);
+  /** 手動模式操作途中按 →：剩下的操作快轉做完，但仍停在「結果」 */
+  const toResultRef = useRef(false);
   const [phase, setPhase] = useState<Phase>('intro');
   const [stepIdx, setStepIdx] = useState(0);
   const idxRef = useRef(0);
@@ -116,11 +125,15 @@ export function Tour({ c, onPick, onExit }: Props) {
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
   const [msg, setMsg] = useState('');
   const targetRef = useRef<HTMLElement | null>(null);
+  /** 聚光燈範圍的另一端（有值時框住 target 到這裡的聯集） */
+  const targetEndRef = useRef<HTMLElement | null>(null);
   const calloutRef = useRef<HTMLDivElement | null>(null);
   const cursorEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [calloutH, setCalloutH] = useState(0);
   const [barH, setBarH] = useState(64);
+  /** 控制列實際位置（每次畫面更新後量測），說明卡據此避開 */
+  const [barBoxM, setBarBoxM] = useState<{ x: number; y: number; w: number } | null>(null);
   // 控制列可拖曳：位置記在 localStorage，null 表示預設（底部置中）
   const [barPos, setBarPos] = useState<{ x: number; y: number } | null>(() => {
     try { const s = localStorage.getItem(BAR_POS_KEY); return s ? JSON.parse(s) : null; } catch { return null; }
@@ -181,6 +194,20 @@ export function Tour({ c, onPick, onExit }: Props) {
     }
     if (t.cancelled) throw new Cancelled();
   }, []);
+  /** 手動模式：停在這裡直到按 →（切到自動或快轉時直接放行） */
+  const gate = useCallback(async () => {
+    const t = token.current;
+    if (fastRef.current) { if (t.cancelled) throw new Cancelled(); return; }
+    advRef.current = false; waitingRef.current = true; setWaiting(true);
+    try {
+      while (!advRef.current && modeRef.current === 'manual') {
+        if (t.cancelled) throw new Cancelled();
+        if (t.skip) return;
+        await sleepRaw(50);
+      }
+    } finally { waitingRef.current = false; setWaiting(false); }
+    if (t.cancelled) throw new Cancelled();
+  }, []);
   const waitUntil = useCallback(async (fn: () => boolean, timeout: number) => {
     const t = token.current; const end = Date.now() + timeout;
     while (!fn()) {
@@ -195,8 +222,13 @@ export function Tour({ c, onPick, onExit }: Props) {
   useEffect(() => {
     let raf = 0;
     const tick = () => {
-      const el = targetRef.current;
-      const r = el && el.isConnected ? el.getBoundingClientRect() : null;
+      const el = targetRef.current; const end = targetEndRef.current;
+      let r: { left: number; top: number; width: number; height: number } | null = el && el.isConnected ? el.getBoundingClientRect() : null;
+      if (r && end && end.isConnected) {
+        const b = end.getBoundingClientRect();
+        const left = Math.min(r.left, b.left), top = Math.min(r.top, b.top);
+        r = { left, top, width: Math.max(r.left + r.width, b.right) - left, height: Math.max(r.top + r.height, b.bottom) - top };
+      }
       const next = r && r.width > 0 ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null;
       setRect((p) => (p && next && p.x === next.x && p.y === next.y && p.w === next.w && p.h === next.h) || (!p && !next) ? p : next);
       const mr = document.querySelector(".modal")?.getBoundingClientRect();
@@ -214,11 +246,12 @@ export function Tour({ c, onPick, onExit }: Props) {
   }, []);
 
   /** 移到新目標：目標已完整在可視範圍內就不捲動，避免整頁來回晃動 */
-  const focusOn = useCallback(async (el: HTMLElement) => {
+  const focusOn = useCallback(async (el: HTMLElement, endEl: HTMLElement | null = null) => {
     const t = token.current;
-    targetRef.current = el;
+    targetRef.current = el; targetEndRef.current = endEl;
     cursorEl.current = null;
-    const r0 = el.getBoundingClientRect();
+    const a0 = el.getBoundingClientRect(); const b0 = endEl?.getBoundingClientRect();
+    const r0 = b0 ? { top: Math.min(a0.top, b0.top), bottom: Math.max(a0.bottom, b0.bottom), left: Math.min(a0.left, b0.left), right: Math.max(a0.right, b0.right), height: Math.max(a0.bottom, b0.bottom) - Math.min(a0.top, b0.top) } : a0;
     const inView = r0.top >= 64 && r0.bottom <= window.innerHeight - 96 && r0.left >= 0 && r0.right <= window.innerWidth;
     if (!inView) el.scrollIntoView({ block: r0.height > window.innerHeight - 200 ? 'start' : 'center', inline: 'nearest', behavior: rm || fastRef.current ? 'auto' : 'smooth' });
     if (fastRef.current) return;
@@ -230,7 +263,7 @@ export function Tour({ c, onPick, onExit }: Props) {
       stable = k === last ? stable + 1 : 0; last = k;
     }
     if (t.cancelled) throw new Cancelled();
-    targetRef.current = el;
+    targetRef.current = el; targetEndRef.current = endEl;
   }, [rm]);
 
   const moveCursor = useCallback(async (el: HTMLElement) => {
@@ -273,13 +306,13 @@ export function Tour({ c, onPick, onExit }: Props) {
     // 共同開場：從工作總覽進入這個專案，接著用一句話搜尋
     const QUERY: Record<CaseId, string> = { B: SEARCH_EXAMPLES.B[0], D: SEARCH_EXAMPLES.D[0], A: SEARCH_EXAMPLES.A[0] };
     const head: ShowStep[] = [
-      { secName: S0, actor: '導覽', label: '工作總覽', hint: '集中顯示專案狀態、待辦與協作、專案概況；緊急案件排在最前面，一眼知道先處理哪件事。', expect: `「專案進度」裡的「${name}」：目前步驟、警示與下一步。`,
+      { secName: S0, actor: '導覽', label: '工作總覽', hint: '專案狀態、待辦與緊急案件集中一頁，先看該處理哪件。', expect: `下方「專案進度」列出「${name}」的目前步驟與下一步。`,
         before: '要逐一打開信箱與試算表才知道全貌', after: '三個專案的狀態與下一步集中在一頁',
-        ops: [{ sel: ['[data-testid="nav-overview"]'], note: '進入「工作總覽」' }, { sel: ['.dash-metrics'], do: 'point', note: '專案狀態、待辦與協作、專案概況' }], result: [`[data-testid="dash-proj-${c}"]`] },
-      { secName: S0, actor: '人', label: '進入專案', hint: '從專案卡片的「進入專案」直接開始處理。', expect: `進入「${name}」的收件匣與 AI 工作區。`,
+        ops: [{ sel: ['[data-testid="nav-overview"]'], note: '進入「工作總覽」', skipIf: () => !!$('[data-testid="overview"]') }, { sel: ['.dash-metrics'], to: ['[data-testid^="dash-urgent-"]'], do: 'point', note: '專案狀態、待辦與協作、專案概況、緊急處理' }], result: [`[data-testid="dash-proj-${c}"]`] },
+      { secName: S0, actor: '人', label: '進入專案', hint: '從專案卡片直接進入處理。', expect: `進入「${name}」的收件匣與 AI 工作區。`,
         before: '要自己找到相關信件', after: '專案信件、AI 摘要與下一步已就緒',
         ops: [{ sel: [`[data-testid="go-${c}"]`], note: '點「進入專案」' }], result: ['[data-testid="inbox-ai"]'] },
-      { secName: S1, actor: 'AI', label: '一句話搜尋', hint: '用自然語言描述要找的資訊，不必反覆猜精確關鍵字。', expect: `只在「${name}」搜尋「${QUERY[c]}」，列出這個案例的相關信件與附件段落。`,
+      { secName: S1, actor: 'AI', label: '一句話搜尋', hint: '用一句話描述要找的內容，不必猜關鍵字。', expect: `搜尋「${QUERY[c]}」，列出相關信件與附件段落。`,
         before: '要猜關鍵字、逐封翻信', after: '相關信件與附件段落依相關度列出，可點開原文',
         ops: [
           fold(false, '展開儀表板'),
@@ -297,10 +330,10 @@ export function Tour({ c, onPick, onExit }: Props) {
       { secName: F6, actor: 'AI', label: '產生回覆草稿', hint: draftHint, expect: draftExpect,
         before: '要自己翻信、對條件再寫回覆', after: draftAfter,
         ops: [closePalette(), fold(false, '展開儀表板'), { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' }, act('產生回覆草稿')], result: [`[data-testid="${ED[c]}"]`] },
-      { secName: F7, actor: 'AI→人', label: '寄送前檢查', hint: '依已確認的資訊逐句檢查草稿裡的承諾；尚未通過前，模擬寄送為停用。', expect: '檢查通過：未核准承諾、條件衝突、虛構資訊與沒有出處的數字皆為 0。',
+      { secName: F7, actor: 'AI→人', label: '寄送前檢查', hint: '逐句核對草稿裡的承諾，未通過前不能寄送。', expect: '未核准承諾、條件衝突、沒出處的數字皆為 0。',
         before: '草稿可能承諾了還沒核准的條件', after: '檢查通過才能寄送',
         ops: [{ sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' }, act('點「寄送前檢查」')], result: ['[data-testid="draft-check-state"]', `[data-testid="${PANEL[c]}"]`] },
-      { secName: F7, actor: '人', label: '確認模擬寄送', hint: '檢查通過後，由人確認收件人與內容才寄出；寄件備份附來源清單可稽核。', expect: '寄件備份新增一封；回覆客戶的跟進事項變為已完成。',
+      { secName: F7, actor: '人', label: '確認模擬寄送', hint: '檢查通過後，由人確認收件人與內容才寄出。', expect: '寄件備份新增一封，回覆事項變已完成。',
         before: '回覆尚未寄出', after: '寄件備份新增一封，附來源清單可稽核',
         ops: [{ sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' }, act('檢查通過，點「確認模擬寄送」'), { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認收件人與內容' }],
         result: [`[data-testid="fi-${REPLY[c]}"]`, '.ai-body'] },
@@ -308,82 +341,83 @@ export function Tour({ c, onPick, onExit }: Props) {
     const tail: Record<CaseId, ShowStep[]> = {
       // 電商：承諾比對 → 回覆 → 寄出 → 一鍵逐項進度追蹤（重點）→ 客戶回信
       A: [
-        { secName: F6, actor: 'AI', label: '承諾比對', hint: '先釐清對客戶說過什麼：原 18:00 承諾由誰提出、現在還能不能兌現。', expect: '郵件解析 → 承諾比對：正式承諾、已無法達成、已核准、待確認分開列出。',
+        { secName: F6, actor: 'AI', label: '承諾比對', hint: '先釐清說過哪些承諾，現在還能不能兌現。', expect: '承諾分成正式、已無法達成、已核准、待確認。',
           before: '承諾散在客服、研發、合約多封信裡', after: '每項承諾附提出者、時間與原始信件',
           ops: [closePalette(), fold(false, '展開儀表板'), { sel: ['[data-testid="inbox-tab-0"]'], note: '切到「郵件解析」' }, { sel: ['[data-testid="inbox-analyze"]'], note: '點「承諾比對」', run: () => live.current.aAct.prepare() }, { sel: ['[data-testid="a-timeline"]'], do: 'point', note: '承諾時間軸：原 18:00 承諾已無法達成' }],
           result: ['[data-testid="a-brief"]'] },
-        ...replyFlow('只寫已確認的內容：承認原承諾未達成、說明原因、提供已核准的暫時方案與下次更新時間。', '決策與回覆 → 產生回覆草稿；修復日期與補償標示尚未確定。', '依已核准事項產生草稿，未確認的不承諾'),
-        { secName: F3, actor: '人', label: '查看跟進', hint: '同一封客戶追問拆成多項，各自追蹤負責人、期限與完成條件。', expect: '進度追蹤 → 查看跟進：回覆已完成，其他事項逐項列出。',
+        ...replyFlow('只寫已確認的內容：原因、已核准的暫時方案與更新時間。', '修復日期與補償標示為尚未確定。', '依已核准事項產生草稿，未確認的不承諾'),
+        { secName: F3, actor: '人', label: '查看跟進', hint: '一封追問拆成多項，各自追蹤負責人與期限。', expect: '回覆已完成，其他事項逐項列出。',
           before: '一封信有好幾件事，容易漏', after: '每件事拆成一張跟進卡片',
           ops: [{ sel: ['[data-testid="inbox-tab-2"]'], note: '切換至「進度追蹤」' }, { sel: ['[data-testid="tab-跟進"]'], note: '點「查看跟進」' }], result: ['[data-testid="follow-A"]'] },
-        { secName: F3, actor: '人', label: '儀表板收合', hint: '收合上方儀表板，讓跟進事項往上浮。', expect: '儀表板往內收合，顯示優先級、負責人、期限、完成條件。',
+        { secName: F3, actor: '人', label: '儀表板收合', hint: '收合上方儀表板，讓跟進事項往上移。', expect: '跟進事項顯示優先級、負責人、期限。',
           before: '跟進事項被儀表板擠到下面', after: '跟進事項往上浮，一次看到更多',
           ops: [fold(true, '按「收合儀表板」')], result: ['[data-testid="follow-A"]'] },
-        { secName: F3, actor: '導覽', label: '部門＋負責人', hint: '逐項追蹤的重點是快速通知各部門，所以「部門＋負責人」醒目標示。', expect: '每項列出優先級、部門＋負責人、期限、完成條件。',
+        { secName: F3, actor: '導覽', label: '部門＋負責人', hint: '醒目標示部門＋負責人，方便馬上通知。', expect: '待處理事項列出部門＋負責人與期限。',
           before: '不知道該找哪個部門、找誰', after: '部門＋負責人一眼看出，馬上知道要通知誰',
           // 指向尚未完成、需要通知部門處理的事項（向客戶更新處理進度）
           ops: [{ sel: ['[data-testid="fo-EC-UPDATE"]', '[data-testid="follow-A"] .fi-owners'], do: 'point', note: '待處理事項的部門＋負責人：客服｜蔡佳蓉' }],
           result: ['[data-testid="fi-EC-UPDATE"]', '[data-testid="follow-A"] .fi'], hold: 1500 },
-        { secName: F3, actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項，其他項目維持原狀。', expect: '客戶同意暫時方案、要求 12/3 10:00 前更新進度；補償仍待審查。',
+        { secName: F3, actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項。', expect: '客戶同意暫時方案；補償仍待審查。',
           before: '客戶回信要自己對照哪幾件事有變', after: '回信內容自動對應到相關跟進事項',
           ops: [{ sel: ['[data-testid="sim-reply-A"]', '[data-testid="inbox-sim"]'], note: '回放客戶回信（模擬）', run: () => live.current.aAct.simQA() }], result: ['[data-testid="fi-EC-UPDATE"]', '[data-testid="follow-A"]'], hold: 1500 },
       ],
       // SaaS：跨部門詢問拆解
       D: [
-        { secName: '跨部門詢問拆解', actor: 'AI', label: '六部門協作', hint: '把客戶的商務需求拆成各部門要確認的事項。', expect: '郵件解析 → 六部門協作，AI 判斷要問哪些部門。',
+        { secName: '跨部門詢問拆解', actor: 'AI', label: '六部門協作', hint: '把客戶需求拆成各部門要確認的事項。', expect: 'AI 判斷要詢問哪些部門。',
           before: '一封信牽涉六個部門，要自己想該問誰', after: 'AI 判斷 6 個部門，列出原因等你確認',
           ops: [closePalette(), { sel: ['[data-testid="inbox-tab-0"]'], note: '切到「郵件解析」' }, { sel: ['[data-testid="inbox-analyze"]'], note: '點「六部門協作」', run: () => live.current.dAct.fanOut() }], result: ['[data-testid="d-picker"]'] },
-        { secName: '跨部門詢問拆解', actor: '人', label: '勾選確認部門', hint: '由人逐一確認 AI 判斷的部門，按「確定」後才建立詢問草稿。', expect: '6 個部門逐一確認後按「確定」，詢問卡片出現在下方。',
+        { secName: '跨部門詢問拆解', actor: '人', label: '勾選確認部門', hint: '由人確認 AI 判斷的部門，才建立詢問。', expect: '先在視窗看 6 封草稿內容，確定後才出現在下方。',
           before: 'AI 判斷不一定對', after: '人工確認後才建立 6 封詢問草稿（未寄出）',
           ops: [
             ...['財務', '產品', '法務', '資安', '研發', '客服'].map((d): Op => ({ sel: [`[data-testid="d-pick-${d}"]`], do: 'point', note: `確認「${d}」` })),
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '按「確定，建立詢問草稿」' },
+            { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '檢視 6 封詢問草稿，按「確定」' },
           ], result: ['[data-testid="d-fanout"]'] },
-        { secName: '跨部門詢問拆解', actor: '導覽', label: '各部門詢問內容', hint: '每張卡片列出「部門｜負責人」、為什麼問、依據與詢問內容。', expect: '黑色區塊上縮，6 張部門卡片排在最上層。',
+        { secName: '跨部門詢問拆解', actor: '導覽', label: '各部門詢問內容', hint: '每張卡片列出部門、負責人、原因與詢問內容。', expect: '6 張部門卡片排在最上方。',
           before: '詢問要自己逐封寫', after: '6 封詢問各附原因與依據，可直接檢視',
           ops: [fold(true, '收合儀表板，讓部門卡片排到最上層')], result: ['[data-testid="d-asks"]'], hold: 2500 },
-        { secName: '跨部門詢問拆解', actor: 'AI→人', label: '模擬寄出 6 封詢問', hint: '確認視窗列出 6 位部門窗口與信箱（示範環境，不會真的寄出）。', expect: '寄出後收到 6 封部門回信（模擬追加），彙整成條件整理。',
+        { secName: '跨部門詢問拆解', actor: 'AI→人', label: '模擬寄出 6 封詢問', hint: '確認 6 位部門窗口（示範環境不會真的寄出）。', expect: '收到 6 封部門回信（模擬），彙整成條件。',
           before: '六份意見要逐封收、逐封讀', after: '6 封回信彙整成條件整理：已核准與不可承諾並排',
           ops: [
             { sel: ['[data-testid="d-send-asks"]'], note: '點「確認並模擬寄出 6 封詢問」' },
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認 6 位部門窗口與信箱' },
           ], result: ['[data-testid="d-decision"]'] },
-        ...replyFlow('依財務核准的 10% 折扣與產品、法務意見起草英文回覆；內部成本與毛利不寫入。', '決策與回覆 → 產生英文回覆草稿；SSO、資料保存標示另行確認。', '依六部門回覆產生英文草稿，未核准的不承諾'),
-        { secName: F3, actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項，其他項目維持原狀。', expect: '進度追蹤：客戶回信對應到相關跟進事項。',
+        ...replyFlow('依六部門意見起草英文回覆，內部成本不寫入。', 'SSO、資料保存標示為另行確認。', '依六部門回覆產生英文草稿，未核准的不承諾'),
+        { secName: F3, actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項。', expect: '客戶回信對應到相關跟進事項。',
           before: '客戶回信要自己對照哪幾件事有變', after: '回信內容自動對應到相關跟進事項',
           ops: [{ sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' }, { sel: ['[data-testid="inbox-sim"]', '[data-testid="sim-reply-D"]'], note: '回放客戶回信（模擬）', run: () => live.current.dAct.simCustomer() }], result: ['[data-testid="follow-D"]', '.ai-body'], hold: 1500 },
       ],
       // 人資：寄出前承諾核對 → 對話式信件情境梳理
       B: [
-        { secName: F6, actor: 'AI', label: '規格版本比對', hint: '先確認客戶最後確認的是哪一版規格，避免引用已被取代的 v1.0。', expect: '郵件解析 → 規格版本比對：v2.0（11/26 客戶確認）取代 v1.0。',
+        { secName: F6, actor: 'AI', label: '規格版本比對', hint: '先確認客戶最後確認的規格版本。', expect: 'v2.0（11/26 客戶確認）取代 v1.0。',
           before: '規格改過好幾版，容易引用舊版', after: '最終確認版本與被取代的內容並排',
           ops: [closePalette(), { sel: ['[data-testid="inbox-tab-0"]'], note: '切到「郵件解析」' }, { sel: ['[data-testid="inbox-analyze"]'], note: '點「規格版本比對」', run: () => live.current.bAct.compare() }], result: ['[data-testid="b-compare"]'] },
-        { secName: '依確認版本產生回覆草稿', actor: 'AI', label: '產生回覆草稿', hint: '依客戶確認的規格 v2.0 起草，減少誤用舊版規格或交期。', expect: '決策與回覆 → 產生回覆草稿。',
+        { secName: '依確認版本產生回覆草稿', actor: 'AI', label: '產生回覆草稿', hint: '依確認版 v2.0 起草，避免誤用舊規格。', expect: '草稿依 v2.0 產生，未確認的標示待確認。',
           before: '要自己整理功能與資料清單寫信', after: '依 v2.0 產生草稿，未確認的進度標示待確認',
           ops: [{ sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' }, { sel: ['[data-testid="inbox-act"]'], note: '產生回覆草稿', run: () => live.current.bAct.draft() }], result: ['[data-testid="b-draft"]'] },
-        { secName: '寄出前承諾核對', actor: '導覽', label: '草稿清單', hint: '草稿集中在左側「草稿」，狀態一眼可見。', expect: '列出 1 份「RE: 專案開發進度詢問 → 陳怡君」，狀態為草稿未寄出。',
+        { secName: '寄出前承諾核對', actor: '導覽', label: '草稿清單', hint: '草稿集中在左側，狀態一眼可見。', expect: '1 份回覆陳怡君的草稿，尚未寄出。',
           before: '不知道哪些回覆還沒寄', after: '草稿與狀態集中列出',
           ops: [{ sel: ['[data-testid="nav-drafts"]'], note: '點左側「草稿」' }], result: ['.page .tbl tr.click', '.page .tbl'] },
-        { secName: '寄出前承諾核對', actor: 'AI→人', label: '寄送前檢查', hint: '依已確認的資訊檢查草稿中的承諾；尚未檢查前，模擬寄送為停用。', expect: '檢查通過：未核准承諾、條件衝突、虛構資訊與沒有出處的數字皆為 0。',
+        { secName: '寄出前承諾核對', actor: 'AI→人', label: '寄送前檢查', hint: '逐句核對草稿裡的承諾，未通過前不能寄送。', expect: '未核准承諾、條件衝突、沒出處的數字皆為 0。',
           before: '草稿可能引用舊版或補造日期', after: '檢查通過才能寄送',
           ops: [
             { sel: ['.page .tbl tr.click'], note: '開啟草稿，確認內容' },
             { sel: ['[data-testid="sim-send"]'], do: 'point', note: '尚未檢查前，模擬寄送為停用' },
             { sel: ['[data-testid="run-check"]'], note: '點「寄送前檢查」', run: () => live.current.bAct.runCheck() },
           ], result: ['[data-testid="draft-check-state"]', '[data-testid="b-check"]'] },
-        { secName: '寄出前承諾核對', actor: 'AI→人', label: '確認模擬寄送', hint: '檢查通過後，由人按「確認模擬寄送」，寄件備份附來源清單可稽核。', expect: '寄件備份新增一封；「回覆客戶進度詢問」變已完成。',
+        { secName: '寄出前承諾核對', actor: 'AI→人', label: '確認模擬寄送', hint: '檢查通過後，由人確認收件人與內容才寄出。', expect: '寄件備份新增一封，回覆事項變已完成。',
           before: '回覆尚未寄出', after: '寄件備份新增一封，附來源清單可稽核',
           ops: [
             { sel: ['[data-testid="sim-send"]:not(:disabled)'], note: '檢查通過，點「確認模擬寄送」' },
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認收件人與內容' },
           ], result: ['[data-testid="fi-HR-REPLY"]', '.ai-body'] },
-        { secName: '對話式信件情境梳理', actor: '模擬', label: '回放客戶回信', hint: '模擬客戶回信，觀察追蹤狀態如何變化。', expect: '客戶回信：資料預計 12/9 前提供；測試時程仍待確認。',
+        { secName: '對話式信件情境梳理', actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項。', expect: '客戶 12/9 前提供資料；測試時程待確認。',
           before: '資料準備清單等待客戶', after: '客戶提出 12/9 前提供；只更新該項',
           ops: [
             { sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' },
             { sel: ['[data-testid="inbox-sim"]', '[data-testid="sim-reply-B"]'], note: '回放客戶回信（模擬）', run: () => live.current.bAct.simSupplier() },
           ], result: ['[data-testid="fi-HR-DATA"]', '.ai-body'] },
-        { secName: '對話式信件情境梳理', actor: '導覽', label: '對話時間軸', hint: '不必逐封閱讀，依時間順序掌握往來：左邊客戶、右邊我方回覆，最下方是模擬追加的客戶回信。', expect: '「客戶｜陳怡君」對話左右對稱呈現。',
+        { secName: '對話式信件情境梳理', actor: '導覽', label: '對話時間軸', hint: '依時間看往來：左邊客戶、右邊我方。', expect: '最下方是剛回放的客戶回信。',
           before: '要逐封打開才拼得出來龍去脈', after: '一條時間軸看完雙方往來',
           ops: [
             { sel: ['[data-testid="inbox-mail-HR-08"]'], note: '開啟客戶來信' },
@@ -409,6 +443,7 @@ export function Tour({ c, onPick, onExit }: Props) {
       await waitUntil(modalOpen, 8000);
       // 視窗一打開就把框線與游標移到視窗的確定鈕，不留在視窗後方上一個按鈕
       const okEl = await waitUntil(() => !!visibleEl(op.sel), 3000) ? visibleEl(op.sel) : null;
+      targetEndRef.current = null;
       if (okEl) { targetRef.current = okEl; if (!fast) await moveCursor(okEl); }
       else targetRef.current = null;
       await sleep(1600); // 讓觀眾讀確認視窗
@@ -425,8 +460,8 @@ export function Tour({ c, onPick, onExit }: Props) {
       if (op.run) { op.run(); await sleep(500); await waitAi(); return; }
       throw new Error(`找不到操作元件：${op.note}`);
     }
-    if (op.do === 'confirm' || modalOpen()) targetRef.current = el;
-    else await focusOn(el);
+    if (op.do === 'confirm' || modalOpen()) { targetRef.current = el; targetEndRef.current = null; }
+    else await focusOn(el, op.to ? visibleEl(op.to) : null);
     await sleep(400);
     const p = await moveCursor(el);
     if (op.do === 'point') { await sleep(900); return; }
@@ -449,13 +484,17 @@ export function Tour({ c, onPick, onExit }: Props) {
     if ($('[data-testid="palette"]')) { $('[data-testid="palette-input"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleepRaw(200); }
     // 說明：先把聚光燈放在第一個操作元件
     const first = spec.ops.find((o) => !o.skipIf?.());
+    /** 「做什麼」時已經框好的「指給你看」動作，按 → 後不再重指一次（避免多出一段） */
+    let shown: Op | null = null;
     if (!fastRef.current) {
       setPhase('intro'); setOpNote(first?.note ?? spec.label);
       const firstEl = first ? visibleEl(first.sel) : null;
-      if (firstEl && !modalOpen()) { await focusOn(firstEl); await moveCursor(firstEl); }
-      await sleep(readMs(spec.hint, 2600, 4800));
+      if (firstEl && !modalOpen()) { await focusOn(firstEl, first?.to ? visibleEl(first.to) : null); await moveCursor(firstEl); if (first?.do === 'point') shown = first; }
+      if (modeRef.current === 'manual') await gate(); else await sleep(readMs(spec.hint, 2600, 4800));
     }
-    for (const op of spec.ops) await runOp(op);
+    for (const op of spec.ops) { if (op !== shown) await runOp(op); }
+    // 手動模式操作途中按 →：操作已快轉做完，回到正常速度顯示結果
+    if (toResultRef.current) { toResultRef.current = false; fastRef.current = false; token.current.skip = false; }
     const ok = await waitUntil(() => !!visibleEl(spec.result), 10000);
     if (!fastRef.current) {
       // 結果：焦點移到變化的區塊並停留
@@ -464,10 +503,11 @@ export function Tour({ c, onPick, onExit }: Props) {
       if (res) await focusOn(res);
       // 最後一步做完後只短暫停留，緊接著顯示演示總結
       const isLast = i === script().length - 1;
-      await sleep(isLast ? 1500 : spec.stay ?? readMs(spec.before + spec.after, 4200, 7000) + (spec.hold ?? 0));
+      if (modeRef.current === 'manual') await gate();
+      else await sleep(isLast ? 1500 : spec.stay ?? readMs(spec.before + spec.after, 4200, 7000) + (spec.hold ?? 0));
     }
     if (!ok) throw new Error('這一步的結果沒有出現，請按 → 重試或手動操作');
-  }, [focusOn, moveCursor, runOp, script, sleep, waitUntil]);
+  }, [focusOn, gate, moveCursor, runOp, script, sleep, waitUntil]);
 
   /** 重設三個專案的示範狀態與畫面，回到第 1 步之前 */
   const resetDemo = useCallback(async () => {
@@ -483,7 +523,8 @@ export function Tour({ c, onPick, onExit }: Props) {
   }, []);
 
   // ---- 主迴圈：from 開始，ffTo 之前的步驟快轉 ----
-  const loop = useCallback(async (from: number, ffTo = 0, reset = false) => {
+  /** resultAt：這一步直接停在「結果」（← 退回上一個小節點時使用） */
+  const loop = useCallback(async (from: number, ffTo = 0, reset = false, resultAt = -1) => {
     if (running.current && !running.current.cancelled) return;
     const tok = { cancelled: false, skip: false };
     running.current = tok;
@@ -494,7 +535,9 @@ export function Tour({ c, onPick, onExit }: Props) {
       for (let i = from; i < total; i++) {
         fastRef.current = i < ffTo;
         if (fastRef.current) { setPhase('ff'); setMsg(`快轉到第 ${ffTo + 1} 步…`); targetRef.current = null; setCursor((q) => ({ ...q, show: false })); }
-        tok.skip = false;
+        tok.skip = false; toResultRef.current = false;
+        // 直接停在這一步的「結果」：說明與操作快轉做完，結果正常顯示
+        if (i === resultAt) { fastRef.current = true; toResultRef.current = true; }
         await runStep(i);
         if (tok.cancelled) throw new Cancelled();
       }
@@ -526,20 +569,33 @@ export function Tour({ c, onPick, onExit }: Props) {
     if (!isRunning() && phase !== 'done') loop(idxRef.current, phase === 'stuck' ? idxRef.current : 0);
   };
   /** 從頭重播到第 target 步（之前的步驟快轉） */
-  const goTo = async (target: number) => {
+  const goTo = async (target: number, atResult = false) => {
     token.current.cancelled = true;
     await sleepRaw(250); // 等上一輪在下一個等待點自行結束
     setP(false);
-    loop(0, Math.max(0, Math.min(total - 1, target)), true);
+    const t = Math.max(0, Math.min(total - 1, target));
+    loop(0, t, true, atResult ? t : -1);
   };
   /** 下一步：目前這步快轉做完，接著正常播放下一步 */
   const next = () => {
     if (phase === 'done') return;
+    // 手動模式：等待中按 → 就往下一段；操作途中按 → 把操作快轉做完，停在結果
+    if (waitingRef.current) { advRef.current = true; return; }
+    if (isRunning() && modeRef.current === 'manual' && phase !== 'result' && phase !== 'ff' && !fastRef.current) {
+      toResultRef.current = true; fastRef.current = true; token.current.skip = true; setP(false); return;
+    }
     if (isRunning()) { fastRef.current = true; token.current.skip = true; setP(false); setPhase('ff'); setMsg('快轉到下一步…'); return; }
     setP(false);
     loop(idxRef.current, idxRef.current + 1);
   };
-  const prev = () => { const i = phase === 'done' ? total - 1 : idxRef.current - 1; goTo(Math.max(0, i)); };
+  /** 上一個小節點：在「結果」→ 同一步的「做什麼」；在「做什麼」→ 上一步的「結果」 */
+  const prev = () => {
+    const i = idxRef.current;
+    if (phase === 'done') goTo(total - 1, true);
+    else if (phase === 'result') goTo(i);
+    else if (i > 0) goTo(i - 1, true);
+    else goTo(0);
+  };
   const replay = () => goTo(0);
   /** 重播這一步：還原到這一步開始前的畫面，再正常播放這一步 */
   const redoStep = () => goTo(phase === 'done' ? total - 1 : idxRef.current);
@@ -569,33 +625,41 @@ export function Tour({ c, onPick, onExit }: Props) {
   const showHole = spotOn && rect && !['ai', 'done', 'stuck', 'ff', 'modal'].includes(phase);
   const hole = rect ? { left: Math.max(4, rect.x - pad), top: Math.max(4, rect.y - pad), width: Math.min(vw - 8, rect.w + pad * 2), height: Math.min(vh - 8, rect.h + pad * 2) } : null;
   const calloutW = Math.min(400, vw - 24);
-  const barAtBottom = !barPos || barPos.y + barH > vh - 120;
-  const safeBottom = barAtBottom ? (barPos ? barPos.y : vh - barH) - 16 : vh - 16;
+  // 控制列只擋住它左右範圍內的位置：說明卡不和控制列左右重疊時，可以用到畫面底部
+  const barW = barBoxM?.w ?? 600;
+  const barBox = barBoxM ?? { x: (vw - barW) / 2, y: vh - barH - 16 };
+  const safeAt = (left: number, top: number) => {
+    const overlap = left < barBox.x + barW + 8 && left + calloutW > barBox.x - 8 && barBox.y > top;
+    return overlap ? barBox.y - 16 : vh - 16;
+  };
   const ch = calloutH || 180;
   let callout: { left: number; top: number } | null = null;
-  let calloutMaxH: number | undefined;
   if (hole) {
     const clampX = (x: number) => Math.min(Math.max(12, x), vw - calloutW - 12);
-    const clampY = (y: number) => Math.min(Math.max(8, y), Math.max(8, safeBottom - ch));
     const hb = hole.top + hole.height; const hr = hole.left + hole.width;
+    const safeBottom = safeAt(clampX(hole.left), hb);
+    const clampYAt = (left: number, y: number) => Math.min(Math.max(8, y), Math.max(8, safeAt(left, 8) - ch));
     if (hb + 14 + ch <= safeBottom) callout = { left: clampX(hole.left), top: hb + 14 };
+    // 左側被控制列擋住時，改靠範圍右側放（不和控制列左右重疊）
+    else if (hb + 14 + ch <= safeAt(clampX(hr - calloutW), hb)) callout = { left: clampX(hr - calloutW), top: hb + 14 };
     else if (hole.top - 14 - ch >= 8) callout = { left: clampX(hole.left), top: hole.top - 14 - ch };
-    else if (hr + 16 + calloutW <= vw - 12) callout = { left: hr + 16, top: clampY(hole.top) };
-    else if (hole.left - 16 - calloutW >= 12) callout = { left: hole.left - 16 - calloutW, top: clampY(hole.top) };
-    // 範圍很寬、上下都放不下整張卡：放在空間較大的一側，卡片縮短並可捲動，不蓋住範圍
-    else if (Math.max(safeBottom - hb - 14, hole.top - 22) >= 120) {
-      const below = safeBottom - hb - 14, above = hole.top - 22;
-      if (below >= above) { callout = { left: clampX(hole.left), top: hb + 14 }; calloutMaxH = below; }
-      else { calloutMaxH = above; callout = { left: clampX(hole.left), top: Math.max(8, hole.top - 14 - Math.min(ch, above)) }; }
+    else if (hr + 16 + calloutW <= vw - 12) callout = { left: hr + 16, top: clampYAt(hr + 16, hole.top) };
+    else if (hole.left - 16 - calloutW >= 12) callout = { left: hole.left - 16 - calloutW, top: clampYAt(hole.left - 16 - calloutW, hole.top) };
+    // 範圍很大、四周都放不下整張卡：卡片維持完整（不出捲軸），放在空間較大的一側，必要時蓋住範圍邊緣
+    else {
+      const lx = clampX(hr - calloutW); const sb = safeAt(lx, 8);
+      const below = sb - hb - 14, above = hole.top - 22;
+      callout = below >= above
+        ? { left: lx, top: Math.max(8, Math.min(hb + 14, sb - ch)) }
+        : { left: lx, top: Math.max(8, hole.top - 14 - ch) };
     }
-    else callout = { left: clampX(hr - calloutW - 12), top: clampY(hole.top + 12) };
   }
-  // 確認視窗開著時：說明卡浮在視窗上層，依序放在視窗右側 → 左側 → 上方，空間不夠時縮短並可捲動
+  // 確認視窗開著時：說明卡浮在視窗上層，依序放在視窗右側 → 左側 → 上方（卡片維持完整，不出捲軸）
   if (modalBox) {
     const mr = modalBox.x + modalBox.w;
     if (mr + 16 + calloutW <= vw - 12) callout = { left: mr + 16, top: Math.max(12, modalBox.y) };
     else if (modalBox.x - 16 - calloutW >= 12) callout = { left: modalBox.x - 16 - calloutW, top: Math.max(12, modalBox.y) };
-    else { callout = { left: Math.min(Math.max(12, modalBox.x), vw - calloutW - 12), top: 8 }; calloutMaxH = Math.max(72, modalBox.y - 20); }
+    else { callout = { left: Math.min(Math.max(12, modalBox.x), vw - calloutW - 12), top: Math.max(8, modalBox.y - 12 - ch) }; }
   }
   const st = steps[stepIdx];
   const a = st?.actor ?? '人';
@@ -608,6 +672,8 @@ export function Tour({ c, onPick, onExit }: Props) {
     const el = calloutRef.current; const h1 = el && !el.classList.contains('tight') ? el.scrollHeight : 0; const h2 = barRef.current?.offsetHeight ?? 64;
     if (h1 && Math.abs(h1 - calloutH) > 2) setCalloutH(h1);
     if (Math.abs(h2 - barH) > 2) setBarH(h2);
+    const br = barRef.current?.getBoundingClientRect();
+    if (br && br.width > 0 && (!barBoxM || Math.abs(br.left - barBoxM.x) > 2 || Math.abs(br.top - barBoxM.y) > 2 || Math.abs(br.width - barBoxM.w) > 2)) setBarBoxM({ x: br.left, y: br.top, w: br.width });
   });
 
   return createPortal(
@@ -629,20 +695,21 @@ export function Tour({ c, onPick, onExit }: Props) {
       {showHole && hole && (phase === 'result' || hole.width * hole.height > vw * vh * 0.1 || hole.height > 240) && (
         <div className={`spot-frame ${phase === 'result' ? 'result' : ''} ${showCallout && callout && callout.top < hole.top ? (hole.top + hole.height > vh - 120 ? 'tag-in-b' : 'tag-b') : hole.top < 40 ? 'tag-in' : ''}`} style={hole} data-testid="spot-frame" aria-hidden="true">
           <i className="sf-c tl" /><i className="sf-c tr" /><i className="sf-c bl" /><i className="sf-c br" />
-          <span className="sf-tag">{phase === 'result' ? '結果在這個範圍' : '請看這個範圍'}</span>
+          {phase === 'result' && <span className="sf-tag">結果在這個範圍</span>}
         </div>
       )}
       {phase === 'modal' && hole && <div className="spot-ring" style={hole} aria-hidden="true" />}
       {showCallout && callout && st && (
-        <div className={`spot-callout ${modalBox ? 'over-modal' : ''} ${calloutMaxH !== undefined && calloutMaxH < 160 ? 'tight' : ''}`} ref={calloutRef} style={{ left: callout.left, top: callout.top, width: calloutW, maxHeight: calloutMaxH }} data-testid="spot-callout" role="status" aria-live="polite">
+        <div className={`spot-callout ${modalBox ? 'over-modal' : ''} `} ref={calloutRef} style={{ left: callout.left, top: callout.top, width: calloutW }} data-testid="spot-callout" role="status" aria-live="polite">
           <div className="sc-sec">功能 {FEATURES[st.secName]?.n}｜{st.secName}{FEATURES[st.secName]?.pain.map((p) => <span key={p} className="sc-pain">{p}</span>)}</div>
           <div className="sc-top">
             {phase === 'result' ? <span className="sc-done">✓ 完成</span> : <span className="sc-n">{stepIdx + 1}</span>}
             <b>{st.label}</b><span className={`actor-tag ${actorCls(a)}`}>{ACTOR_LABEL[a]}</span>
+            {waiting && <span className="sc-go" data-testid="spot-go">按 → {phase === 'result' ? (stepIdx === steps.length - 1 ? '看總結' : '下一步') : '開始操作'}</span>}
           </div>
           <div className="sc-beats" aria-hidden="true">
-            {['為什麼', '系統怎麼做', '影響'].map((b, k) => {
-              const at = phase === 'intro' ? 0 : phase === 'result' ? 2 : 1;
+            {['做什麼', '結果'].map((b, k) => {
+              const at = phase === 'result' ? 1 : 0;
               return <span key={b} className={k === at ? 'on' : k < at ? 'past' : ''}>{k + 1} {b}</span>;
             })}
           </div>
@@ -651,17 +718,11 @@ export function Tour({ c, onPick, onExit }: Props) {
               <div className="sc-before"><span className="sc-k">之前</span>{st.before}</div>
               <div className="sc-after"><span className="sc-k">結果</span>{st.after}</div>
             </div>
-          ) : phase === 'intro' ? (
-            <>
-              <div className="sc-why"><span className="sc-k">目的</span>{st.hint}</div>
-              <div className="sc-now quiet" data-testid="spot-now"><span className="sc-dot" />{opNote}</div>
-              <div className="sc-body sc-exp"><span className="sc-k">預期</span>{st.expect}</div>
-            </>
           ) : (
             <>
-              <div className="sc-now" data-testid="spot-now"><span className="sc-dot" />{opNote}</div>
-              <div className="sc-body sc-how">{HOW[a]}</div>
-              <div className="sc-body sc-exp"><span className="sc-k">目的</span>{st.hint}<br /><span className="sc-k">預期</span>{st.expect}</div>
+              <div className="sc-why"><span className="sc-k">目的</span>{st.hint}</div>
+              <div className={`sc-now ${phase === 'intro' ? 'quiet' : ''}`} data-testid="spot-now"><span className="sc-dot" />{opNote}</div>
+              <div className="sc-body sc-exp"><span className="sc-k">預期</span>{st.expect}</div>
             </>
           )}
         </div>
@@ -701,7 +762,7 @@ export function Tour({ c, onPick, onExit }: Props) {
           title="拖曳移動控制列（雙擊回到底部）" aria-label="移動控制列" data-testid="tour-grip">⠿</span>
         {barMini ? (
           <button className="tour-expand" onClick={() => setBarMini(false)} title="展開演示控制（H）" data-testid="tour-show">
-            <span className="demo-badge">自動演示</span>
+            <span className="demo-badge">{mode === 'auto' ? '自動演示' : '演示'}</span>
             <span className="small">{phase === 'done' ? '完成' : `${stepIdx + 1}/${total}`}</span>
             {paused && phase !== 'done' && <span className="tour-paused">已暫停</span>}
             <span aria-hidden="true">▴</span>
@@ -709,7 +770,7 @@ export function Tour({ c, onPick, onExit }: Props) {
         ) : (<>
         <div className="tb-col">
           <div className="tb-row">
-            <span className="demo-badge">自動演示</span>
+            <span className="demo-badge">{mode === 'auto' ? '自動演示' : '演示'}</span>
             <select className="tsel tcase" value={c} onChange={(e) => onPick(e.target.value as CaseId)} title="選擇要演示的專案（切換後從頭播放）" data-testid="tour-case">
               {(['B', 'D', 'A'] as CaseId[]).map((x) => <option key={x} value={x}>{CASES[x].short}</option>)}
             </select>
@@ -720,7 +781,10 @@ export function Tour({ c, onPick, onExit }: Props) {
                 <button className={`tbtn sm ${more ? 'on' : ''}`} onClick={() => setMore(!more)} aria-expanded={more} title="更多設定：速度、聚光燈、通知" data-testid="tour-more">⋯</button>
                 {more && (
                   <span className="tb-pop" role="menu" data-testid="tour-more-pop">
-                    <label>速度<select className="tsel" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} title="演示速度" data-testid="tour-speed">
+                    <label>播放<select className="tsel" value={mode} onChange={(e) => setMode(e.target.value as 'manual' | 'auto')} title="手動：每段按 → 前進；自動：依閱讀時間自己往下" data-testid="tour-mode">
+                      <option value="manual">手動</option><option value="auto">自動</option>
+                    </select></label>
+                    <label>速度<select disabled={mode === 'manual'} className="tsel" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} title="演示速度" data-testid="tour-speed">
                       {SPEEDS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
                     </select></label>
                     <button className={`tbtn wide ${spotOn ? 'on' : ''}`} onClick={() => setSpotOn(!spotOn)} aria-pressed={spotOn} title="聚光燈" data-testid="spot-toggle">◎ 聚光燈{spotOn ? '：開' : '：關'}</button>
@@ -734,17 +798,22 @@ export function Tour({ c, onPick, onExit }: Props) {
           </div>
           <div className="tb-row">
             <span className="tour-prog">
-              <span className="tour-dots">{steps.map((x, i) => <i key={i} className={`${i < stepIdx || phase === 'done' ? 'done' : ''} ${i === stepIdx && phase !== 'done' ? 'now' : ''} ${i > 0 && steps[i - 1].sec !== x.sec ? 'sec-start' : ''}`} title={`功能 ${FEATURES[x.secName]?.n}｜${x.secName}｜${x.label}`} />)}</span>
-              <span className="small">{phase === 'done' ? `完成 ${total}/${total}` : `${stepIdx + 1}/${total} ${st?.label ?? ''}`}</span>
+              <span className="tour-dots">{steps.map((x, i) => {
+                const now = i === stepIdx && phase !== 'done'; const sub = phase === 'result' ? 1 : 0;
+                return <i key={i} className={`${i < stepIdx || phase === 'done' ? 'done' : ''} ${now ? 'now sub' : ''} ${i > 0 && steps[i - 1].sec !== x.sec ? 'sec-start' : ''}`} title={`功能 ${FEATURES[x.secName]?.n}｜${x.secName}｜${x.label}`}>
+                  {now && <><s className={sub === 0 ? 'on' : 'done'} title="做什麼" /><s className={sub === 1 ? 'on' : ''} title="結果" /></>}
+                </i>;
+              })}</span>
+              <span className="small">{phase === 'done' ? `完成 ${total}/${total}` : `${stepIdx + 1}/${total} ${st?.label ?? ''}・${phase === 'result' ? '結果' : '做什麼'}`}</span>
               {msg && <span className="tour-msg" data-testid="tour-msg">{msg}</span>}
             </span>
             <span className="tour-ctl">
-              <button className="tbtn" onClick={prev} title="上一步（←）" data-testid="tour-prev">⏮</button>
+              <button className="tbtn" onClick={prev} title="上一個節點（←）" data-testid="tour-prev">⏮</button>
               <button className="tbtn" onClick={redoStep} title="重播這一步（R）" data-testid="tour-redo">⟲</button>
               {paused || phase === 'done' || phase === 'stuck'
                 ? <button className="tbtn main" onClick={resume} disabled={phase === 'done'} title="繼續（空白鍵）" data-testid="tour-resume">▶</button>
                 : <button className="tbtn main" onClick={pause} title="暫停（空白鍵）" data-testid="tour-pause">⏸</button>}
-              <button className="tbtn" onClick={next} disabled={phase === 'done'} title="下一步（→）" data-testid="tour-next">⏭</button>
+              <button className={`tbtn ${waiting ? 'go' : ''}`} onClick={next} disabled={phase === 'done'} title={waiting ? (phase === 'result' ? '下一步（→）' : '開始操作（→）') : '下一步（→）'} data-testid="tour-next">⏭</button>
               <button className="tbtn" onClick={replay} title="從頭重新演示" data-testid="tour-replay">↻</button>
             </span>
           </div>

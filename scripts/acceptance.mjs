@@ -205,12 +205,16 @@ try {
     await T('lang-orig').click();
     expect((await text('mail-body')).includes('Dear Ms. Chou'), '應可切回英文原文');
   });
-  await step('一封信展開六部門協作：6 封詢問草稿 → 人工確認 → 6 封部門回信（模擬追加）', async () => {
+  await step('一封信展開六部門協作：人工確認部門 → 彈窗檢視 6 封詢問草稿 → 顯示在下方 → 6 封部門回信（模擬追加）', async () => {
     await T('see-context').click();
     const depts = ['財務', '產品', '法務', '資安', '研發', '客服'];
     await T('confirm-fanout').waitFor({ timeout: 15000 });
     expect(await page.locator('[data-testid="d-fanout"]').count() === 0, '勾選確認前不應顯示部門詢問');
     for (const d of depts) expect(await page.locator(`[data-testid="d-pick-${d}"] input`).isChecked(), `彈窗應預先勾選 ${d}`);
+    await confirmOk();
+    await T('confirm-drafts').waitFor({ timeout: 15000 });
+    expect((await text('d-draft-preview')).includes('草稿') && await page.locator('[data-testid^="d-prev-"]').count() === 6, '確認部門後應先彈窗列出 6 封詢問草稿');
+    expect(await page.locator('[data-testid="d-fanout"]').count() === 0, '草稿彈窗按確定前不應顯示在下方');
     await confirmOk();
     await T('d-fanout').waitFor({ timeout: 15000 });
     for (const d of depts) expect((await text(`d-ask-${d}`)).includes('草稿未寄出'), `${d} 詢問應為草稿未寄出`);
@@ -366,7 +370,7 @@ try {
     const b2 = await T('demo-toggle').boundingBox();
     expect(Math.abs(b2.x - b1.x) < 2 && Math.abs(b2.y - b1.y) < 2, '重整後應保留位置');
   });
-  await step('自動演示（SaaS）：下拉選專案、從工作總覽開始、空白鍵暫停／繼續、→ 快轉到六部門協作後退出；演示中隱藏浮動按鈕', async () => {
+  await step('自動演示（SaaS）：下拉選專案、從工作總覽開始、空白鍵暫停／繼續、預設手動按 → 前進到六部門協作後退出；演示中隱藏浮動按鈕', async () => {
     await openCase('D');
     await T('demo-toggle').click();
     await T('demo-bar').waitFor();
@@ -380,8 +384,8 @@ try {
     expect((await text('demo-bar')).includes('已暫停'), '空白鍵應暫停');
     await page.keyboard.press('Space');
     expect(!(await text('demo-bar')).includes('已暫停'), '空白鍵應繼續');
-    // → 快轉目前這步，直到第 4 段的部門卡片出現
-    for (let k = 0; k < 8 && !(await page.locator('[data-testid="d-fanout"]').count()); k++) {
+    // 手動模式：每步按兩次 →（做什麼 → 結果 → 下一步），直到第 4 段的部門卡片出現
+    for (let k = 0; k < 16 && !(await page.locator('[data-testid="d-fanout"]').count()); k++) {
       await page.keyboard.press('ArrowRight');
       await page.waitForTimeout(2500);
     }

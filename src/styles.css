@@ -405,6 +405,10 @@ mark.hl, .hl-cell { background: #fff27a; padding: 1px 2px; animation: hl 1.6s ea
 .sc-now.quiet { background: transparent; padding: 0; font-weight: 500; color: #3d4139; }
 .sc-how { font-weight: 600; color: var(--ink); }
 .sc-exp { font-size: 12px; color: #6b6f66; }
+.sc-go { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--side); background: var(--lime); border-radius: 999px; padding: 3px 10px; animation: goPulse 1.6s ease-in-out infinite; }
+@keyframes goPulse { 50% { box-shadow: 0 0 0 5px rgba(197,250,120,.35); } }
+.tbtn.go { background: var(--lime); border-color: var(--lime); color: var(--ink); animation: goPulse 1.6s ease-in-out infinite; }
+.no-anim .sc-go, .no-anim .tbtn.go { animation: none; }
 .sc-impact { display: flex; flex-direction: column; gap: 8px; animation: fadeUp .35s both; }
 .sc-before { color: #8a8e84; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
 .sc-before .sc-k { text-decoration: none; }
@@ -455,6 +459,14 @@ mark.hl, .hl-cell { background: #fff27a; padding: 1px 2px; animation: hl 1.6s ea
 .tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: #4a4e46; transition: all .3s; }
 .tour-dots i.done { background: #8fd18a; }
 .tour-dots i.now { background: var(--lime); width: 18px; border-radius: 4px; }
+/* 目前這一步展開成兩個小節點：做什麼、結果 */
+.tour-dots { align-items: center; }
+/* 拖曳控制列時不要反白選取按鈕與文字 */
+.tour-bar { user-select: none; -webkit-user-select: none; }
+.tour-dots i.now.sub { width: 30px; height: 14px; border-radius: 7px; background: #23271f; box-shadow: inset 0 0 0 1.5px var(--lime); display: flex; align-items: center; justify-content: space-evenly; }
+.tour-dots i.sub s { width: 7px; height: 7px; border-radius: 50%; background: #4a4e46; transition: background .3s; }
+.tour-dots i.sub s.done { background: #8fd18a; }
+.tour-dots i.sub s.on { background: var(--lime); box-shadow: 0 0 0 2px rgba(197,250,120,.3); }
 .tour-paused { font-size: 11px; color: var(--ink); background: #f2c14e; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
 .tour-msg { font-size: 12px; color: #f2c14e; max-width: 320px; }
 .tour-ctl { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
@@ -1521,6 +1533,11 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .dpick-why { color: var(--muted); }
 .dpick-count { font-size: 12.5px; font-weight: 700; color: #b5651d; }
 .dpick-count.ok { color: #4d6b0f; }
+.dprev { display: grid; gap: 6px; }
+.dprev > p { margin: 0 0 4px; }
+.dprev-row { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: baseline; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font-size: 13px; line-height: 1.5; }
+.dprev-who { display: inline-flex; gap: 6px; align-items: baseline; }
+.dprev-who em { font-style: normal; font-weight: 800; }
 .modal:has(.dpick) { width: 600px; }
 
 /* 六部門協作：詢問卡片（3 欄等高，內容對齊） */
@@ -1546,7 +1563,8 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .actor-tag.tour-nav { background: #eef0ea; color: #4a5143; }
 
 /* 自動演示：說明卡內容太長時可捲動；確認視窗上方空間不夠時縮短 */
-.spot-callout { max-height: min(320px, 48vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* 說明卡維持完整高度，不出捲軸（位置由程式挑放得下的地方） */
+.spot-callout { overflow: visible; }
 .spot-callout.tight .sc-beats, .spot-callout.tight .sc-why, .spot-callout.tight .sc-body, .spot-callout.tight .sc-impact .sc-before { display: none; }
 .spot-callout .sc-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .spot-callout .sc-pain { font-size: 10.5px; font-weight: 700; letter-spacing: 0; color: #9a4a1c; background: #fbe9dc; border-radius: 10px; padding: 1px 7px; }

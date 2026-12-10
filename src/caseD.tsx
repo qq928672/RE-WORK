@@ -225,6 +225,13 @@ export function useDActions() {
         });
         if (!ok) return;
         if (picked.size < DEPT6.length) { notify({ tone: 'warn', title: '尚未全部勾選', body: `這封信的三項要求需要 6 個部門確認；目前只勾選 ${picked.size} 個，請重新展開並全部勾選。`, caseId: C }); return; }
+        // 再以彈窗列出 6 封詢問草稿的內容，按「確定」後才顯示在下方
+        const ok2 = await confirm({
+          title: '6 封詢問草稿內容',
+          body: <DraftPreview />,
+          ok: '確定，顯示在下方', testId: 'confirm-drafts',
+        });
+        if (!ok2) return;
         const log = makeLog('展開六部門協作', 'SG-08 客戶要求最終商務提案', ['SG-08', 'SG-05', 'SG-F01'], DEPT6.map((x) => `${x.d}／${x.who}：詢問草稿已建立（未寄出）`));
         setD((s) => (s.asked ? s : { ...s, asked: true, log: [...s.log, log] }));
         setCenter(C, { kind: 'compare' });
@@ -314,6 +321,21 @@ export function TermsBoard() {
         <div className="row between"><b>內部參考（不會寄出）</b><Badge tone="internal">內部</Badge></div>
         <Internal><ul><li>內部成本 USD 15,800、核准後毛利率 26.9%：僅供內部評估，不得對外揭露 <EvidenceChip c={C} ev={evA('SG-F02', 'C9')} /><EvidenceChip c={C} ev={evA('SG-F02', 'B10')} /></li></ul></Internal>
       </div>
+    </div>
+  );
+}
+
+/** 確認部門後的第二個彈窗：逐一列出 6 封詢問草稿的收件部門與內容 */
+function DraftPreview() {
+  return (
+    <div className="dprev" data-testid="d-draft-preview">
+      <p className="small muted">以下為示範預置的詢問草稿（不會寄出）。確認內容後按「確定」，草稿才會顯示在下方。</p>
+      {DEPT6.map((x) => (
+        <div key={x.d} className="dprev-row" data-testid={`d-prev-${x.d}`}>
+          <span className="dprev-who"><em>{x.d}</em><b>{x.who}</b></span>
+          <span className="dprev-ask">{x.ask}</span>
+        </div>
+      ))}
     </div>
   );
 }
