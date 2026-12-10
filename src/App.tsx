@@ -3,7 +3,7 @@ import { CASE_ORDER, CASES, dataProblems, mailById, mailsOf } from './data';
 import { StoreProvider, useStore } from './store';
 import { describeRef, SEARCH_EXAMPLES, SearchPalette, traceText } from './tools';
 import type { AiTab, CaseId, CenterView, EvidenceRef, FollowItem } from './types';
-import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, useConfirm, useNav, type Nav, type Page } from './ui';
+import { Badge, initialNav, NavContext, StatusBadge, ToastHost, UiProviders, useConfirm, useNav, useSnapState, type Nav, type Page } from './ui';
 import { motion, MotionConfig } from 'motion/react';
 import { Icon } from './icons';
 import { Dashboard } from './dashboard';
@@ -123,7 +123,7 @@ function NotifyBell() {
   const { A, B, D } = useStore();
   const { openCase, openEvidence, setNav } = useNav();
   const [open, setOpen] = useState(false);
-  const [read, setRead] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); } catch { return []; } });
+  const [read, setRead] = useSnapState<string[]>('bell.read', () => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); } catch { return []; } });
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { try { localStorage.setItem(READ_KEY, JSON.stringify(read)); } catch { /* 忽略 */ } }, [read]);
   // 重置全部情境時（其他分頁或設定頁）同步清除已讀紀錄
@@ -356,7 +356,7 @@ function ComposeDialog({ onClose }: { onClose: () => void }) {
 function Shell() {
   const { nav } = useNav();
   const [compose, setCompose] = useState(false);
-  const [palette, setPalette] = useState<string | null>(null);
+  const [palette, setPalette] = useSnapState<string | null>('shell.palette', null);
   const follow = useAllFollow();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

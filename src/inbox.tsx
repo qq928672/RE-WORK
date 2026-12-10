@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CASE_ORDER, CASES, mailsOf } from './data';
 import { useRole, useStore } from './store';
 import type { AiTab, CaseId, Mail } from './types';
-import { useNav } from './ui';
+import { useNav, useSnapState } from './ui';
 import { SEARCH_EXAMPLES, StarButton, SearchPalette } from './tools';
 import { AAiPanel, aFollow, A_SPEC } from './caseA';
 import { BAiPanel, bFollow, B_SPEC } from './caseB';
@@ -67,15 +67,15 @@ export function InboxPage() {
   const projects = useProjects();
   const filter = nav.inboxCase ?? 'all';
   const setFilter = (f: 'all' | CaseId | 'star') => setNav((n) => ({ ...n, inboxCase: f, ...(f !== 'all' && f !== 'star' ? { caseId: f } : {}) }));
-  const [fold, setFold] = useState<Record<string, boolean>>({});
-  const [q, setQ] = useState('');
-  const [palette, setPalette] = useState<string | null>(null);
+  const [fold, setFold] = useSnapState<Record<string, boolean>>('inbox.fold', {});
+  const [q, setQ] = useSnapState('inbox.q', '');
+  const [palette, setPalette] = useSnapState<string | null>('inbox.palette', null);
   // 英文信預設顯示原文；按「中文翻譯」才顯示示範預置翻譯
-  const [zhFor, setZhFor] = useState<string | null>(null);
+  const [zhFor, setZhFor] = useSnapState<string | null>('inbox.zhFor', null);
   // 下方右欄：center＝信件、證據或 AI 產出（摘要、比對）；ai＝目前分頁的 AI 工作內容
-  const [view, setView] = useState<'center' | 'ai'>('center');
+  const [view, setView] = useSnapState<'center' | 'ai'>('inbox.view', 'center');
   // 儀表板收合：只由右上按鈕收合／展開，讓下方內容往上浮
-  const [shrink, setShrink] = useState(false);
+  const [shrink, setShrink] = useSnapState('inbox.shrink', false);
 
   const isStar = (m: Mail) => stars[m.case].includes(`mail:${m.id}`) || m.attachments.some((a) => stars[m.case].some((k) => k === `att:${a.id}` || k.startsWith(`att:${a.id}@@`)));
   const list = all.filter((m) => filter === 'all' || (filter === 'star' ? isStar(m) : m.case === filter));

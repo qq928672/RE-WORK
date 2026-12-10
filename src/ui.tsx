@@ -3,6 +3,35 @@ import { ROLE_INFO, useStore } from './store';
 import { mailById } from './data';
 import type { AiTab, CaseId, CenterView, Evidence, EvidenceRef, ItemStatus, LogEntry, Scope } from './types';
 
+// ---------------- 演示快照 ----------------
+// 演示按 ← 時要瞬間回到上一個節點：畫面裡的小狀態（儀表板收合、搜尋視窗、群組展開…）
+// 改用 useSnapState 登記，演示就能整批存起來、整批還原。平常使用時行為與 useState 相同。
+type SnapEntry = { get: () => unknown; set: (v: unknown) => void };
+const snapReg = new Map<string, SnapEntry>();
+/** 還原時元件還沒掛上（例如換頁後才出現）：先暫存，元件掛上時當作初始值 */
+const snapPending = new Map<string, unknown>();
+export function useSnapState<T>(key: string, init: T | (() => T)) {
+  const [v, setV] = useState<T>(() => {
+    if (snapPending.has(key)) { const p = snapPending.get(key) as T; snapPending.delete(key); return p; }
+    return typeof init === 'function' ? (init as () => T)() : init;
+  });
+  const ref = useRef(v); ref.current = v;
+  useEffect(() => {
+    const e: SnapEntry = { get: () => ref.current, set: (x) => setV(x as T) };
+    snapReg.set(key, e);
+    return () => { if (snapReg.get(key) === e) snapReg.delete(key); };
+  }, [key]);
+  return [v, setV] as const;
+}
+/** 目前畫面上所有登記的小狀態 */
+export const takeUiSnapshot = (): Record<string, unknown> => Object.fromEntries([...snapReg].map(([k, e]) => [k, e.get()]));
+/** 還原小狀態：已掛上的直接設定，沒掛上的等掛上時套用；快照裡沒有的鍵（當時沒掛上）清掉暫存 */
+export function restoreUiSnapshot(s: Record<string, unknown>) {
+  snapPending.clear();
+  for (const [k, v] of Object.entries(s)) { const e = snapReg.get(k); if (e) e.set(v); else snapPending.set(k, v); }
+  window.setTimeout(() => snapPending.clear(), 1500);
+}
+
 // ---------------- 導覽 ----------------
 export type Page = 'overview' | 'inbox' | 'drafts' | 'sent' | 'follow' | 'settings' | 'other' | 'closed';
 export interface Nav {
@@ -68,6 +97,12 @@ export function UiProviders({ children }: { children: ReactNode }) {
 
   const confirm = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setConfirm({ ...o, resolve })), []);
   const close = (v: boolean) => { confirmState?.resolve(v); setConfirm(null); };
+  // 演示退回節點時：中斷開著的確認視窗（視同取消）與 AI 處理動畫（不套用結果）
+  useEffect(() => {
+    const h = () => { if (confirmState) { confirmState.resolve(false); setConfirm(null); } if (run) { window.clearTimeout(timer.current); setRun(null); } };
+    window.addEventListener('rework-abort-ui', h);
+    return () => window.removeEventListener('rework-abort-ui', h);
+  }, [confirmState, run]);
 
   const startRun = useCallback((o: RunOpts) => {
     if (reduceMotion) { o.onDone(); return; }

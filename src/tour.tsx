@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from './store';
 import type { AiTab, CaseId } from './types';
-import { initialNav, useNav } from './ui';
+import { initialNav, restoreUiSnapshot, takeUiSnapshot, useNav, type Nav } from './ui';
 import { CASES } from './data';
 import { SEARCH_EXAMPLES } from './tools';
 import { useBActions } from './caseB';
@@ -78,6 +78,17 @@ function visibleEl(sels: string[], text?: string): HTMLElement | null {
   return null;
 }
 const blocked = () => !!document.querySelector('.ai-run-back');
+/** 元件被可捲動的外層區塊裁掉（在區塊可視範圍之外）：此時即使在視窗範圍內也要捲動 */
+function clipped(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if (oy !== 'auto' && oy !== 'scroll' && oy !== 'hidden') continue;
+    const pr = p.getBoundingClientRect();
+    if (r.top < pr.top - 1 || r.bottom > pr.bottom + 1) return true;
+  }
+  return false;
+}
 const modalOpen = () => !!document.querySelector('.modal-back');
 const shrunk = () => !!document.querySelector('.xw.iw.shrink');
 
@@ -124,11 +135,41 @@ export function Tour({ c, onPick, onExit }: Props) {
   // 確認視窗的位置：說明卡要避開它並浮在它上層
   const [modalBox, setModalBox] = useState<Rect | null>(null);
   const [cursor, setCursor] = useState({ x: window.innerWidth / 2, y: window.innerHeight - 140, show: false, press: false });
+  const cursorShownRef = useRef(false);
+  cursorShownRef.current = cursor.show;
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
   const [msg, setMsg] = useState('');
   const targetRef = useRef<HTMLElement | null>(null);
   /** 聚光燈範圍的另一端（有值時框住 target 到這裡的聯集） */
   const targetEndRef = useRef<HTMLElement | null>(null);
+  /** 結果階段框住的範圍選擇器：元件重新繪製（換成新節點）時用來重新找回，聚光燈與說明卡才不會消失 */
+  const resultSelRef = useRef<string[] | null>(null);
+  /** 退回／跳到某個節點時，從頭快轉的過程用遮罩蓋住，觀眾只看到落點（值為顯示的文字） */
+  const [rewind, setRewind] = useState<string | null>(null);
+  // 保險：遮罩 8 秒仍未掀開，撤掉遮罩並停下，不讓畫面一直空白
+  useEffect(() => {
+    if (!rewind) return;
+    const id = window.setTimeout(() => {
+      token.current.cancelled = true; setRewind(null);
+      setPhase('stuck'); setMsg('退回時沒有順利完成，請按 ⟲ 重新開始這一步'); pausedRef.current = true; setPaused(true);
+    }, 8000);
+    return () => window.clearTimeout(id);
+  }, [rewind]);
+  /** 每個小節點的畫面快照（鍵：步驟序號＋i 做什麼／r 結果），按 ← 直接還原，不必從頭重跑 */
+  type Snap = { A: unknown; B: unknown; D: unknown; nav: Nav; ui: Record<string, unknown> };
+  const snapsRef = useRef(new Map<string, Snap>());
+  /** 這一步直接顯示「結果」（由快照還原時使用，不再執行說明與操作） */
+  const resultOnlyRef = useRef(-1);
+  /** 由快照還原的那一格：聚光燈與游標直接定位，不播移動動畫（到「按 →」等待時就恢復） */
+  const quickRef = useRef(false);
+  /** 這一步說明時確認視窗已經開著（觀眾已看過）：第一個確認動作不再停下來讀 */
+  const introModalRef = useRef(false);
+  const takeSnap = (key: string) => {
+    // 確認視窗開著的節點（視窗內容無法存下）不存快照，退回時改用從頭快轉
+    if (modalOpen()) { snapsRef.current.delete(key); return; }
+    const { store: st, nav: n } = live.current;
+    snapsRef.current.set(key, { A: st.A, B: st.B, D: st.D, nav: n.nav, ui: takeUiSnapshot() });
+  };
   /** 暫時縮小過的結果區塊（換步驟或退出時還原） */
   const zoomedRef = useRef<HTMLElement | null>(null);
   const unzoom = () => { const z = zoomedRef.current; if (z) { z.style.zoom = ''; z.style.scrollMarginTop = ''; z.style.marginBottom = ''; zoomedRef.current = null; } };
@@ -205,6 +246,7 @@ export function Tour({ c, onPick, onExit }: Props) {
   const gate = useCallback(async () => {
     const t = token.current;
     if (fastRef.current) { if (t.cancelled) throw new Cancelled(); return; }
+    quickRef.current = false;
     advRef.current = false; waitingRef.current = true; setWaiting(true);
     try {
       while (!advRef.current && modeRef.current === 'manual') {
@@ -229,7 +271,8 @@ export function Tour({ c, onPick, onExit }: Props) {
   useEffect(() => {
     let raf = 0;
     const tick = () => {
-      const el = targetRef.current; const end = targetEndRef.current;
+      let el = targetRef.current; const end = targetEndRef.current;
+      if (el && !el.isConnected && resultSelRef.current) { const again = visibleEl(resultSelRef.current); if (again) { targetRef.current = again; el = again; } }
       let r: { left: number; top: number; width: number; height: number } | null = el && el.isConnected ? el.getBoundingClientRect() : null;
       if (r && end && end.isConnected) {
         const b = end.getBoundingClientRect();
@@ -238,7 +281,7 @@ export function Tour({ c, onPick, onExit }: Props) {
       }
       const next = r && r.width > 0 ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null;
       setRect((p) => (p && next && p.x === next.x && p.y === next.y && p.w === next.w && p.h === next.h) || (!p && !next) ? p : next);
-      const mr = document.querySelector(".modal")?.getBoundingClientRect();
+      const mr = document.querySelector(".modal, .palette")?.getBoundingClientRect(); // 搜尋視窗也比照確認視窗：說明卡浮在上層、放在旁邊
       const mb = mr && mr.width > 0 ? { x: Math.round(mr.left), y: Math.round(mr.top), w: Math.round(mr.width), h: Math.round(mr.height) } : null;
       setModalBox((p) => (p && mb && p.x === mb.x && p.y === mb.y && p.w === mb.w && p.h === mb.h) || (!p && !mb) ? p : mb);
       const ce = cursorEl.current;
@@ -259,9 +302,10 @@ export function Tour({ c, onPick, onExit }: Props) {
     cursorEl.current = null;
     const a0 = el.getBoundingClientRect(); const b0 = endEl?.getBoundingClientRect();
     const r0 = b0 ? { top: Math.min(a0.top, b0.top), bottom: Math.max(a0.bottom, b0.bottom), left: Math.min(a0.left, b0.left), right: Math.max(a0.right, b0.right), height: Math.max(a0.bottom, b0.bottom) - Math.min(a0.top, b0.top) } : a0;
-    const inView = r0.top >= 64 && r0.bottom <= window.innerHeight - 96 && r0.left >= 0 && r0.right <= window.innerWidth;
-    if (!inView) el.scrollIntoView({ block: r0.height > window.innerHeight - 200 ? 'start' : 'center', inline: 'nearest', behavior: rm || fastRef.current ? 'auto' : 'smooth' });
+    const inView = r0.top >= 64 && r0.bottom <= window.innerHeight - 96 && r0.left >= 0 && r0.right <= window.innerWidth && !clipped(el);
+    if (!inView) el.scrollIntoView({ block: r0.height > window.innerHeight - 200 ? 'start' : 'center', inline: 'nearest', behavior: rm || fastRef.current || quickRef.current ? 'auto' : 'smooth' });
     if (fastRef.current) return;
+    if (quickRef.current) { await sleepRaw(30); if (t.cancelled) throw new Cancelled(); targetRef.current = el; targetEndRef.current = endEl; return; }
     let last = ''; let stable = 0; const end = Date.now() + 1400;
     const t0 = Date.now();
     while (Date.now() < end && (stable < 3 || Date.now() - t0 < 300)) {
@@ -275,9 +319,11 @@ export function Tour({ c, onPick, onExit }: Props) {
 
   const moveCursor = useCallback(async (el: HTMLElement) => {
     const { x, y } = pointOf(el);
+    // 游標已經停在這個元件上：不再重播移動，直接繼續
+    if (cursorEl.current === el && cursorShownRef.current && !fastRef.current) return { x, y };
     cursorEl.current = el;
     setCursor((p) => ({ ...p, x, y, show: !fastRef.current }));
-    await sleep(rm ? 100 : 900);
+    if (!quickRef.current) await sleep(rm ? 100 : 900);
     return pointOf(el);
   }, [rm, sleep]);
 
@@ -314,10 +360,10 @@ export function Tour({ c, onPick, onExit }: Props) {
     const QUERY: Record<CaseId, string> = { B: SEARCH_EXAMPLES.B[0], D: SEARCH_EXAMPLES.D[0], A: SEARCH_EXAMPLES.A[0] };
     const head: ShowStep[] = [
       { secName: S0, actor: '導覽', label: '工作總覽', hint: '專案狀態、待辦與緊急案件集中一頁，先看該處理哪件。', expect: `下方「專案進度」列出「${name}」的目前步驟與下一步。`,
-        before: '要逐一打開信箱與試算表才知道全貌', after: '三個專案的狀態與下一步集中在一頁',
+        before: '要翻信、問同事才知道專案進行到哪', after: `一眼看到「${name}」目前在哪一步、下一步做什麼`,
         ops: [{ sel: ['[data-testid="nav-overview"]'], note: '進入「工作總覽」', skipIf: () => !!$('[data-testid="overview"]') }, { sel: ['.dash-metrics'], to: ['[data-testid^="dash-urgent-"]'], do: 'point', note: '專案狀態、待辦與協作、專案概況、緊急處理' }], result: [`[data-testid="dash-proj-${c}"]`] },
       { secName: S0, actor: '人', label: '進入專案', hint: '從專案卡片直接進入處理。', expect: `進入「${name}」的收件匣與 AI 工作區。`,
-        before: '要自己找到相關信件', after: '專案信件、AI 摘要與下一步已就緒',
+        before: '要自己找信、判斷進行到哪', after: 'AI 工作區列出目前階段與這封信的 AI 摘要',
         ops: [{ sel: [`[data-testid="go-${c}"]`], note: '點「進入專案」' }], result: ['[data-testid="inbox-ai"]'] },
       { secName: S1, actor: 'AI', label: '一句話搜尋', hint: '用一句話描述要找的內容，不必猜關鍵字。', expect: `搜尋「${QUERY[c]}」，列出相關信件與附件段落。`,
         before: '要猜關鍵字、逐封翻信', after: '相關信件與附件段落依相關度列出，可點開原文',
@@ -338,10 +384,10 @@ export function Tour({ c, onPick, onExit }: Props) {
         before: '要自己翻信、對條件再寫回覆', after: draftAfter,
         ops: [closePalette(), fold(false, '展開儀表板'), { sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' }, act('產生回覆草稿')], result: [`[data-testid="${ED[c]}"]`] },
       { secName: F7, actor: 'AI→人', label: '寄送前檢查', hint: '逐句核對草稿裡的承諾，未通過前不能寄送。', expect: '未核准承諾、條件衝突、沒出處的數字皆為 0。',
-        before: '草稿可能承諾了還沒核准的條件', after: '檢查通過才能寄送',
+        before: '草稿可能承諾了還沒核准的條件', after: '檢查通過，才開放「確認模擬寄送」',
         ops: [{ sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' }, act('點「寄送前檢查」')], result: ['[data-testid="draft-check-state"]', `[data-testid="${PANEL[c]}"]`] },
       { secName: F7, actor: '人', label: '確認模擬寄送', hint: '檢查通過後，由人確認收件人與內容才寄出。', expect: '寄件備份新增一封，回覆事項變已完成。',
-        before: '回覆尚未寄出', after: '寄件備份新增一封，附來源清單可稽核',
+        before: '回覆事項還掛著未完成', after: '寄出後，這項回覆事項自動標為「已完成」',
         ops: [{ sel: ['[data-testid="inbox-tab-1"]'], note: '回到「決策與回覆」' }, act('檢查通過，點「確認模擬寄送」'), { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認收件人與內容' }],
         result: [`[data-testid="fi-${REPLY[c]}"]`, '.ai-body'] },
     ];
@@ -356,9 +402,6 @@ export function Tour({ c, onPick, onExit }: Props) {
         { secName: F3, actor: '人', label: '查看跟進', hint: '一封追問拆成多項，各自追蹤負責人與期限。', expect: '回覆已完成，其他事項逐項列出。',
           before: '一封信有好幾件事，容易漏', after: '每件事拆成一張跟進卡片',
           ops: [{ sel: ['[data-testid="inbox-tab-2"]'], note: '切換至「進度追蹤」' }, { sel: ['[data-testid="tab-跟進"]'], note: '點「查看跟進」' }], result: ['[data-testid="follow-A"]'] },
-        { secName: F3, actor: '人', label: '儀表板收合', hint: '收合上方儀表板，讓跟進事項往上移。', expect: '跟進事項顯示優先級、負責人、期限。',
-          before: '跟進事項被儀表板擠到下面', after: '跟進事項往上浮，一次看到更多',
-          ops: [fold(true, '按「收合儀表板」')], result: ['[data-testid="follow-A"]'] },
         { secName: F3, actor: '導覽', label: '部門＋負責人', hint: '醒目標示部門＋負責人，方便馬上通知。', expect: '待處理事項列出部門＋負責人與期限。',
           before: '不知道該找哪個部門、找誰', after: '部門＋負責人一眼看出，馬上知道要通知誰',
           // 指向尚未完成、需要通知部門處理的事項（向客戶更新處理進度）
@@ -374,22 +417,18 @@ export function Tour({ c, onPick, onExit }: Props) {
           before: '一封信牽涉六個部門，要自己想該問誰', after: 'AI 判斷 6 個部門，列出原因等你確認',
           ops: [closePalette(), { sel: ['[data-testid="inbox-tab-0"]'], note: '切到「郵件解析」' }, { sel: ['[data-testid="inbox-analyze"]'], note: '點「六部門協作」', run: () => live.current.dAct.fanOut() }], result: ['[data-testid="d-picker"]'] },
         { secName: '跨部門詢問拆解', actor: '人', label: '勾選確認部門', hint: '由人確認 AI 判斷的部門，才建立詢問。', expect: '先在視窗看 6 封草稿內容，確定後才出現在下方。',
-          before: 'AI 判斷不一定對', after: '人工確認後才建立 6 封詢問草稿（未寄出）',
+          before: 'AI 判斷不一定對、詢問要自己逐封寫', after: '人工確認後建立 6 封詢問草稿，各附原因與依據（未寄出）',
           ops: [
-            ...['財務', '產品', '法務', '資安', '研發', '客服'].map((d): Op => ({ sel: [`[data-testid="d-pick-${d}"]`], do: 'point', note: `確認「${d}」` })),
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '按「確定，建立詢問草稿」' },
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '檢視 6 封詢問草稿，按「確定」' },
           ], result: ['[data-testid="d-asks"]'], fit: true },
-        { secName: '跨部門詢問拆解', actor: '導覽', label: '各部門詢問內容', hint: '每張卡片列出部門、負責人、原因與詢問內容。', expect: '6 張部門卡片排在最上方。',
-          before: '詢問要自己逐封寫', after: '6 封詢問各附原因與依據，可直接檢視',
-          ops: [fold(true, '收合儀表板，讓部門卡片排到最上層')], result: ['[data-testid="d-asks"]'], hold: 2500 },
         { secName: '跨部門詢問拆解', actor: 'AI→人', label: '模擬寄出 6 封詢問', hint: '確認 6 位部門窗口（示範環境不會真的寄出）。', expect: '收到 6 封部門回信（模擬），彙整成條件。',
           before: '六份意見要逐封收、逐封讀', after: '6 封回信彙整成條件整理：已核准與不可承諾並排',
           ops: [
             { sel: ['[data-testid="d-send-asks"]'], note: '點「確認並模擬寄出 6 封詢問」' },
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '確認 6 位部門窗口與信箱' },
           ], result: ['[data-testid="d-decision"]'] },
-        ...replyFlow('依六部門意見起草英文回覆，內部成本不寫入。', 'SSO、資料保存標示為另行確認。', '依六部門回覆產生英文草稿，未核准的不承諾'),
+        ...replyFlow('依六部門意見撰寫英文回覆，內部成本不寫入。', 'SSO、資料保存標示為另行確認。', '依六部門回覆產生英文草稿，未核准的不承諾'),
         { secName: F3, actor: '模擬', label: '回放客戶回信', hint: '客戶回信後，只更新相關的跟進事項。', expect: '客戶回信對應到相關跟進事項。',
           before: '客戶回信要自己對照哪幾件事有變', after: '回信內容自動對應到相關跟進事項',
           ops: [{ sel: ['[data-testid="inbox-tab-2"]'], note: '切到「進度追蹤」' }, { sel: ['[data-testid="inbox-sim"]', '[data-testid="sim-reply-D"]'], note: '回放客戶回信（模擬）', run: () => live.current.dAct.simCustomer() }], result: ['[data-testid="follow-D"]', '.ai-body'], hold: 1500 },
@@ -397,23 +436,23 @@ export function Tour({ c, onPick, onExit }: Props) {
       // 人資：寄出前承諾核對 → 對話式信件情境梳理
       B: [
         { secName: F6, actor: 'AI', label: '規格版本比對', hint: '先確認客戶最後確認的規格版本。', expect: 'v2.0（11/26 客戶確認）取代 v1.0。',
-          before: '規格改過好幾版，容易引用舊版', after: '最終確認版本與被取代的內容並排',
+          before: '規格改過好幾版，容易引用舊版', after: '以 v2.0 為準，與 v1.0 的差異逐項並排',
           ops: [closePalette(), { sel: ['[data-testid="inbox-tab-0"]'], note: '切到「郵件解析」' }, { sel: ['[data-testid="inbox-analyze"]'], note: '點「規格版本比對」', run: () => live.current.bAct.compare() }], result: ['[data-testid="b-compare"]'] },
-        { secName: '依確認版本產生回覆草稿', actor: 'AI', label: '產生回覆草稿', hint: '依確認版 v2.0 起草，避免誤用舊規格。', expect: '草稿依 v2.0 產生，未確認的標示待確認。',
+        { secName: '依確認版本產生回覆草稿', actor: 'AI', label: '產生回覆草稿', hint: '依確認版 v2.0 撰寫回覆，避免誤用舊規格。', expect: '草稿依 v2.0 產生，未確認的標示待確認。',
           before: '要自己整理功能與資料清單寫信', after: '依 v2.0 產生草稿，未確認的進度標示待確認',
           ops: [{ sel: ['[data-testid="inbox-tab-1"]'], note: '切到「決策與回覆」' }, { sel: ['[data-testid="inbox-act"]'], note: '產生回覆草稿', run: () => live.current.bAct.draft() }], result: ['[data-testid="b-draft"]'] },
         { secName: '寄出前承諾核對', actor: '導覽', label: '草稿清單', hint: '草稿集中在左側，狀態一眼可見。', expect: '1 份回覆陳怡君的草稿，尚未寄出。',
           before: '不知道哪些回覆還沒寄', after: '草稿與狀態集中列出',
           ops: [{ sel: ['[data-testid="nav-drafts"]'], note: '點左側「草稿」' }], result: ['.page .tbl tr.click', '.page .tbl'] },
         { secName: '寄出前承諾核對', actor: 'AI→人', label: '寄送前檢查', hint: '逐句核對草稿裡的承諾，未通過前不能寄送。', expect: '未核准承諾、條件衝突、沒出處的數字皆為 0。',
-          before: '草稿可能引用舊版或補造日期', after: '檢查通過才能寄送',
+          before: '草稿可能引用舊版或補造日期', after: '檢查通過，才開放「確認模擬寄送」',
           ops: [
             { sel: ['.page .tbl tr.click'], note: '開啟草稿，確認內容' },
             { sel: ['[data-testid="sim-send"]'], do: 'point', note: '尚未檢查前，模擬寄送為停用' },
             { sel: ['[data-testid="run-check"]'], note: '點「寄送前檢查」', run: () => live.current.bAct.runCheck() },
           ], result: ['[data-testid="draft-check-state"]', '[data-testid="b-check"]'] },
         { secName: '寄出前承諾核對', actor: 'AI→人', label: '確認模擬寄送', hint: '檢查通過後，由人確認收件人與內容才寄出。', expect: '寄件備份新增一封，回覆事項變已完成。',
-          before: '回覆尚未寄出', after: '寄件備份新增一封，附來源清單可稽核',
+          before: '回覆事項還掛著未完成', after: '寄出後，這項回覆事項自動標為「已完成」',
           ops: [
             { sel: ['[data-testid="sim-send"]:not(:disabled)'], note: '檢查通過，點「確認模擬寄送」' },
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '寄送前最後確認收件人與內容' },
@@ -425,7 +464,7 @@ export function Tour({ c, onPick, onExit }: Props) {
             { sel: ['[data-testid="inbox-sim"]', '[data-testid="sim-reply-B"]'], note: '回放客戶回信（模擬）', run: () => live.current.bAct.simSupplier() },
           ], result: ['[data-testid="fi-HR-DATA"]', '.ai-body'] },
         { secName: '對話式信件情境梳理', actor: '導覽', label: '對話時間軸', hint: '依時間看往來：左邊客戶、右邊我方。', expect: '最下方是剛回放的客戶回信。',
-          before: '要逐封打開才拼得出來龍去脈', after: '一條時間軸看完雙方往來',
+          before: '要逐封打開才拼得出來龍去脈', after: '剛回放的客戶回信接在時間軸最下方',
           ops: [
             { sel: ['[data-testid="inbox-mail-HR-08"]'], note: '開啟客戶來信' },
             { sel: ['[data-testid="inbox-thread"]'], note: '開啟「客戶｜陳怡君」對話' },
@@ -447,13 +486,15 @@ export function Tour({ c, onPick, onExit }: Props) {
     const fast = fastRef.current;
     if (op.do === 'confirm') {
       if (!fast) setPhase('modal');
+      const seen = introModalRef.current; introModalRef.current = false;
       await waitUntil(modalOpen, 8000);
       // 視窗一打開就把框線與游標移到視窗的確定鈕，不留在視窗後方上一個按鈕
       const okEl = await waitUntil(() => !!visibleEl(op.sel), 3000) ? visibleEl(op.sel) : null;
       targetEndRef.current = null;
       if (okEl) { targetRef.current = okEl; if (!fast) await moveCursor(okEl); }
       else targetRef.current = null;
-      await sleep(1600); // 讓觀眾讀確認視窗
+      // 讓觀眾讀確認視窗；說明階段已經看過這個視窗就不再停
+      if (!seen) await sleep(1200);
     } else if (!fast) {
       setPhase(modalOpen() ? 'modal' : 'act');
     }
@@ -469,7 +510,7 @@ export function Tour({ c, onPick, onExit }: Props) {
     }
     if (op.do === 'confirm' || modalOpen()) { targetRef.current = el; targetEndRef.current = null; }
     else await focusOn(el, op.to ? visibleEl(op.to) : null);
-    await sleep(400);
+    await sleep(op.do === 'confirm' ? 150 : 400);
     const p = await moveCursor(el);
     if (op.do === 'point') { await sleep(900); return; }
     await clickAt(p);
@@ -484,28 +525,34 @@ export function Tour({ c, onPick, onExit }: Props) {
   const runStep = useCallback(async (i: number) => {
     const spec = script()[i];
     if (!spec) return;
-    idxRef.current = i; unzoom();
+    idxRef.current = i; unzoom(); resultSelRef.current = null;
     setStepIdx(i); setMsg('');
     { const st = live.current.store; st.toasts.forEach((t) => st.dismiss(t.id)); }
-    // 上一步留下的搜尋視窗先關掉，不在下一步的說明期間繼續停留
-    if ($('[data-testid="palette"]')) { $('[data-testid="palette-input"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleepRaw(200); }
+    const only = resultOnlyRef.current === i;
+    if (only) resultOnlyRef.current = -1;
+    // 上一步留下的搜尋視窗先關掉，不在下一步的說明期間繼續停留（直接還原到結果時不關）
+    if (!only && $('[data-testid="palette"]')) { $('[data-testid="palette-input"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleepRaw(200); }
     // 說明：先把聚光燈放在第一個操作元件
     const first = spec.ops.find((o) => !o.skipIf?.());
     /** 「做什麼」時已經框好的「指給你看」動作，按 → 後不再重指一次（避免多出一段） */
     let shown: Op | null = null;
-    if (!fastRef.current) {
-      setPhase('intro'); setOpNote(first?.note ?? spec.label);
+    if (!only) takeSnap(`${i}i`);
+    if (!fastRef.current && !only) {
+      setPhase('intro'); setOpNote(first?.note ?? spec.label); setRewind(null);
       const firstEl = first ? visibleEl(first.sel) : null;
       if (firstEl && !modalOpen()) { await focusOn(firstEl, first?.to ? visibleEl(first.to) : null); await moveCursor(firstEl); if (first?.do === 'point') shown = first; }
       if (modeRef.current === 'manual') await gate(); else await sleep(readMs(spec.hint, 2600, 4800));
     }
-    for (const op of spec.ops) { if (op !== shown) await runOp(op); }
+    quickRef.current = false; // 自動模式沒有 gate：開始操作前恢復動畫
+    introModalRef.current = !only && modalOpen();
+    if (!only) for (const op of spec.ops) { if (op !== shown) await runOp(op); }
     // 手動模式操作途中按 →：操作已快轉做完，回到正常速度顯示結果
     if (toResultRef.current) { toResultRef.current = false; fastRef.current = false; token.current.skip = false; }
     const ok = await waitUntil(() => !!visibleEl(spec.result), 10000);
+    if (ok && !only) { await sleepRaw(fastRef.current ? 80 : 0); takeSnap(`${i}r`); }
     if (!fastRef.current) {
       // 結果：焦點移到變化的區塊並停留
-      setPhase('result'); setCursor((q) => ({ ...q, show: false }));
+      setPhase('result'); setCursor((q) => ({ ...q, show: false })); setRewind(null);
       const res = visibleEl(spec.result);
       if (res && spec.fit) {
         zoomedRef.current = res;
@@ -521,7 +568,8 @@ export function Tour({ c, onPick, onExit }: Props) {
         if (r0.height > room) { res.style.zoom = String(Math.max(0.75, room / r0.height)); res.scrollIntoView({ block: 'start', behavior: 'auto' }); }
         await sleepRaw(60);
       }
-      if (res) await focusOn(res);
+      if (res) { resultSelRef.current = spec.result; await focusOn(res); }
+      quickRef.current = false;
       // 最後一步做完後只短暫停留，緊接著顯示演示總結
       const isLast = i === script().length - 1;
       if (modeRef.current === 'manual') await gate();
@@ -537,6 +585,7 @@ export function Tour({ c, onPick, onExit }: Props) {
     const back = document.querySelector<HTMLElement>('.modal-back');
     if (back) { back.click(); await sleepRaw(150); }
     s.resetCase(c);
+    snapsRef.current.clear();
     window.dispatchEvent(new Event('rework-reset'));
     n.setNav(() => initialNav());
     window.scrollTo({ top: 0 });
@@ -563,10 +612,10 @@ export function Tour({ c, onPick, onExit }: Props) {
         if (tok.cancelled) throw new Cancelled();
       }
       fastRef.current = false;
-      setPhase('done'); targetRef.current = null; setCursor((q) => ({ ...q, show: false })); setMsg('');
+      setPhase('done'); setRewind(null); targetRef.current = null; setCursor((q) => ({ ...q, show: false })); setMsg('');
       setBarMini(false); // 控制列收起時也要立刻看到演示總結
     } catch (e) {
-      fastRef.current = false;
+      fastRef.current = false; if (!(e instanceof Cancelled)) setRewind(null);
       if (!(e instanceof Cancelled)) { setPhase('stuck'); setMsg((e as Error).message); pausedRef.current = true; setPaused(true); setCursor((q) => ({ ...q, show: false })); }
     } finally {
       if (running.current === tok) running.current = null;
@@ -595,6 +644,8 @@ export function Tour({ c, onPick, onExit }: Props) {
     await sleepRaw(250); // 等上一輪在下一個等待點自行結束
     setP(false);
     const t = Math.max(0, Math.min(total - 1, target));
+    const lb = script()[t]?.label;
+    setRewind(t === 0 && !atResult ? '回到第 1 步…' : `回到「${lb}・${atResult ? '結果' : '做什麼'}」…`);
     loop(0, t, true, atResult ? t : -1);
   };
   /** 下一步：目前這步快轉做完，接著正常播放下一步 */
@@ -610,16 +661,48 @@ export function Tour({ c, onPick, onExit }: Props) {
     loop(idxRef.current, idxRef.current + 1);
   };
   /** 上一個小節點：在「結果」→ 同一步的「做什麼」；在「做什麼」→ 上一步的「結果」 */
+  /** 由快照瞬間還原到某個小節點；沒有快照時回傳 false（改用從頭快轉） */
+  const restoreTo = async (i: number, atResult: boolean) => {
+    let snap = snapsRef.current.get(`${i}${atResult ? 'r' : 'i'}`);
+    // 這一格沒有快照（確認視窗開著）：還原最近一格有快照的「做什麼」，只快轉這一小段
+    let base = i; const exact = !!snap;
+    if (!snap) for (let j = i; j >= 0; j--) { const x = snapsRef.current.get(`${j}i`); if (x && (atResult || j < i)) { snap = x; base = j; break; } }
+    if (!snap) return false;
+    token.current.cancelled = true;
+    window.dispatchEvent(new Event('rework-abort-ui'));
+    // 等上一輪在下一個等待點結束
+    for (let k = 0; k < 30 && running.current; k++) await sleepRaw(30);
+    setP(false); unzoom(); targetRef.current = null; targetEndRef.current = null; resultSelRef.current = null;
+    setCursor((q) => ({ ...q, show: false }));
+    const { store: st, nav: n } = live.current;
+    st.setA(() => snap.A as typeof st.A); st.setB(() => snap.B as typeof st.B); st.setD(() => snap.D as typeof st.D);
+    n.setNav(() => snap.nav);
+    restoreUiSnapshot(snap.ui);
+    st.toasts.forEach((t) => st.dismiss(t.id));
+    await sleepRaw(120);
+    if (exact) {
+      resultOnlyRef.current = atResult ? i : -1;
+      quickRef.current = true;
+      loop(i, 0, false);
+    } else {
+      setRewind(`回到「${script()[i]?.label}・${atResult ? '結果' : '做什麼'}」…`);
+      loop(base, i, false, atResult ? i : -1);
+    }
+    return true;
+  };
+  /** 回到某個小節點：有快照就瞬間還原，否則從頭快轉 */
+  const backTo = async (i: number, atResult: boolean) => { if (!(await restoreTo(i, atResult))) goTo(i, atResult); };
+  /** 上一個小節點：在「結果」或操作中 → 同一步的「做什麼」；在「做什麼」→ 上一步的「結果」 */
   const prev = () => {
     const i = idxRef.current;
-    if (phase === 'done') goTo(total - 1, true);
-    else if (phase === 'result') goTo(i);
-    else if (i > 0) goTo(i - 1, true);
-    else goTo(0);
+    if (phase === 'done') backTo(total - 1, true);
+    else if (phase !== 'intro') backTo(i, false);
+    else if (i > 0) backTo(i - 1, true);
+    else backTo(0, false);
   };
   const replay = () => goTo(0);
   /** 重播這一步：還原到這一步開始前的畫面，再正常播放這一步 */
-  const redoStep = () => goTo(phase === 'done' ? total - 1 : idxRef.current);
+  const redoStep = () => backTo(phase === 'done' ? total - 1 : idxRef.current, false);
   const [more, setMore] = useState(false);
   const exit = () => { token.current.cancelled = true; targetRef.current = null; unzoom(); onExit(); };
 
@@ -775,7 +858,8 @@ export function Tour({ c, onPick, onExit }: Props) {
           <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2 L2 20 L7 15.5 L10.5 23 L13.6 21.6 L10.2 14.3 L17 14 Z" fill="#161a16" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
         </div>
       )}
-      <div className={`tour-bar ${barPos ? 'moved' : ''} ${barMini ? 'mini' : ''}`} ref={barRef} data-testid="demo-bar" role="region" aria-label="演示控制"
+      {rewind && <div className="tour-rewind" data-testid="tour-rewind" role="status" aria-live="polite"><span>{rewind}</span></div>}
+      <div className={`tour-bar ${rewind ? 'rewinding' : ''} ${barPos ? 'moved' : ''} ${barMini ? 'mini' : ''}`} ref={barRef} data-testid="demo-bar" role="region" aria-label="演示控制"
         style={barPos ? (() => { const p = clampBar(barPos.x, barPos.y); return { left: p.x, top: p.y }; })() : undefined}>
         <span className="tour-grip" onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp}
           onDoubleClick={resetBar} tabIndex={-1} role="button"
