@@ -44,6 +44,8 @@ interface ShowStep {
   hold?: number;
   /** 結果停留時間直接指定（毫秒），用於不需久看的畫面 */
   stay?: number;
+  /** 結果區塊放不下時暫時縮小，讓整塊完整出現在畫面內（離開這一步就還原） */
+  fit?: boolean;
 }
 
 /** 功能清單（演示以這 7 項為主）：編號與對應痛點 */
@@ -127,6 +129,11 @@ export function Tour({ c, onPick, onExit }: Props) {
   const targetRef = useRef<HTMLElement | null>(null);
   /** 聚光燈範圍的另一端（有值時框住 target 到這裡的聯集） */
   const targetEndRef = useRef<HTMLElement | null>(null);
+  /** 暫時縮小過的結果區塊（換步驟或退出時還原） */
+  const zoomedRef = useRef<HTMLElement | null>(null);
+  const unzoom = () => { const z = zoomedRef.current; if (z) { z.style.zoom = ''; z.style.scrollMarginTop = ''; z.style.marginBottom = ''; zoomedRef.current = null; } };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => unzoom(), []);
   const calloutRef = useRef<HTMLDivElement | null>(null);
   const cursorEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -372,7 +379,7 @@ export function Tour({ c, onPick, onExit }: Props) {
             ...['財務', '產品', '法務', '資安', '研發', '客服'].map((d): Op => ({ sel: [`[data-testid="d-pick-${d}"]`], do: 'point', note: `確認「${d}」` })),
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '按「確定，建立詢問草稿」' },
             { sel: ['[data-testid="confirm-ok"]'], do: 'confirm', note: '檢視 6 封詢問草稿，按「確定」' },
-          ], result: ['[data-testid="d-fanout"]'] },
+          ], result: ['[data-testid="d-asks"]'], fit: true },
         { secName: '跨部門詢問拆解', actor: '導覽', label: '各部門詢問內容', hint: '每張卡片列出部門、負責人、原因與詢問內容。', expect: '6 張部門卡片排在最上方。',
           before: '詢問要自己逐封寫', after: '6 封詢問各附原因與依據，可直接檢視',
           ops: [fold(true, '收合儀表板，讓部門卡片排到最上層')], result: ['[data-testid="d-asks"]'], hold: 2500 },
@@ -477,7 +484,7 @@ export function Tour({ c, onPick, onExit }: Props) {
   const runStep = useCallback(async (i: number) => {
     const spec = script()[i];
     if (!spec) return;
-    idxRef.current = i;
+    idxRef.current = i; unzoom();
     setStepIdx(i); setMsg('');
     { const st = live.current.store; st.toasts.forEach((t) => st.dismiss(t.id)); }
     // 上一步留下的搜尋視窗先關掉，不在下一步的說明期間繼續停留
@@ -500,6 +507,20 @@ export function Tour({ c, onPick, onExit }: Props) {
       // 結果：焦點移到變化的區塊並停留
       setPhase('result'); setCursor((q) => ({ ...q, show: false }));
       const res = visibleEl(spec.result);
+      if (res && spec.fit) {
+        zoomedRef.current = res;
+        // 暫時在下方留出控制列的空間，讓整塊能捲到頁首正下方；仍放不下才稍微縮小
+        const bar = barRef.current?.getBoundingClientRect();
+        const barTop = bar && bar.width > 0 ? bar.top : window.innerHeight;
+        res.style.marginBottom = `${Math.round(window.innerHeight - barTop + 24)}px`;
+        res.style.scrollMarginTop = '80px';
+        res.scrollIntoView({ block: 'start', behavior: 'auto' });
+        await sleepRaw(120);
+        const r0 = res.getBoundingClientRect();
+        const room = barTop - 16 - r0.top;
+        if (r0.height > room) { res.style.zoom = String(Math.max(0.75, room / r0.height)); res.scrollIntoView({ block: 'start', behavior: 'auto' }); }
+        await sleepRaw(60);
+      }
       if (res) await focusOn(res);
       // 最後一步做完後只短暫停留，緊接著顯示演示總結
       const isLast = i === script().length - 1;
@@ -600,7 +621,7 @@ export function Tour({ c, onPick, onExit }: Props) {
   /** 重播這一步：還原到這一步開始前的畫面，再正常播放這一步 */
   const redoStep = () => goTo(phase === 'done' ? total - 1 : idxRef.current);
   const [more, setMore] = useState(false);
-  const exit = () => { token.current.cancelled = true; targetRef.current = null; onExit(); };
+  const exit = () => { token.current.cancelled = true; targetRef.current = null; unzoom(); onExit(); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -695,7 +716,6 @@ export function Tour({ c, onPick, onExit }: Props) {
       {showHole && hole && (phase === 'result' || hole.width * hole.height > vw * vh * 0.1 || hole.height > 240) && (
         <div className={`spot-frame ${phase === 'result' ? 'result' : ''} ${showCallout && callout && callout.top < hole.top ? (hole.top + hole.height > vh - 120 ? 'tag-in-b' : 'tag-b') : hole.top < 40 ? 'tag-in' : ''}`} style={hole} data-testid="spot-frame" aria-hidden="true">
           <i className="sf-c tl" /><i className="sf-c tr" /><i className="sf-c bl" /><i className="sf-c br" />
-          {phase === 'result' && <span className="sf-tag">結果在這個範圍</span>}
         </div>
       )}
       {phase === 'modal' && hole && <div className="spot-ring" style={hole} aria-hidden="true" />}

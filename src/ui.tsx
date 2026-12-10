@@ -51,7 +51,7 @@ export const useNav = () => {
 };
 
 // ---------------- 確認視窗 ----------------
-interface ConfirmOpts { title: string; body: ReactNode; ok: string; danger?: boolean; testId?: string }
+interface ConfirmOpts { title: string; body: ReactNode; ok: string; danger?: boolean; testId?: string; /** 只有確定鈕（不能取消，點背景也不會關閉） */ okOnly?: boolean }
 const ConfirmCtx = createContext<(o: ConfirmOpts) => Promise<boolean>>(async () => false);
 export const useConfirm = () => useContext(ConfirmCtx);
 
@@ -91,12 +91,12 @@ export function UiProviders({ children }: { children: ReactNode }) {
       <RunCtx.Provider value={startRun}>
         {children}
         {confirmState && (
-          <div className="modal-back" role="presentation" onClick={() => close(false)}>
+          <div className="modal-back" role="presentation" onClick={() => { if (!confirmState.okOnly) close(false); }}>
             <div className="modal" role="dialog" aria-modal="true" aria-label={confirmState.title} data-testid={confirmState.testId ?? 'confirm-dialog'} onClick={(e) => e.stopPropagation()}>
               <h3>{confirmState.title}</h3>
               <div className="modal-body">{confirmState.body}</div>
               <div className="modal-actions">
-                <button className="btn" onClick={() => close(false)}>取消</button>
+                {!confirmState.okOnly && <button className="btn" onClick={() => close(false)}>取消</button>}
                 <button className={confirmState.danger ? 'btn danger' : 'btn primary'} onClick={() => close(true)} data-testid="confirm-ok">{confirmState.ok}</button>
               </div>
             </div>

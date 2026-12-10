@@ -229,7 +229,7 @@ export function useDActions() {
         const ok2 = await confirm({
           title: '6 封詢問草稿內容',
           body: <DraftPreview />,
-          ok: '確定，顯示在下方', testId: 'confirm-drafts',
+          ok: '確定', testId: 'confirm-drafts', okOnly: true,
         });
         if (!ok2) return;
         const log = makeLog('展開六部門協作', 'SG-08 客戶要求最終商務提案', ['SG-08', 'SG-05', 'SG-F01'], DEPT6.map((x) => `${x.d}／${x.who}：詢問草稿已建立（未寄出）`));
@@ -329,7 +329,7 @@ export function TermsBoard() {
 function DraftPreview() {
   return (
     <div className="dprev" data-testid="d-draft-preview">
-      <p className="small muted">以下為示範預置的詢問草稿（不會寄出）。確認內容後按「確定」，草稿才會顯示在下方。</p>
+      <p className="small muted">以下為示範預置的詢問草稿（不會寄出）。按「確定」後顯示在下方。</p>
       {DEPT6.map((x) => (
         <div key={x.d} className="dprev-row" data-testid={`d-prev-${x.d}`}>
           <span className="dprev-who"><em>{x.d}</em><b>{x.who}</b></span>
