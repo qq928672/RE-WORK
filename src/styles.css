@@ -858,17 +858,6 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
   .ov-grid, .gmini-row, .proj-grid, .conflicts { grid-template-columns: 1fr; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 720px) {
-  .app { grid-template-columns: 1fr; }
-  .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 8px 16px; align-items: center; }
-  .side nav { flex-direction: row; flex-wrap: wrap; }
-  .logo { padding: 0 8px 0 0; }
-  .compose { margin: 0; }
-  .side-foot, .side-cases { display: none; }
-  .workspace { height: auto; }
-  .top { padding: 10px 16px; flex-wrap: wrap; }
-  .deadlines { grid-template-columns: 1fr; }
-}
 
 /* 列印：一頁 A4 會前摘要 */
 @media print {
@@ -1594,3 +1583,49 @@ legend { font-size: 12px; color: var(--muted); font-weight: 700; }
 .tour-bar .tour-prog .small { max-width: 260px; }
 .tour-bar .tour-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tour-bar .tour-ctl { padding-left: 12px; }
+
+/* 手機與平板 RWD：桌機（>1180px）不受影響 */
+.top-menu, .side-x, .side-back { display: none; }
+@media (max-width: 720px) {
+  .app { grid-template-columns: 1fr; --top-h: 56px; }
+  /* 側欄改為左側抽屜，由頂列 ☰ 開啟 */
+  .side { position: fixed; top: 0; left: 0; bottom: 0; width: min(280px, 84vw); height: 100dvh; z-index: 70; overflow-y: auto; transform: translateX(-102%); transition: transform .22s ease; box-shadow: 0 0 0 rgba(0,0,0,0); }
+  .side.open { transform: none; box-shadow: 8px 0 30px rgba(23, 25, 23, .25); }
+  .side-back { display: block; position: fixed; inset: 0; z-index: 69; background: rgba(23, 25, 23, .38); }
+  .logo { justify-content: space-between; }
+  .side-x { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #f0f0eb; color: var(--ink); font-size: 15px; }
+  .side nav button { padding: 11px 12px; }
+  .side-cases button { padding: 9px 12px; }
+  .top-menu { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: none; width: 38px; height: 38px; padding: 0 9px; border: 0; border-radius: 9px; background: #f0f0eb; }
+  .top-menu span { display: block; height: 2px; border-radius: 2px; background: var(--ink); }
+  /* 頂列：☰＋標題＋通知＋頭像一行，搜尋框換到第二行 */
+  .top { padding: 8px 12px; gap: 10px; flex-wrap: wrap; height: auto; min-height: var(--top-h); }
+  .top .crumb { flex: 1; font-size: 15px; }
+  .top-today { flex: 1; }
+  .tt-meta { gap: 8px; font-size: 11.5px; }
+  .top-refresh { font-size: 11.5px; padding-left: 8px; }
+  .who-t { display: none; }
+  .top.has-ai .who { padding-left: 0; border-left: 0; }
+  .top.has-ai .bell-wrap, .top.has-ai .top-bell { margin-left: 0; }
+  .top .top-ai, .top.has-ai .top-ai { order: 10; flex: 1 0 100%; width: auto; position: static; transform: none; margin: 0; }
+  .top-ai kbd { display: none; }
+  .workspace { height: auto; }
+  .deadlines { grid-template-columns: 1fr; }
+  /* 收件匣：避免內容撐寬畫面 */
+  .xpage { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; }
+  .xw { padding: 14px; grid-template-columns: minmax(0, 1fr); }
+  .xw-panel { padding: 14px; }
+  .xw-body, .xw-cols { grid-template-columns: minmax(0, 1fr); }
+  .xw-tabs button { padding-left: 4px; padding-right: 4px; min-width: 0; }
+  /* 視窗與彈出面板：不超出螢幕 */
+  .modal-back { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .modal { padding: 16px; max-height: calc(100dvh - 20px); }
+  /* 演示控制列：功能名稱已在說明卡上，手機不重複顯示 */
+  .tour-bar .tb-feat { display: none; }
+  .noti-pop { position: fixed; left: 8px; right: 8px; top: calc(var(--top-h) + 4px); width: auto; max-height: calc(100dvh - var(--top-h) - 16px); }
+}
+/* 平板與手機：信件清單部門列不被擠成直排 */
+@media (max-width: 1180px) {
+  .iw-ghead .grp-head { flex-wrap: wrap; row-gap: 2px; }
+  .iw-ghead b, .iw-gcase { white-space: nowrap; }
+}

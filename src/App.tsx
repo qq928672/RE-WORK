@@ -62,7 +62,7 @@ function NavProvider({ children }: { children: React.ReactNode }) {
 const NAV_ITEMS: [Page, string][] = [['overview', '工作總覽'], ['inbox', '收件匣'], ['drafts', '草稿'], ['sent', '寄件備份'], ['follow', '跟進事項'], ['settings', '設定']];
 const NAV_ICON: Record<Page, string> = { overview: 'overview', inbox: 'inbox', drafts: 'drafts', sent: 'sent', follow: 'follow', settings: 'settings', other: 'inbox', closed: 'inbox' };
 const SIDE_COLOR: Record<CaseId, string> = { A: '#6E9DD9', B: '#B18BD3', D: '#38A99D' };
-function Sidebar({ onCompose }: { onCompose: () => void }) {
+function Sidebar({ onCompose, open, onClose }: { onCompose: () => void; open: boolean; onClose: () => void }) {
   const { nav, setNav } = useNav();
   const { A, B, D } = useStore();
   const sentCount = A.sent.length + B.sent.length + D.sent.length;
@@ -71,8 +71,10 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
   const openFollow = [...aFollow(A), ...bFollow(B), ...dFollow(D)].filter(isOpen).length;
   const counts: Partial<Record<Page, number>> = { inbox: mailCount, drafts: draftCount, sent: sentCount, follow: openFollow };
   return (
-    <aside className="side">
-      <div className="logo">RE:WORK</div>
+    <>
+    {open && <div className="side-back" onClick={onClose} data-testid="side-back" />}
+    <aside className={`side ${open ? 'open' : ''}`} onClick={(e) => { if (open && (e.target as HTMLElement).closest('button')) onClose(); }}>
+      <div className="logo">RE:WORK<button className="side-x" onClick={onClose} aria-label="關閉選單">✕</button></div>
       <motion.button className="compose" onClick={onCompose} data-testid="compose" whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>＋ 撰寫</motion.button>
       <nav>
         {NAV_ITEMS.map(([p, l]) => {
@@ -99,6 +101,7 @@ function Sidebar({ onCompose }: { onCompose: () => void }) {
       </div>
       <div className="side-foot">RE:WORK 示範工作站<br />示範環境・資料為模擬</div>
     </aside>
+    </>
   );
 }
 
@@ -179,7 +182,7 @@ function NotifyBell() {
   );
 }
 
-function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
+function Topbar({ onSearch, onMenu }: { onSearch: (q?: string) => void; onMenu: () => void }) {
   const { nav } = useNav();
   const [q, setQ] = useState('');
   const [sug, setSug] = useState(false);
@@ -199,6 +202,8 @@ function Topbar({ onSearch }: { onSearch: (q?: string) => void }) {
   const role = '業務經理';
   return (
     <header className={`top ${nav.page !== 'inbox' ? 'has-ai' : ''}`}>
+      {/* 手機：開啟側欄選單（桌機隱藏） */}
+      <button className="top-menu" onClick={onMenu} aria-label="開啟選單" data-testid="top-menu"><span /><span /><span /></button>
       {/* 收件匣已有 AI 智能搜尋，頂列不再放搜尋框（Ctrl K 仍可開啟） */}
       {nav.page === 'overview' ? (
         <>
@@ -356,6 +361,9 @@ function ComposeDialog({ onClose }: { onClose: () => void }) {
 function Shell() {
   const { nav } = useNav();
   const [compose, setCompose] = useState(false);
+  // 手機側欄抽屜：切換頁面後自動收起
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [nav.page, nav.inboxCase]);
   const [palette, setPalette] = useSnapState<string | null>('shell.palette', null);
   const follow = useAllFollow();
   useEffect(() => {
@@ -369,9 +377,9 @@ function Shell() {
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
     <div className="app">
-      <Sidebar onCompose={() => setCompose(true)} />
+      <Sidebar onCompose={() => { setMenu(false); setCompose(true); }} open={menu} onClose={() => setMenu(false)} />
       <main className="main">
-        <Topbar onSearch={(q) => setPalette(q ?? '')} />
+        <Topbar onSearch={(q) => setPalette(q ?? '')} onMenu={() => setMenu(true)} />
         {palette !== null && <SearchPalette initial={palette || undefined} onClose={() => setPalette(null)} follow={follow} />}
         <div className="content">
           {nav.page === 'overview' && <Dashboard />}
