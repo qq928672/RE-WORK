@@ -411,11 +411,13 @@ export function DAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     return (
       <div data-testid="d-summary">
         <LiveSummary c={C} title="專案摘要｜跨語系整合" payload={summaryPayload(D, dFollow(D), { analyzed: '條件整理', stageExtra: D.repliesIn ? '六部門已回覆' : D.asked ? '已展開協作' : '', extraFacts: [`六部門詢問：${D.repliesIn ? '已寄出，六個部門皆已回覆（模擬追加）' : D.asked ? '已展開詢問草稿，尚未寄出' : '尚未展開'}`] })} fallback={<p>新加坡 Meridian Logistics 評估 WorkHub 企業版，需要 <b>100 席年度授權</b>，並要求 <b>20%</b> 大量授權折扣。財務最高核准 <b>10%</b>；產品確認標準功能與平日支援，SSO 不在標準範圍；法務表示資料保存條款仍在審查。11/24 客戶要求最終商務提案。</p>} />
+        <details className="kv-fold"><summary>條件重點（5）</summary>
         <div className="kv"><span>授權</span><b>100 席・年度訂閱</b> <EvidenceChip c={C} ev={evM('SG-01', 'an enterprise plan covering 100 users on an annual subscription')} /></div>
         <div className="kv"><span>折扣</span><b>客戶要求 20% → 核准 10%</b> <EvidenceChip c={C} ev={evM('SG-03', 'we would like to request a 20% volume discount on the list price')} /><EvidenceChip c={C} ev={evM('SG-04', '100 席年度方案最高可核准 10% 折扣')} /></div>
         <div className="kv"><span>SSO</span><b><Badge tone="bad">不可承諾</Badge></b> <EvidenceChip c={C} ev={evM('SG-06', '暫不列入標準範圍，對外請勿承諾')} /></div>
         <div className="kv"><span>資料保存</span><b><Badge tone="wait">法務審查中</Badge></b> <EvidenceChip c={C} ev={evM('SG-07', '資料保存及合約終止後的資料處理條款仍在審查中')} /></div>
         <div className="kv"><span>回覆狀態</span><b><Flash value={D.sent.length}>{D.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : D.draft.created ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">尚未產生草稿</Badge>}</Flash></b></div>
+        </details>
         <div className="row gap">
           <button className="btn primary" onClick={act.analyze} data-testid="d-see-context">{D.ready ? '開啟條件整理 →' : D.asked ? '開啟六部門協作 →' : '展開六部門協作 →'}</button>
           <button className="btn" onClick={act.genFormal} data-testid="d-create-drafts">產生英文回覆 →</button>

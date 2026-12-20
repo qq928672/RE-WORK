@@ -753,7 +753,8 @@ export function Tour({ c, onPick, onExit }: Props) {
     else {
       const lx = clampX(hr - calloutW); const sb = safeAt(lx, 8);
       const below = sb - hb - 14, above = hole.top - 22;
-      callout = below >= above
+      // 平板與手機：固定貼在控制列上方，不跳到畫面頂端去蓋住總覽上方的卡片
+      callout = below >= above || vw <= 1180
         ? { left: lx, top: Math.max(8, Math.min(hb + 14, sb - ch)) }
         : { left: lx, top: Math.max(8, hole.top - 14 - ch) };
     }

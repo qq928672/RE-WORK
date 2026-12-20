@@ -231,12 +231,14 @@ export function BAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     return (
       <div data-testid="b-summary">
         <LiveSummary c={C} title="專案摘要｜跨信件整合" payload={summaryPayload(B, bFollow(B), { analyzed: '規格版本比對' })} fallback={<p>禾豐食品（約 320 人、桃園與台中兩廠區）委託開發人資系統。需求從員工主檔、請假管理開始，之後追加排班、調整審核流程；客戶 11/26 確認<b>規格 v2.0</b> 為最終版本。12/2 陳怡君詢問本期功能、進度與要準備的資料。</p>} />
+        <details className="kv-fold"><summary>規格重點（6）</summary>
         <div className="kv"><span>現行規格</span><b>v2.0 <StatusBadge s="有效" /></b> <EvidenceChip c={C} ev={evF('HR-F03', '6. 版本說明')} /></div>
         <div className="kv"><span>本期功能</span><b>員工主檔、請假管理、月班表、班別管理</b> <EvidenceChip c={C} ev={evF('HR-F03', '1. 專案範圍（本期）')} /></div>
         <div className="kv"><span>請假審核</span><b>雙層（直屬主管 → 部門主管）</b> <EvidenceChip c={C} ev={evF('HR-F03', '3. 請假管理')} /></div>
         <div className="kv"><span>薪資匯出</span><b>下一期，本期不交付</b> <EvidenceChip c={C} ev={evF('HR-F03', '5. 下一期')} /></div>
         <div className="kv"><span>進度／測試時間</span><b><Badge tone="wait">待確認</Badge> 尚無任何來源</b></div>
         <div className="kv"><span>回覆狀態</span><b><Flash value={B.sent.length}>{B.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : B.draft.created ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">尚未產生草稿</Badge>}</Flash></b></div>
+        </details>
         <div className="row gap">
           <button className="btn primary" onClick={act.compare} data-testid="compare-ai">規格版本比對 →</button>
           <button className="btn" onClick={act.draft} data-testid="draft-ai">產生回覆草稿 →</button>

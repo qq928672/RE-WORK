@@ -203,11 +203,13 @@ export function AAiPanel({ tab, scopeGroup, groupMails }: { tab: AiTab; scopeGro
     return (
       <div data-testid="a-summary">
         <LiveSummary c={C} title="專案摘要｜承諾與進度" payload={summaryPayload(A, aFollow(A), { analyzed: '承諾比對' })} fallback={<p>12/1 雙 12 預熱活動開跑後，品悅生活電商的訂單未同步到倉儲系統。客服當天承諾 <b>18:00 前修復</b>，但研發確認無法達成、也無法給出新時間。主管已核准每 2 小時人工同步，並將於 <b>12/3 10:00 前更新進度</b>；修復日期與補償尚未確認。</p>} />
+        <details className="kv-fold"><summary>承諾重點（5）</summary>
         <div className="kv"><span>原承諾</span><b>12/1 18:00 前修復 <Badge tone="bad">已無法達成</Badge></b> <EvidenceChip c={C} ev={evM('EC-02', '我們會在今日 18:00 前完成修復')} /></div>
         <div className="kv"><span>暫時方案</span><b>每 2 小時人工同步 <Badge tone="ok">已核准</Badge></b> <EvidenceChip c={C} ev={evF('EC-F03', '二、暫時方案（已核准）')} /></div>
         <div className="kv"><span>12/3 10:00</span><b>進度更新時間（不是修復時間）</b> <EvidenceChip c={C} ev={evF('EC-F03', '三、進度更新')} /></div>
         <div className="kv"><span>修復日期／補償</span><b><Badge tone="wait">待確認</Badge> 不可對外承諾</b> <EvidenceChip c={C} ev={evF('EC-F03', '四、未確認事項')} /></div>
         <div className="kv"><span>回覆狀態</span><b><Flash value={A.sent.length}>{A.sent.length ? <Badge tone="ok">已模擬寄出</Badge> : A.draft.created ? <Badge tone="wait">草稿未寄出</Badge> : <Badge tone="wait">尚未產生草稿</Badge>}</Flash></b></div>
+        </details>
         <div className="row gap">
           <button className="btn primary" onClick={act.prepare} data-testid="prepare-meeting-ai">承諾比對 →</button>
           <button className="btn" onClick={act.createNotice} data-testid="draft-ai">產生回覆草稿 →</button>

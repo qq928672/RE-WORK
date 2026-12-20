@@ -294,7 +294,7 @@ export function FollowTab({ spec, follow }: { spec: CaseSpec; follow: FollowItem
       <h4>跟進事項｜{open} 項未結</h4>
       <div className="sim-box">
         <div><Badge tone="sim">模擬追加</Badge> {spec.sim.button}</div>
-        <button className="btn primary" onClick={act.simReply} disabled={!S.sent.length} data-testid={`sim-reply-${spec.c}`}>{S.simReply ? '模擬回信（已回放）' : '回放模擬回信'}</button>
+        <button className="btn primary" onClick={act.simReply} disabled={!S.sent.length} data-testid={`sim-reply-${spec.c}`}>{S.simReply ? '模擬客戶回覆（已回放）' : '模擬客戶回覆'}</button>
         {!S.sent.length && <div className="small muted">需先模擬寄出回覆。</div>}
       </div>
       <FollowList items={follow} c={spec.c} />
@@ -372,6 +372,30 @@ export function summaryPayload(s: ReplyState, follow: FollowItem[], o: { analyze
   return { stage, facts, extra };
 }
 
+/** 摘要排版：依句號分成一句一列；日期、版本、金額標示重點，未確認／待辦類字句用橘色提醒（只改顯示，不改 AI 內容與引用） */
+const HL_RE = /(\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2}|v\d+(?:\.\d+)*|NT\$\s?[\d,]+|[\d,]+\s?(?:元|萬元|人天|週|天|人)|尚未[^，。、；]{0,12}|未確認|未完成|不在本期|延至[^，。、；]{0,8}|待(?:確認|回覆|處理|補充|客戶提供[^，。、；\d]{0,8}|對方[^，。、；\d]{0,6}))/gi;
+const WARN_RE = /尚未|未確認|未完成|不在本期|延至|待|仍需|不可/;
+function hlText(t: string, key: number): ReactNode[] {
+  return t.split(HL_RE).map((seg, i) => (i % 2 === 1
+    ? <mark key={`${key}-${i}`} className={`ls-hl ${/^(尚未|未確認|未完成|不在本期|延至|待)/.test(seg) ? 'warn' : ''}`}>{seg}</mark>
+    : seg));
+}
+type SumTok = { t: 'text' | 'cite'; v: string };
+function splitSentences(parts: string[]): SumTok[][] {
+  const out: SumTok[][] = []; let cur: SumTok[] = [];
+  const flush = () => { if (cur.some((x) => x.t === 'text' && x.v.trim())) out.push(cur); cur = []; };
+  for (const p of parts) {
+    if (/^〔\d+〕$/.test(p)) { if (!cur.length && out.length) out[out.length - 1].push({ t: 'cite', v: p }); else cur.push({ t: 'cite', v: p }); continue; }
+    const segs = p.split('。');
+    segs.forEach((seg, k) => {
+      if (seg) cur.push({ t: 'text', v: seg });
+      if (k < segs.length - 1) { cur.push({ t: 'text', v: '。' }); flush(); }
+    });
+  }
+  flush();
+  return out;
+}
+
 /** 摘要段落：連上雲端時由 AI 依目前進度產生（附引用、可回到來源）；未連線、產生中或查核未通過時顯示示範預置內容並說明原因 */
 export function LiveSummary({ c, title, payload, fallback }: { c: CaseId; title: string; payload: SummaryPayload; fallback: ReactNode }) {
   const remote = dataSource.mode === 'remote';
@@ -428,27 +452,36 @@ export function LiveSummary({ c, title, payload, fallback }: { c: CaseId; title:
   return (
     <>
       <h4>{title} <span className="live-tag" title="由語言模型依目前進度產生，並通過引用與數字查核" data-testid="live-summary-tag">AI 依目前進度產生</span></h4>
-      <p className="live-summary" data-testid="live-summary">
-        {parts.map((p, i) => {
-          const m = p.match(/^〔(\d+)〕$/);
-          if (!m) return <span key={i}>{p}</span>;
-          const x = byN.get(Number(m[1]));
-          if (!x) return null;
-          const link = x.kind === 'mail' || x.kind === 'extra' || x.kind === 'att';
-          return link
-            ? <button key={i} className="ls-cite" onClick={() => openCite(x)} title={`回到來源：${x.title}`}>{m[1]}</button>
-            : <span key={i} className="ls-cite off" title={x.title}>{m[1]}</span>;
+      <div className="live-summary" data-testid="live-summary">
+        {splitSentences(parts).map((sen, si) => {
+          const plain = sen.filter((x) => x.t === 'text').map((x) => x.v).join('');
+          return (
+            <p key={si} className={`ls-s ${si === 0 ? 'lead' : ''} ${WARN_RE.test(plain) ? 'warn' : 'ok'}`}>
+              {sen.map((x, i) => {
+                if (x.t === 'text') return <span key={i}>{hlText(x.v, i)}</span>;
+                const m = x.v.match(/^〔(\d+)〕$/);
+                const c = m ? byN.get(Number(m[1])) : undefined;
+                if (!m || !c) return null;
+                const link = c.kind === 'mail' || c.kind === 'extra' || c.kind === 'att';
+                return link
+                  ? <button key={i} className="ls-cite" onClick={() => openCite(c)} title={`回到來源：${c.title}`}>{m[1]}</button>
+                  : <span key={i} className="ls-cite off" title={c.title}>{m[1]}</span>;
+              })}
+            </p>
+          );
         })}
-      </p>
-      <div className="ls-src">{r!.citations.map((x) => (
+      </div>
+      <details className="ls-srcbox"><summary>引用來源（{r!.citations.length}）</summary><div className="ls-src">{r!.citations.map((x) => (
         <span key={x.n} className="ls-src-i"><b>{x.n}</b>{x.kind === 'att' ? `附件 ${x.title.split('｜')[1] ?? ''}・${x.cell ?? x.field ?? ''}` : label(x)}</span>
-      ))}</div>
+      ))}</div></details>
+      <details className="ls-srcbox"><summary>產生資訊・{r!.cached ? '已存摘要' : '即時產生'}</summary>
       <div className="ls-meta small muted" data-testid="live-summary-meta">
         <span>進度：{r!.stage || payload.stage}</span>
         <span>{r!.cached ? `已存摘要（產生於 ${r!.cachedAt}）` : `即時產生 ${((r!.timing?.total ?? r!.roundTrip) / 1000).toFixed(1)} 秒`}</span>
         <span>{r!.model}・已查核引用與數字</span>
         <button className="linklike" onClick={() => setNonce((n) => n + 1)} disabled={st.loading} data-testid="live-summary-regen">{st.loading ? '產生中…' : '重新產生'}</button>
       </div>
+      </details>
     </>
   );
 }
